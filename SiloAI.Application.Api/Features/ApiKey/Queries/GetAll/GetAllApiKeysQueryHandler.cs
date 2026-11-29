@@ -14,7 +14,13 @@ public class GetAllApiKeysQueryHandler(AiApiContext context) : IRequestHandler<G
                 ExpiresAt = k.ExpiresAt,
                 IsRevoked = k.IsRevoked,
                 CreatedAt = k.CreatedAt,
-                CustomerId = k.CustomerId
+                CustomerId = k.CustomerId,
+                Kind = k.Kind,
+                Scope = k.Scope,
+                WorkspaceId = k.WorkspaceId,
+                WorkspaceExternalId = k.Workspace != null ? k.Workspace.ExternalId : null,
+                AutoCreateWorkspaces = k.AutoCreateWorkspaces,
+                RateLimitPerMinute = k.RateLimitPerMinute
             })
             .ToListAsync(cancellationToken);
     }

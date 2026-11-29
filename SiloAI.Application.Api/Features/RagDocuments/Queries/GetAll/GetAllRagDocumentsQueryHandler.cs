@@ -1,11 +1,14 @@
 namespace SiloAI.Application.Api.Features;
 
-public class GetAllRagDocumentsQueryHandler(AiApiContext context) : IRequestHandler<GetAllRagDocumentsQuery, List<RagDocumentDto>>
+public class GetAllRagDocumentsQueryHandler(AiApiContext context, ICustomerContext caller) : IRequestHandler<GetAllRagDocumentsQuery, List<RagDocumentDto>>
 {
     public async Task<List<RagDocumentDto>> Handle(GetAllRagDocumentsQuery request, CancellationToken cancellationToken)
     {
+        var workspaceId = caller.WorkspaceId;
+
         return await context.RagDocuments
             .AsNoTracking()
+            .Where(d => d.WorkspaceId == workspaceId)
             .OrderByDescending(d => d.CreateDateTime)
             .Select(d => MapDocument(d))
             .ToListAsync(cancellationToken);

@@ -8,6 +8,13 @@ namespace SiloAI.UI.Services;
 /// </summary>
 public class AiApiClient(IHttpClientFactory factory, ProtectedLocalStorage storage)
 {
+    /// <summary>
+    /// The workspace the admin is working in (chosen with the workspace picker). When set, every
+    /// call carries it in the X-Workspace-Id header, so documents, instructions and chat act on that
+    /// tenant's data; null = the built-in global workspace (everything as before workspaces existed).
+    /// </summary>
+    public Guid? WorkspaceId { get; set; }
+
     private async Task<HttpClient> GetHttpClientAsync()
     {
         var client = factory.CreateClient("AiApi");
@@ -25,6 +32,9 @@ public class AiApiClient(IHttpClientFactory factory, ProtectedLocalStorage stora
         catch
         {
         }
+
+        if (WorkspaceId is { } workspaceId)
+            client.DefaultRequestHeaders.TryAddWithoutValidation(PlatformHeaders.WorkspaceId, workspaceId.ToString());
 
         return client;
     }

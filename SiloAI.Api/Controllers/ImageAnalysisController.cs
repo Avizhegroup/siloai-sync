@@ -14,6 +14,7 @@ namespace SiloAI.Api.Controllers;
 [Route("api/image-analysis")]
 [Authorize(AuthenticationSchemes =
     $"{JwtBearerDefaults.AuthenticationScheme},{ApiKeyAuthenticationHandler.SchemeName}")]
+[SiloAI.Api.Infrastructure.CountsAsWorkspaceRequest]
 public class ImageAnalysisController(IMediator mediator) : ControllerBase
 {
     [HttpPost]

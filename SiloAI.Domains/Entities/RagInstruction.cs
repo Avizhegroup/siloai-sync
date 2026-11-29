@@ -34,6 +34,10 @@ public class RagInstruction
     [Column("fld_IsActive")]
     public bool IsActive { get; set; } = true;
 
+    /// <summary>Null = global instruction; a value = this workspace's own override for the DocType.</summary>
+    [Column("fld_WorkspaceId")]
+    public Guid? WorkspaceId { get; set; }
+
     [Column("fld_CreateDateTime")]
     public DateTime CreateDateTime { get; set; }
 

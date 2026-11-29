@@ -19,4 +19,9 @@ public class CustomerDto
     public decimal Multiplier { get; set; } = CustomerPricingDefaults.Multiplier;
 
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>Limits for workspaces that do not set their own (null = unlimited). Used by platform customers.</summary>
+    public int? DefaultMaxDocumentsPerWorkspace { get; set; }
+    public int? DefaultMaxStorageMbPerWorkspace { get; set; }
+    public int? DefaultMaxRequestsPerWorkspacePerDay { get; set; }
 }

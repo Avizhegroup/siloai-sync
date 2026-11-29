@@ -99,9 +99,31 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("fld_Label");
 
+                    b.Property<bool>("AutoCreateWorkspaces")
+                        .HasColumnType("bit")
+                        .HasColumnName("fld_AutoCreateWorkspaces");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_Kind");
+
+                    b.Property<int?>("RateLimitPerMinute")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_RateLimitPerMinute");
+
+                    b.Property<int>("Scope")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_Scope");
+
+                    b.Property<Guid?>("WorkspaceId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("fld_WorkspaceId");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("WorkspaceId");
 
                     b.ToTable("tbl_AiApiKeys");
                 });
@@ -142,10 +164,17 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("fld_UpdatedAt");
 
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("fld_WorkspaceId");
+
                     b.HasKey("Id");
 
                     b.HasIndex("OwnerKey")
                         .HasDatabaseName("IX_tbl_AiChatSessions_fld_OwnerKey");
+
+                    b.HasIndex("WorkspaceId")
+                        .HasDatabaseName("IX_tbl_AiChatSessions_fld_WorkspaceId");
 
                     b.ToTable("tbl_AiChatSessions");
                 });
@@ -339,6 +368,18 @@ namespace SiloAI.Domains.Migrations
                     b.Property<bool>("StopOnInsufficientCredit")
                         .HasColumnType("bit")
                         .HasColumnName("fld_StopOnInsufficientCredit");
+
+                    b.Property<int?>("DefaultMaxDocumentsPerWorkspace")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_DefaultMaxDocumentsPerWorkspace");
+
+                    b.Property<int?>("DefaultMaxRequestsPerWorkspacePerDay")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_DefaultMaxRequestsPerWorkspacePerDay");
+
+                    b.Property<int?>("DefaultMaxStorageMbPerWorkspace")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_DefaultMaxStorageMbPerWorkspace");
 
                     b.HasKey("Id");
 
@@ -600,6 +641,10 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("nvarchar(1000)")
                         .HasColumnName("fld_Tags");
 
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("fld_WorkspaceId");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Category")
@@ -610,6 +655,9 @@ namespace SiloAI.Domains.Migrations
 
                     b.HasIndex("FileHash")
                         .HasDatabaseName("IX_tbl_RagDocuments_fld_FileHash");
+
+                    b.HasIndex("WorkspaceId", "DocType")
+                        .HasDatabaseName("IX_tbl_RagDocuments_fld_WorkspaceId_fld_DocType");
 
                     b.ToTable("tbl_RagDocuments");
                 });
@@ -642,6 +690,10 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("int")
                         .HasColumnName("fld_TokenCount");
 
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("fld_WorkspaceId");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ChunkIndex")
@@ -649,6 +701,9 @@ namespace SiloAI.Domains.Migrations
 
                     b.HasIndex("DocumentId")
                         .HasDatabaseName("IX_tbl_RagDocumentChunks_fld_DocumentId");
+
+                    b.HasIndex("WorkspaceId")
+                        .HasDatabaseName("IX_tbl_RagDocumentChunks_fld_WorkspaceId");
 
                     b.ToTable("tbl_RagDocumentChunks");
                 });
@@ -711,6 +766,10 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("nvarchar(1000)")
                         .HasColumnName("fld_Tags");
 
+                    b.Property<Guid?>("WorkspaceId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("fld_WorkspaceId");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Category")
@@ -718,6 +777,9 @@ namespace SiloAI.Domains.Migrations
 
                     b.HasIndex("DocType")
                         .HasDatabaseName("IX_tbl_RagInstructions_fld_DocType");
+
+                    b.HasIndex("WorkspaceId")
+                        .HasDatabaseName("IX_tbl_RagInstructions_fld_WorkspaceId");
 
                     b.ToTable("tbl_RagInstructions");
                 });
@@ -795,6 +857,10 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("int")
                         .HasColumnName("fld_OutputTokens");
 
+                    b.Property<Guid?>("WorkspaceId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("fld_WorkspaceId");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedAt")
@@ -803,7 +869,75 @@ namespace SiloAI.Domains.Migrations
                     b.HasIndex("CustomerId")
                         .HasDatabaseName("IX_tbl_UsageRecords_fld_CustomerId");
 
+                    b.HasIndex("WorkspaceId", "CreatedAt")
+                        .HasDatabaseName("IX_tbl_UsageRecords_fld_WorkspaceId_fld_CreatedAt");
+
                     b.ToTable("tbl_UsageRecords");
+                });
+
+            modelBuilder.Entity("SiloAI.Domains.Workspace", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("fld_Id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fld_CreatedAt");
+
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_CustomerId");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fld_DeletedAt");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("fld_ExternalId");
+
+                    b.Property<int?>("MaxDocuments")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_MaxDocuments");
+
+                    b.Property<int?>("MaxRequestsPerDay")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_MaxRequestsPerDay");
+
+                    b.Property<int?>("MaxStorageMb")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_MaxStorageMb");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("fld_Name");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("fld_Status");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fld_UpdatedAt");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("IX_tbl_Workspaces_fld_Status");
+
+                    b.HasIndex("CustomerId", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_tbl_Workspaces_fld_CustomerId_fld_ExternalId");
+
+                    b.ToTable("tbl_Workspaces");
                 });
 
             modelBuilder.Entity("SiloAI.Domains.AiApiKey", b =>
@@ -812,7 +946,14 @@ namespace SiloAI.Domains.Migrations
                         .WithMany("AiApiKeys")
                         .HasForeignKey("CustomerId");
 
+                    b.HasOne("SiloAI.Domains.Workspace", "Workspace")
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Customer");
+
+                    b.Navigation("Workspace");
                 });
 
             modelBuilder.Entity("SiloAI.Domains.LedgerAccount", b =>
@@ -842,6 +983,27 @@ namespace SiloAI.Domains.Migrations
                     b.Navigation("Account");
 
                     b.Navigation("UsageRecord");
+                });
+
+            modelBuilder.Entity("SiloAI.Domains.Workspace", b =>
+                {
+                    b.HasOne("SiloAI.Domains.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("SiloAI.Domains.RagDocument", b =>
+                {
+                    b.HasOne("SiloAI.Domains.Workspace", "Workspace")
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Workspace");
                 });
 
             modelBuilder.Entity("SiloAI.Domains.RagDocumentChunk", b =>

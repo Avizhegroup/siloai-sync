@@ -4,15 +4,22 @@ namespace SiloAI.Application.Api.Features;
 
 public class RebuildRagDocumentCommandHandler(
     AiApiContext context,
-    IRagIndexingService indexing) : IRequestHandler<RebuildRagDocumentCommand, RagUploadResponseDto>
+    IRagIndexingService indexing,
+    ICustomerContext caller,
+    IWorkspaceLimitService limits) : IRequestHandler<RebuildRagDocumentCommand, RagUploadResponseDto>
 {
     public async Task<RagUploadResponseDto> Handle(RebuildRagDocumentCommand request, CancellationToken cancellationToken)
     {
         var document = await context.RagDocuments
-            .FirstOrDefaultAsync(d => d.Id == request.Id, cancellationToken);
+            .FirstOrDefaultAsync(d => d.Id == request.Id && d.WorkspaceId == caller.WorkspaceId, cancellationToken);
 
         if (document is null)
             throw new InvalidOperationException($"RagDocument {request.Id} not found.");
+
+        // A rebuild replaces the file: only the growth counts against the storage limit.
+        var growth = Math.Max(0, request.FileContent.Length - document.FileSize);
+        if (growth > 0)
+            await limits.EnsureCanUploadAsync(document.WorkspaceId, growth, cancellationToken, countsAsNewDocument: false);
 
         string hash;
         using (var ms = new MemoryStream(request.FileContent))

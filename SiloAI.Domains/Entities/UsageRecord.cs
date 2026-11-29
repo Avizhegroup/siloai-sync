@@ -64,6 +64,10 @@ public class UsageRecord
     [Column("fld_ChargeToman", TypeName = "decimal(18,2)")]
     public decimal ChargeToman { get; set; }
 
+    /// <summary>The tenant the call was made for (null for unmetered/legacy rows).</summary>
+    [Column("fld_WorkspaceId")]
+    public Guid? WorkspaceId { get; set; }
+
     [Column("fld_ConversationId")]
     public Guid? ConversationId { get; set; }
 

@@ -1,0 +1,378 @@
+@page "/workspaces"
+@attribute [Authorize(Policy = UiPolicies.AdminOnly)]
+
+@using SiloAI.Shared.Tools
+@using Telerik.Blazor
+@using Telerik.Blazor.Components
+@using Telerik.SvgIcons
+
+<PageTitle>فضاهای کاری — پنل مدیریت هوش مصنوعی سیلو</PageTitle>
+
+<div class="card-ai mb-4">
+    <div class="card-ai-header">
+        <span>
+            <i class="bi bi-diagram-3 me-2"></i>
+            فضاهای کاری
+            <span class="text-muted small ms-2">@(_workspaces?.Count ?? 0) فضای کاری</span>
+        </span>
+        <TelerikButton ThemeColor="primary"
+                       Icon="@SvgIcon.Plus"
+                       Enabled="@(_customerId is not null)"
+                       OnClick="OpenCreate">
+            فضای کاری جدید
+        </TelerikButton>
+    </div>
+
+    <div class="p-4">
+        <div class="workspace-toolbar">
+            <div class="workspace-toolbar-field">
+                <label class="form-label fw-semibold">مشتری (پلتفرم)</label>
+                <TelerikDropDownList Data="@(_customers ?? [])"
+                                     TItem="CustomerDto"
+                                     TValue="int?"
+                                     TextField="@nameof(CustomerDto.Name)"
+                                     ValueField="@nameof(CustomerDto.Id)"
+                                     Value="@_customerId"
+                                     ValueChanged="@((int? id) => OnCustomerChanged(id))"
+                                     DefaultText="انتخاب مشتری"
+                                     Filterable="true"
+                                     FilterOperator="@StringFilterOperator.Contains"
+                                     Width="100%" />
+            </div>
+            <div class="workspace-toolbar-field">
+                <label class="form-label fw-semibold">وضعیت</label>
+                <TelerikDropDownList Data="@_statusOptions"
+                                     TItem="StatusOption"
+                                     TValue="string"
+                                     TextField="@nameof(StatusOption.Text)"
+                                     ValueField="@nameof(StatusOption.Value)"
+                                     @bind-Value="_status"
+                                     Width="100%" />
+            </div>
+            <div class="workspace-toolbar-field workspace-toolbar-search">
+                <label class="form-label fw-semibold">جستجو</label>
+                <input type="text"
+                       class="form-control"
+                       placeholder="شناسه یا نام فضای کاری"
+                       @bind="_search"
+                       @bind:event="oninput"
+                       @onkeydown="OnSearchKeyDown" />
+            </div>
+            <div class="workspace-toolbar-field workspace-toolbar-apply">
+                <TelerikButton FillMode="@ThemeConstants.Button.FillMode.Outline"
+                               Icon="@SvgIcon.Search"
+                               Enabled="@(_customerId is not null && !IsLoading)"
+                               OnClick="LoadWorkspaces">
+                    اعمال
+                </TelerikButton>
+            </div>
+        </div>
+
+        @if (_customerId is null)
+        {
+            <div class="text-center text-muted py-5">
+                <i class="bi bi-people fs-2 d-block mb-2"></i>
+                برای دیدن فضاهای کاری، مشتری (پلتفرم) را انتخاب کنید.
+            </div>
+        }
+        else
+        {
+            <div class="workspace-tiles">
+                <div class="workspace-tile">
+                    <div class="workspace-tile-value">@(_workspaces?.Count ?? 0)</div>
+                    <div class="workspace-tile-label">کل فضاهای کاری</div>
+                </div>
+                <div class="workspace-tile">
+                    <div class="workspace-tile-value">@(_workspaces?.Count(w => w.Status == WorkspaceStatus.Active) ?? 0)</div>
+                    <div class="workspace-tile-label">فعال</div>
+                </div>
+                <div class="workspace-tile">
+                    <div class="workspace-tile-value">@(_workspaces?.Count(w => w.Status == WorkspaceStatus.Suspended) ?? 0)</div>
+                    <div class="workspace-tile-label">معلق</div>
+                </div>
+                <div class="workspace-tile">
+                    <div class="workspace-tile-value mono" dir="ltr">@((_workspaces?.Sum(w => w.ChargeTomanThisMonth) ?? 0).ToString("N0"))</div>
+                    <div class="workspace-tile-label">هزینه‌ی این ماه (تومان)</div>
+                </div>
+            </div>
+
+            @if (IsLoading && _workspaces is null)
+            {
+                <TelerikLoaderContainer LoaderPosition="@LoaderPosition.End"
+                                        LoaderType="@LoaderType.InfiniteSpinner"
+                                        Text="@TextResources.APP_StringKeys_Loading">
+                </TelerikLoaderContainer>
+            }
+            else if (_workspaces is { Count: 0 })
+            {
+                <div class="text-center text-muted py-4">
+                    <i class="bi bi-diagram-3 me-2"></i>
+                    هنوز فضای کاری‌ای وجود ندارد. پلتفرم می‌تواند با کلید مدیریتی آن را بسازد، یا از دکمه‌ی «فضای کاری جدید» استفاده کنید.
+                </div>
+            }
+            else
+            {
+                <TelerikGrid Data="@(_workspaces ?? [])"
+                             TItem="WorkspaceDto"
+                             Class="customers-grid"
+                             Pageable="true"
+                             PageSize="10"
+                             Sortable="true"
+                             Resizable="true"
+                             Navigable="true">
+                    <GridColumns>
+                        <GridColumn Field="@nameof(WorkspaceDto.Name)" Title="فضای کاری" Width="260px">
+                            <Template Context="context">
+                                @{ var w = (WorkspaceDto)context; }
+                                <div class="fw-semibold">@w.Name</div>
+                                <div class="text-muted small mono" dir="ltr">@w.ExternalId</div>
+                            </Template>
+                        </GridColumn>
+                        <GridColumn Field="@nameof(WorkspaceDto.Status)" Title="وضعیت" Width="120px">
+                            <Template Context="context">
+                                @{ var w = (WorkspaceDto)context; }
+                                @if (w.Status == WorkspaceStatus.Suspended)
+                                {
+                                    <span class="badge-revoked">معلق</span>
+                                }
+                                else
+                                {
+                                    <span class="badge-active">فعال</span>
+                                }
+                            </Template>
+                        </GridColumn>
+                        <GridColumn Field="@nameof(WorkspaceDto.DocumentCount)" Title="اسناد" Width="130px">
+                            <Template Context="context">
+                                @{ var w = (WorkspaceDto)context; }
+                                <span class="mono" dir="ltr">@w.DocumentCount@(w.MaxDocuments is { } md ? $" / {md}" : string.Empty)</span>
+                            </Template>
+                        </GridColumn>
+                        <GridColumn Field="@nameof(WorkspaceDto.StorageBytes)" Title="حجم (مگابایت)" Width="150px">
+                            <Template Context="context">
+                                @{ var w = (WorkspaceDto)context; }
+                                <span class="mono" dir="ltr">@ToMb(w.StorageBytes)@(w.MaxStorageMb is { } ms ? $" / {ms}" : string.Empty)</span>
+                            </Template>
+                        </GridColumn>
+                        <GridColumn Field="@nameof(WorkspaceDto.RequestsToday)" Title="درخواست امروز" Width="150px">
+                            <Template Context="context">
+                                @{ var w = (WorkspaceDto)context; }
+                                <span class="mono" dir="ltr">@w.RequestsToday@(w.MaxRequestsPerDay is { } mr ? $" / {mr}" : string.Empty)</span>
+                            </Template>
+                        </GridColumn>
+                        <GridColumn Field="@nameof(WorkspaceDto.ChargeTomanThisMonth)" Title="هزینه‌ی این ماه (تومان)" Width="190px">
+                            <Template Context="context">
+                                @{ var w = (WorkspaceDto)context; }
+                                <span class="mono" dir="ltr">@w.ChargeTomanThisMonth.ToString("N0")</span>
+                            </Template>
+                        </GridColumn>
+                        <GridColumn Title="عملیات" Width="420px">
+                            <Template Context="context">
+                                @{ var w = (WorkspaceDto)context; }
+                                <div class="customers-actions">
+                                    <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                                                   FillMode="@ThemeConstants.Button.FillMode.Outline"
+                                                   ThemeColor="info"
+                                                   Icon="@SvgIcon.ChartColumnClustered"
+                                                   OnClick="() => OpenDetails(w)">
+                                        مصرف
+                                    </TelerikButton>
+                                    <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                                                   FillMode="@ThemeConstants.Button.FillMode.Outline"
+                                                   ThemeColor="primary"
+                                                   Icon="@SvgIcon.Pencil"
+                                                   OnClick="() => OpenEdit(w)">
+                                        ویرایش
+                                    </TelerikButton>
+                                    <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                                                   FillMode="@ThemeConstants.Button.FillMode.Outline"
+                                                   ThemeColor="warning"
+                                                   Enabled="@(!IsLoading)"
+                                                   OnClick="() => ToggleSuspend(w)">
+                                        @(w.Status == WorkspaceStatus.Suspended ? "فعال‌سازی" : "تعلیق")
+                                    </TelerikButton>
+                                    <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                                                   FillMode="@ThemeConstants.Button.FillMode.Outline"
+                                                   ThemeColor="error"
+                                                   Icon="@SvgIcon.Trash"
+                                                   Enabled="@(!IsLoading)"
+                                                   OnClick="() => OpenDelete(w)">
+                                        حذف
+                                    </TelerikButton>
+                                </div>
+                            </Template>
+                        </GridColumn>
+                    </GridColumns>
+                </TelerikGrid>
+            }
+        }
+    </div>
+</div>
+
+@if (_customerId is not null)
+{
+    <div class="card-ai mb-4">
+        <div class="card-ai-header">
+            <span>
+                <i class="bi bi-sliders me-2"></i>
+                محدودیت‌های پیش‌فرض فضاهای کاری این مشتری
+            </span>
+        </div>
+        <div class="p-4">
+            <small class="text-muted d-block mb-3">
+                برای فضاهای کاری‌ای اعمال می‌شود که محدودیت اختصاصی ندارند. خالی بگذارید یعنی بدون محدودیت.
+            </small>
+            <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">حداکثر اسناد</label>
+                    <TelerikNumericTextBox @bind-Value="_defaultMaxDocuments" Min="0" Format="N0" Width="100%" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">حداکثر حجم اسناد (مگابایت)</label>
+                    <TelerikNumericTextBox @bind-Value="_defaultMaxStorageMb" Min="0" Format="N0" Width="100%" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">حداکثر درخواست در روز</label>
+                    <TelerikNumericTextBox @bind-Value="_defaultMaxRequests" Min="0" Format="N0" Width="100%" />
+                </div>
+                <div class="col-md-3">
+                    <TelerikButton ThemeColor="primary" Enabled="@(!IsLoading)" OnClick="SaveDefaults">
+                        ذخیره‌ی پیش‌فرض‌ها
+                    </TelerikButton>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<TelerikDialog @bind-Visible="_showForm"
+               Title="@(_isEditing ? "ویرایش فضای کاری" : "فضای کاری جدید")"
+               Width="520px">
+    <DialogContent>
+        <div class="customer-form">
+            <div class="customer-form-section">اطلاعات پایه</div>
+            <label class="form-label fw-semibold">شناسه (شناسه‌ی کاربر در پلتفرم)</label>
+            <input type="text"
+                   class="form-control mb-1"
+                   dir="ltr"
+                   placeholder="user-1042"
+                   disabled="@_isEditing"
+                   @bind="_formExternalId" />
+            <small class="text-muted d-block mb-3">فقط حروف انگلیسی، عدد و _ . : @@ - ؛ پس از ساخت قابل تغییر نیست.</small>
+
+            <label class="form-label fw-semibold">نام نمایشی</label>
+            <input type="text" class="form-control mb-3" @bind="_formName" />
+
+            <div class="customer-form-section">محدودیت‌ها (خالی = پیش‌فرض مشتری)</div>
+            <label class="form-label fw-semibold">حداکثر اسناد</label>
+            <TelerikNumericTextBox @bind-Value="_formMaxDocuments" Min="0" Format="N0" Width="100%" />
+
+            <label class="form-label fw-semibold mt-3">حداکثر حجم اسناد (مگابایت)</label>
+            <TelerikNumericTextBox @bind-Value="_formMaxStorageMb" Min="0" Format="N0" Width="100%" />
+
+            <label class="form-label fw-semibold mt-3">حداکثر درخواست در روز</label>
+            <TelerikNumericTextBox @bind-Value="_formMaxRequests" Min="0" Format="N0" Width="100%" />
+        </div>
+    </DialogContent>
+    <DialogButtons>
+        <TelerikButton ThemeColor="primary" Enabled="@(!IsLoading)" OnClick="SaveWorkspace">
+            @(_isEditing ? "ذخیره" : "ثبت فضای کاری")
+        </TelerikButton>
+        <TelerikButton OnClick="() => _showForm = false">انصراف</TelerikButton>
+    </DialogButtons>
+</TelerikDialog>
+
+<TelerikDialog @bind-Visible="_showDelete"
+               Title="حذف فضای کاری"
+               Width="520px">
+    <DialogContent>
+        @if (_deleteTarget is not null)
+        {
+            <div class="alert alert-danger">
+                <strong>این کار برگشت‌ناپذیر است.</strong>
+                همه‌ی اسناد، قطعه‌های جستجو، مکالمه‌ها و دستورالعمل‌های اختصاصی «@_deleteTarget.Name» حذف می‌شوند و کلیدهای مخصوص آن لغو می‌شوند.
+                سوابق مالی و مصرف حفظ می‌شوند.
+            </div>
+            <label class="form-label fw-semibold">برای تأیید، شناسه را تایپ کنید: <span class="mono" dir="ltr">@_deleteTarget.ExternalId</span></label>
+            <input type="text" class="form-control" dir="ltr" @bind="_deleteConfirm" @bind:event="oninput" />
+        }
+    </DialogContent>
+    <DialogButtons>
+        <TelerikButton ThemeColor="error"
+                       Enabled="@(!IsLoading && _deleteTarget is not null && _deleteConfirm == _deleteTarget.ExternalId)"
+                       OnClick="ConfirmDelete">
+            حذف دائمی
+        </TelerikButton>
+        <TelerikButton OnClick="() => _showDelete = false">انصراف</TelerikButton>
+    </DialogButtons>
+</TelerikDialog>
+
+<TelerikDialog @bind-Visible="_showDetails"
+               Title="@($"مصرف فضای کاری: {_detailsTarget?.Name}")"
+               Width="760px">
+    <DialogContent>
+        @if (_detailsTarget is not null)
+        {
+            <div class="workspace-tiles mb-3">
+                <div class="workspace-tile">
+                    <div class="workspace-tile-value">@_detailsTarget.DocumentCount</div>
+                    <div class="workspace-tile-label">سند</div>
+                </div>
+                <div class="workspace-tile">
+                    <div class="workspace-tile-value mono" dir="ltr">@ToMb(_detailsTarget.StorageBytes)</div>
+                    <div class="workspace-tile-label">مگابایت</div>
+                </div>
+                <div class="workspace-tile">
+                    <div class="workspace-tile-value">@_detailsTarget.RequestsToday</div>
+                    <div class="workspace-tile-label">درخواست امروز</div>
+                </div>
+                <div class="workspace-tile">
+                    <div class="workspace-tile-value mono" dir="ltr">@_detailsTarget.ChargeTomanThisMonth.ToString("N0")</div>
+                    <div class="workspace-tile-label">هزینه‌ی این ماه (تومان)</div>
+                </div>
+            </div>
+
+            <div class="customer-form-section">به تفکیک قابلیت</div>
+            <TelerikGrid Data="@(_usageByFeature ?? [])" TItem="WorkspaceUsageRowDto" Class="customers-grid" Sortable="true">
+                <GridColumns>
+                    <GridColumn Title="قابلیت" Width="170px">
+                        <Template Context="context">
+                            @{ var r = (WorkspaceUsageRowDto)context; }
+                            @r.Feature
+                        </Template>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(WorkspaceUsageRowDto.Requests)" Title="درخواست" Width="110px" />
+                    <GridColumn Title="دلار" Width="130px">
+                        <Template Context="context">
+                            @{ var r = (WorkspaceUsageRowDto)context; }
+                            <span class="mono" dir="ltr">@r.CostUsd.ToString("0.0000")</span>
+                        </Template>
+                    </GridColumn>
+                    <GridColumn Title="تومان" Width="150px">
+                        <Template Context="context">
+                            @{ var r = (WorkspaceUsageRowDto)context; }
+                            <span class="mono" dir="ltr">@r.ChargeToman.ToString("N0")</span>
+                        </Template>
+                    </GridColumn>
+                </GridColumns>
+            </TelerikGrid>
+
+            <div class="customer-form-section mt-3">به تفکیک روز (۳۰ روز اخیر)</div>
+            <TelerikGrid Data="@(_usageByDay ?? [])" TItem="WorkspaceUsageRowDto" Class="customers-grid"
+                         Pageable="true" PageSize="7" Sortable="true">
+                <GridColumns>
+                    <GridColumn Field="@nameof(WorkspaceUsageRowDto.Day)" Title="روز" Width="130px" />
+                    <GridColumn Field="@nameof(WorkspaceUsageRowDto.Requests)" Title="درخواست" Width="110px" />
+                    <GridColumn Title="تومان" Width="150px">
+                        <Template Context="context">
+                            @{ var r = (WorkspaceUsageRowDto)context; }
+                            <span class="mono" dir="ltr">@r.ChargeToman.ToString("N0")</span>
+                        </Template>
+                    </GridColumn>
+                </GridColumns>
+            </TelerikGrid>
+        }
+    </DialogContent>
+    <DialogButtons>
+        <TelerikButton OnClick="() => _showDetails = false">بستن</TelerikButton>
+    </DialogButtons>
+</TelerikDialog>

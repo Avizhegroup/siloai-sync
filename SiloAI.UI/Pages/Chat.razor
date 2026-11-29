@@ -3,6 +3,8 @@
 @using Microsoft.AspNetCore.Components.Forms
 @attribute [Authorize]
 
+<WorkspacePicker OnChanged="StartNewChat" Disabled="_isSending" />
+
 <div class="rag-chat-page">
     <div class="rag-settings">
         <div class="rag-setting-title">

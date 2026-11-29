@@ -3,6 +3,7 @@ using SiloAI.Agent.Rag;
 using SiloAI.Agent.Tasks;
 using SiloAI.Api.Auth;
 using SiloAI.Application.Api;
+using SiloAI.Application.Api.Features;
 using SiloAI.Identity.Server;
 using Microsoft.OpenApi.Models;
 using Serilog;
@@ -45,9 +46,16 @@ public static partial class Program
 
         services.AddApplicationAiApiServices();
 
+        // Platform: tenant workspaces, key kinds and scopes (see docs/RAG-Chat-Guide.md, "Platform").
+        services.AddScoped<IWorkspaceResolver, WorkspaceResolver>();
+        services.AddScoped<IWorkspaceLimitService, WorkspaceLimitService>();
+        services.AddScoped<IWorkspaceDeletionService, WorkspaceDeletionService>();
+        services.AddHostedService<WorkspaceDeletionResumeService>();
+        services.AddSingleton<KeyRateLimiter>();
+
         services.AddAuthorization();
 
-        services.AddControllers();
+        services.AddControllers(options => options.Filters.Add<SiloAI.Api.Infrastructure.WorkspaceResourceFilter>());
 
         services.AddEndpointsApiExplorer();
 

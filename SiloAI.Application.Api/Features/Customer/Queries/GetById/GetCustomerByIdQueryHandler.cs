@@ -13,6 +13,9 @@ public class GetCustomerByIdQueryHandler(AiApiContext context) : IRequestHandler
                 Name = c.Name,
                 BalanceToman = c.LedgerAccount != null ? c.LedgerAccount.BalanceToman : 0m,
                 StopOnInsufficientCredit = c.StopOnInsufficientCredit,
+                DefaultMaxDocumentsPerWorkspace = c.DefaultMaxDocumentsPerWorkspace,
+                DefaultMaxStorageMbPerWorkspace = c.DefaultMaxStorageMbPerWorkspace,
+                DefaultMaxRequestsPerWorkspacePerDay = c.DefaultMaxRequestsPerWorkspacePerDay,
                 Multiplier = c.Multiplier,
                 CreatedAt = c.CreatedAt
             })

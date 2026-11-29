@@ -13,3 +13,21 @@ internal static class ChatSessionOwnerKey
     public static string ForOwnerId(string? ownerId) =>
         string.IsNullOrWhiteSpace(ownerId) ? "anonymous" : $"owner:{ownerId}";
 }
+
+/// <summary>Who may continue an existing conversation (pure, unit-tested).</summary>
+public static class ChatSessionAccess
+{
+    /// <summary>
+    /// Tenant callers (platform workspaces) may only continue a conversation of their own workspace
+    /// that they own. Non-tenant callers (admin users, legacy keys) are not restricted here, exactly as before.
+    /// </summary>
+    public static bool MayContinue(
+        bool callerIsTenant, Guid callerWorkspaceId, Guid sessionWorkspaceId, string callerOwnerKey, string sessionOwnerKey)
+    {
+        if (!callerIsTenant)
+            return true;
+
+        return callerWorkspaceId == sessionWorkspaceId
+            && string.Equals(callerOwnerKey, sessionOwnerKey, StringComparison.Ordinal);
+    }
+}

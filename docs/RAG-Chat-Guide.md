@@ -740,3 +740,44 @@ prompt does not grow by up to 20 chunks per turn. Follow-up questions are re-ret
 model can call its knowledge-base search tool when it needs more. Conversations created before this change keep the
 chunks already stored in their history. An unknown `conversationId` now returns *conversation not found* instead of a
 server error.
+
+---
+
+## 7. Platform integration (workspaces)
+
+A **customer** is your platform account (one credit balance). A **workspace** is one of *your* end users (a tenant): its documents, instructions, conversations and usage are isolated from every other workspace. Existing keys keep working unchanged on the built-in *global* workspace.
+
+### 7.1 API key kinds
+
+| Kind / scope | Use | Workspace |
+|---|---|---|
+| Simple (Legacy) | Old behavior | Global workspace; header ignored |
+| Runtime, customer-wide | Your backend calling RAG on behalf of users | `X-Workspace-Id: <your user id>` (required) |
+| Runtime, workspace-bound | One user/tenant only | Fixed by the key |
+| Management | Create/suspend/delete workspaces, issue runtime keys, read usage | Cannot call document/chat endpoints |
+
+`X-Workspace-Id` accepts letters, digits and `_ . : @ -` (max 200 chars; `global` is reserved). A customer-wide key whose "auto-create workspaces" option is on creates unknown workspaces on first use. Admin users may send the workspace's internal GUID (the admin panel's workspace picker does this).
+
+### 7.2 Management endpoints (`Authorization: ApiKey <management key>`)
+
+- `GET/POST /api/platform/workspaces`, `GET/PUT/DELETE /api/platform/workspaces/{externalId}`
+- `POST /api/platform/workspaces/{externalId}/suspend` and `/resume`
+- `POST /api/platform/keys` (issues a *runtime* key, optionally bound to a workspace), `GET /api/platform/keys`, `DELETE /api/platform/keys/{id}`
+- `GET /api/platform/usage?from=&to=&groupBy=workspace|day|feature&workspaceExternalId=`
+
+Deleting a workspace removes its documents, chunks, conversations and instruction overrides and revokes its bound keys; usage and ledger rows are kept.
+
+### 7.3 Isolation, limits and billing
+
+- Retrieval only ever searches the caller workspace's chunks. A workspace may define its own instructions; per kind (tone / message template) they replace the global ones, other kinds fall back to global.
+- Limits (per workspace, else the customer default; empty = unlimited): documents, storage MB, requests per day; plus a per-key requests-per-minute limit.
+- Document upload is billed (feature `Embedding`); the upload response contains `price`. If the balance can't cover it the upload is rejected and the document removed.
+
+### 7.4 Error codes
+
+| HTTP | Meaning |
+|---|---|
+| 400 | Missing/invalid `X-Workspace-Id` |
+| 403 | Key kind/scope not allowed here, workspace suspended |
+| 404 | Workspace (or a document/conversation of another workspace) not found |
+| 429 | `workspace_document_limit`, `workspace_storage_limit`, `workspace_daily_request_limit` or key rate limit (body has `code`) |

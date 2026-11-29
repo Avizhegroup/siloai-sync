@@ -17,6 +17,9 @@ public class AiChatSession
     [StringLength(200)]
     public string OwnerKey { get; set; }
 
+    [Column("fld_WorkspaceId")]
+    public Guid WorkspaceId { get; set; } = WorkspaceDefaults.GlobalId;
+
     [Required]
     [Column("fld_ChatType")]
     [StringLength(50)]

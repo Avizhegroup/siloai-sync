@@ -229,7 +229,7 @@ public class ChatAgentService(
 
             var cachedInstructions = await agentCache.GetOrCreateInstructionsAsync(docTypeValue, async () =>
                 (IReadOnlyList<CachedRagInstruction>)await context.RagInstructions
-                    .Where(p => p.DocType == docTypeValue && p.IsActive)
+                    .Where(p => p.DocType == docTypeValue && p.IsActive && p.WorkspaceId == null)
                     .AsNoTracking()
                     .Select(p => new CachedRagInstruction(p.Content, p.IsSystematic, p.CreateDateTime))
                     .ToListAsync());

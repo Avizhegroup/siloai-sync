@@ -1,11 +1,11 @@
 namespace SiloAI.Application.Api.Features;
 
-public class DeleteRagDocumentCommandHandler(AiApiContext context) : IRequestHandler<DeleteRagDocumentCommand, bool>
+public class DeleteRagDocumentCommandHandler(AiApiContext context, ICustomerContext caller) : IRequestHandler<DeleteRagDocumentCommand, bool>
 {
     public async Task<bool> Handle(DeleteRagDocumentCommand request, CancellationToken cancellationToken)
     {
         var document = await context.RagDocuments
-            .FirstOrDefaultAsync(d => d.Id == request.Id, cancellationToken);
+            .FirstOrDefaultAsync(d => d.Id == request.Id && d.WorkspaceId == caller.WorkspaceId, cancellationToken);
 
         if (document is null)
             return false;

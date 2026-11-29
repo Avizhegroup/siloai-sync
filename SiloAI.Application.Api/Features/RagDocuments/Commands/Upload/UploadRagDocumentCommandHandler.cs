@@ -1,13 +1,23 @@
 using System.Security.Cryptography;
+using SiloAI.Application.Api.Services;
 
 namespace SiloAI.Application.Api.Features;
 
 public class UploadRagDocumentCommandHandler(
     AiApiContext context,
-    IRagIndexingService indexing) : IRequestHandler<UploadRagDocumentCommand, RagUploadResponseDto>
+    IRagIndexingService indexing,
+    ICustomerContext caller,
+    IWorkspaceLimitService limits,
+    ICreditLedgerService ledgerService,
+    IPricingEngine pricingEngine,
+    IAiModelResolver modelResolver) : IRequestHandler<UploadRagDocumentCommand, RagUploadResponseDto>
 {
     public async Task<RagUploadResponseDto> Handle(UploadRagDocumentCommand request, CancellationToken cancellationToken)
     {
+        // Refuse before any provider call: no credit, or the workspace is full.
+        await ledgerService.EnsureCreditAsync(caller.CustomerId, cancellationToken);
+        await limits.EnsureCanUploadAsync(caller.WorkspaceId, request.FileContent.Length, cancellationToken);
+
         var now = DateTime.Now;
         var extension = (Path.GetExtension(request.FileName) ?? string.Empty).ToLowerInvariant();
 
@@ -23,6 +33,7 @@ public class UploadRagDocumentCommandHandler(
             FileName = $"{Guid.NewGuid():N}{extension}",
             OriginalFileName = request.FileName,
             ContentType = string.IsNullOrWhiteSpace(request.ContentType) ? "application/octet-stream" : request.ContentType,
+            WorkspaceId = caller.WorkspaceId,
             DocType = (request.DocType ?? RagDocType.GeneralChat).ToString(),
             Key = string.IsNullOrWhiteSpace(request.Key) ? null : request.Key.Trim(),
             Category = request.Category,
@@ -44,13 +55,67 @@ public class UploadRagDocumentCommandHandler(
         var result = await indexing.IndexAsync(
             document.Id, indexStream, request.FileName, document.ContentType, cancellationToken);
 
+        var price = await ChargeEmbeddingAsync(document, result, cancellationToken);
+
         return new RagUploadResponseDto
         {
             DocumentId = result.DocumentId,
             ChunkCount = result.ChunkCount,
             ProcessingStatus = result.Status,
-            ProcessingError = result.Error
+            ProcessingError = result.Error,
+            Price = price
         };
+    }
+
+    /// <summary>
+    /// Embedding is real provider cost, so it is billed like every other feature: tokens of the
+    /// embedded chunks × the embedding model's price × the global rate × the customer's multiplier.
+    /// Admin (unmetered) uploads are not billed.
+    /// </summary>
+    private async Task<RequestPriceDto?> ChargeEmbeddingAsync(
+        RagDocument document, RagIndexingResult result, CancellationToken cancellationToken)
+    {
+        if (caller.CustomerId is not { } customerId)
+            return null;
+
+        if (result.TokenCount <= 0 || result.Status != RagProcessingStatus.Completed)
+            return RequestPriceDto.Free;
+
+        var model = await modelResolver.GetDefaultRagModelAsync(cancellationToken);
+
+        var charge = await pricingEngine.CalculateAsync(
+            customerId, new TokenUsageInput(result.TokenCount, 0, 0), UsageFeature.Embedding, model.AiModelId, cancellationToken);
+
+        var usageRecord = new UsageRecord
+        {
+            Id = Guid.NewGuid(),
+            CustomerId = customerId,
+            Feature = UsageFeature.Embedding,
+            Model = model.Identifier,
+            InputTokens = CreditGuard.ToInt(result.TokenCount),
+            CachedTokens = 0,
+            OutputTokens = 0,
+            CostUsd = charge.CostUsd,
+            FxRateUsed = charge.FxRateUsed,
+            MultiplierUsed = charge.MultiplierUsed,
+            FloorTomanUsed = charge.FloorTomanUsed,
+            ChargeToman = charge.ChargeToman,
+            CreatedAt = DateTime.Now
+        };
+
+        // One charge per document and chunk count: a retried upload response cannot bill twice.
+        var outcome = await ledgerService.ChargeAsync(
+            customerId, charge, usageRecord, $"embed:{document.Id:N}:{result.ChunkCount}", cancellationToken);
+
+        if (outcome == ChargeOutcome.InsufficientBalance)
+        {
+            // The customer cannot pay for it: do not keep what they could not afford.
+            context.RagDocuments.Remove(document);
+            await context.SaveChangesAsync(cancellationToken);
+            throw new InsufficientCreditException();
+        }
+
+        return RequestPriceDto.From(charge);
     }
 
     private static string ComputeSha256(Stream stream)

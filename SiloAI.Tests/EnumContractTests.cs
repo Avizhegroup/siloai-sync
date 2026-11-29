@@ -29,6 +29,7 @@ public class EnumContractTests
     [InlineData(UsageFeature.ImageAnalysis, 6)]
     [InlineData(UsageFeature.SpeechToText, 7)]
     [InlineData(UsageFeature.TextToSpeech, 8)]
+    [InlineData(UsageFeature.Embedding, 9)]
     public void UsageFeature_values_are_stable(UsageFeature feature, int value) => Assert.Equal(value, (int)feature);
 
     [Theory]

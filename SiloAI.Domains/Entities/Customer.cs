@@ -28,6 +28,17 @@ public class Customer
     [Column("fld_StopOnInsufficientCredit")]
     public bool StopOnInsufficientCredit { get; set; } = true;
 
+    // --- Platform defaults for workspaces that do not set their own limits (null = unlimited). ---
+
+    [Column("fld_DefaultMaxDocumentsPerWorkspace")]
+    public int? DefaultMaxDocumentsPerWorkspace { get; set; }
+
+    [Column("fld_DefaultMaxStorageMbPerWorkspace")]
+    public int? DefaultMaxStorageMbPerWorkspace { get; set; }
+
+    [Column("fld_DefaultMaxRequestsPerWorkspacePerDay")]
+    public int? DefaultMaxRequestsPerWorkspacePerDay { get; set; }
+
     [Column("fld_CreatedAt")]
     public DateTime CreatedAt { get; set; }
 

@@ -3,14 +3,17 @@ using SiloAI.Agent.Chat;
 
 namespace SiloAI.Application.Api.Features;
 
-public class CreateRagInstructionCommandHandler(AiApiContext context, ChatAgentCache agentCache) : IRequestHandler<CreateRagInstructionCommand, RagInstructionDto>
+public class CreateRagInstructionCommandHandler(AiApiContext context, ChatAgentCache agentCache, ICustomerContext caller) : IRequestHandler<CreateRagInstructionCommand, RagInstructionDto>
 {
     public async Task<RagInstructionDto> Handle(CreateRagInstructionCommand request, CancellationToken cancellationToken)
     {
+        // Admin works on the global instructions; a tenant's rows are its own overrides.
+        var scope = WorkspaceDefaults.InstructionScope(caller.WorkspaceId);
+
         if (request.IsSystematic)
         {
             var existingSystematic = await context.RagInstructions
-                .AnyAsync(x => x.DocType == (int)request.DocType && x.IsSystematic, cancellationToken);
+                .AnyAsync(x => x.DocType == (int)request.DocType && x.IsSystematic && x.WorkspaceId == scope, cancellationToken);
 
             if (existingSystematic)
             {
@@ -29,6 +32,7 @@ public class CreateRagInstructionCommandHandler(AiApiContext context, ChatAgentC
         RagInstruction instruction = new()
         {
             Id = Guid.NewGuid(),
+            WorkspaceId = scope,
             DocType = (int)request.DocType,
             Key = string.IsNullOrWhiteSpace(request.Key) ? null : request.Key.Trim(),
             Category = request.Category,

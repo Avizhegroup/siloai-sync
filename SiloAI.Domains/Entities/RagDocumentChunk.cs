@@ -15,6 +15,14 @@ public class RagDocumentChunk
 
     public RagDocument? Document { get; set; }
 
+    /// <summary>
+    /// Copy of the document's workspace so the vector search can filter on the chunk itself
+    /// (tenant isolation does not depend on a list of document ids).
+    /// </summary>
+    [Column("fld_WorkspaceId")]
+    [VectorStoreData(StorageName = "fld_WorkspaceId")]
+    public Guid WorkspaceId { get; set; } = WorkspaceDefaults.GlobalId;
+
     [Column("fld_ChunkIndex")]
     [VectorStoreData(StorageName = "fld_ChunkIndex")]
     public int ChunkIndex { get; set; }

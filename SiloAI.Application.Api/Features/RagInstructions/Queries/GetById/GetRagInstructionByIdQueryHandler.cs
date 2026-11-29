@@ -1,12 +1,14 @@
 namespace SiloAI.Application.Api.Features;
 
-public class GetRagInstructionByIdQueryHandler(AiApiContext context) : IRequestHandler<GetRagInstructionByIdQuery, RagInstructionDto?>
+public class GetRagInstructionByIdQueryHandler(AiApiContext context, ICustomerContext caller) : IRequestHandler<GetRagInstructionByIdQuery, RagInstructionDto?>
 {
     public async Task<RagInstructionDto?> Handle(GetRagInstructionByIdQuery request, CancellationToken cancellationToken)
     {
+        var scope = WorkspaceDefaults.InstructionScope(caller.WorkspaceId);
+
         var instruction = await context.RagInstructions
             .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
+            .FirstOrDefaultAsync(x => x.Id == request.Id && x.WorkspaceId == scope, cancellationToken);
 
         if (instruction is null) return null;
 

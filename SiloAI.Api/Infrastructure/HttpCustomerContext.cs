@@ -15,4 +15,5 @@ public sealed class HttpCustomerContext(IHttpContextAccessor accessor) : ICustom
     public int? CustomerId => Identity.CustomerId;
     public string OwnerId => Identity.OwnerId;
     public string Username => Identity.Username;
+    public Guid WorkspaceId => Identity.WorkspaceId == Guid.Empty ? WorkspaceDefaults.GlobalId : Identity.WorkspaceId;
 }

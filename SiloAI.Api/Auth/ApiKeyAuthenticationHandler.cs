@@ -31,7 +31,7 @@ public class ApiKeyAuthenticationHandler(
         if (string.IsNullOrEmpty(key))
             return AuthenticateResult.Fail("API key is empty");
 
-        var keyHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))).ToLowerInvariant();
+        var keyHash = SiloAI.Application.Api.Features.ApiKeySecret.Hash(key);
 
         var apiKey = await context.AiApiKeys
             .AsNoTracking()
@@ -42,8 +42,18 @@ public class ApiKeyAuthenticationHandler(
 
         var claims = new List<Claim>
         {
-            new Claim(ClaimTypes.Name, apiKey.Label)
+            new Claim(ClaimTypes.Name, apiKey.Label),
+            new Claim(PlatformClaims.KeyId, apiKey.Id.ToString()),
+            new Claim(PlatformClaims.KeyKind, apiKey.Kind.ToString()),
+            new Claim(PlatformClaims.KeyScope, apiKey.Scope.ToString()),
+            new Claim(PlatformClaims.AutoCreateWorkspaces, apiKey.AutoCreateWorkspaces ? "true" : "false")
         };
+
+        if (apiKey.WorkspaceId.HasValue)
+            claims.Add(new Claim(PlatformClaims.BoundWorkspaceId, apiKey.WorkspaceId.Value.ToString()));
+
+        if (apiKey.RateLimitPerMinute.HasValue)
+            claims.Add(new Claim(PlatformClaims.RateLimitPerMinute, apiKey.RateLimitPerMinute.Value.ToString()));
 
         if (apiKey.CustomerId.HasValue)
             claims.Add(new Claim("CustomerId", apiKey.CustomerId.Value.ToString()));

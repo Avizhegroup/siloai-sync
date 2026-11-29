@@ -226,6 +226,23 @@ public class AppExceptionHandlerMiddleware
 
                 break;
 
+            case NotFoundException platformNotFoundException:
+
+                httpStatusCode = HttpStatusCode.NotFound;
+
+                result = JsonConvert.SerializeObject(new { message = platformNotFoundException.Message });
+
+                break;
+
+            case TooManyRequestsException tooManyRequestsException:
+
+                httpStatusCode = HttpStatusCode.TooManyRequests;
+
+                // "code" names the limit that was hit (key_rate_limit, workspace_document_limit, ...).
+                result = JsonConvert.SerializeObject(new { code = tooManyRequestsException.Code, message = tooManyRequestsException.Message });
+
+                break;
+
             case ForbiddenException forbiddenException:
 
                 httpStatusCode = HttpStatusCode.Forbidden;

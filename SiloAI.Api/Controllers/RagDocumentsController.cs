@@ -3,12 +3,16 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using SiloAI.Agent.Rag;
+using SiloAI.Api.Auth;
+using SiloAI.Api.Infrastructure;
 
 namespace SiloAI.Api.Controllers;
 
 [ApiController]
 [Route("api/rag/documents")]
-[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+[Authorize(AuthenticationSchemes =
+    $"{JwtBearerDefaults.AuthenticationScheme},{ApiKeyAuthenticationHandler.SchemeName}")]
+[RequireWorkspaceDataAccess]
 public class RagDocumentsController(
     IMediator mediator,
     IOptions<RagOptions> ragOptions) : ControllerBase
@@ -27,6 +31,7 @@ public class RagDocumentsController(
     }
 
     [HttpPost]
+    [CountsAsWorkspaceRequest]
     [RequestSizeLimit(long.MaxValue)]
     [RequestFormLimits(MultipartBodyLengthLimit = long.MaxValue)]
     public async Task<IActionResult> Upload(

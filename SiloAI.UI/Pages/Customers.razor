@@ -40,10 +40,55 @@
                             </div>
                             <small class="text-muted">
                                 این مقدار را در هدر <code>X-Api-Key</code> مصرف‌کننده API قرار دهید.
+                                @if (_lastCreatedCustomerWide)
+                                {
+                                    <span> برای هر درخواست، شناسه‌ی کاربر پلتفرم را در هدر <code>X-Workspace-Id</code> بفرستید.</span>
+                                }
                             </small>
                         </div>
                     </div>
                 }
+                <div class="row g-3 align-items-end mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">نوع کلید</label>
+                        <TelerikDropDownList Data="@_keyModes"
+                                             TItem="KeyModeOption"
+                                             TValue="KeyMode"
+                                             TextField="@nameof(KeyModeOption.Text)"
+                                             ValueField="@nameof(KeyModeOption.Mode)"
+                                             @bind-Value="_newKeyMode"
+                                             Width="100%" />
+                        <small class="text-muted d-block mt-1">@KeyModeHint(_newKeyMode)</small>
+                    </div>
+                </div>
+
+                @if (_newKeyMode != KeyMode.Simple)
+                {
+                    <div class="row g-3 align-items-end mb-3 key-platform-options">
+                        @if (_newKeyMode == KeyMode.RuntimeBound)
+                        {
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">شناسه‌ی فضای کاری</label>
+                                <input type="text" class="form-control" dir="ltr" placeholder="user-1042" @bind="_newKeyWorkspaceExternalId" />
+                            </div>
+                        }
+                        @if (_newKeyMode == KeyMode.RuntimeCustomerWide)
+                        {
+                            <div class="col-md-4">
+                                <div class="d-flex align-items-center gap-2">
+                                    <TelerikCheckBox @bind-Value="_newKeyAutoCreate" Id="newKeyAutoCreate" />
+                                    <label for="newKeyAutoCreate">ساخت خودکار فضای کاری در اولین استفاده</label>
+                                </div>
+                            </div>
+                        }
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">سقف درخواست در دقیقه</label>
+                            <TelerikNumericTextBox @bind-Value="_newKeyRateLimit" Min="1" Format="N0" Width="100%" />
+                            <small class="text-muted">خالی = بدون سقف</small>
+                        </div>
+                    </div>
+                }
+
                 <div class="row g-3 align-items-end mb-4">
                     <div class="col-md-5">
                         <label class="form-label fw-semibold">
@@ -102,6 +147,40 @@
                             <GridColumn Field="@nameof(ApiKeyDto.Label)"
                                         Title="عنوان"
                                         Width="250px" />
+                            <GridColumn Title="نوع" Width="130px">
+                                <Template Context="context">
+                                    @{
+                                        var key = (ApiKeyDto)context;
+                                    }
+                                    @if (key.Kind == ApiKeyKind.Management)
+                                    {
+                                        <span class="badge-key-management">مدیریتی</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge-key-runtime">اجرایی</span>
+                                    }
+                                </Template>
+                            </GridColumn>
+                            <GridColumn Title="محدوده" Width="230px">
+                                <Template Context="context">
+                                    @{
+                                        var key = (ApiKeyDto)context;
+                                    }
+                                    @switch (key.Scope)
+                                    {
+                                        case ApiKeyScope.CustomerWide:
+                                            <span>همه‌ی فضاهای کاری@(key.AutoCreateWorkspaces ? " (ساخت خودکار)" : string.Empty)</span>
+                                            break;
+                                        case ApiKeyScope.WorkspaceBound:
+                                            <span class="mono" dir="ltr">@key.WorkspaceExternalId</span>
+                                            break;
+                                        default:
+                                            <span class="text-muted">ساده (داده‌های سراسری)</span>
+                                            break;
+                                    }
+                                </Template>
+                            </GridColumn>
                             <GridColumn Field="@nameof(ApiKeyDto.CreatedAt)"
                                         Title="تاریخ ایجاد"
                                         Width="190px">
@@ -267,7 +346,7 @@
                             </Template>
                         </GridColumn>
                         <GridColumn Title="عملیات"
-                                    Width="300px">
+                                    Width="430px">
                             <Template Context="context">
                                 @{
                                     var customer = (CustomerDto)context;
@@ -286,6 +365,13 @@
                                                    Icon="@SvgIcon.Lock"
                                                    OnClick="() => ShowApiKeys(customer)">
                                         کلیدهای API
+                                    </TelerikButton>
+                                    <TelerikButton Size="@ThemeConstants.Button.Size.Small"
+                                                   FillMode="@ThemeConstants.Button.FillMode.Outline"
+                                                   ThemeColor="secondary"
+                                                   Icon="@SvgIcon.Grid"
+                                                   OnClick="@(() => Navigation.NavigateTo($"/workspaces?customerId={customer.Id}"))">
+                                        فضاهای کاری
                                     </TelerikButton>
                                     <TelerikButton Size="@ThemeConstants.Button.Size.Small"
                                                    FillMode="@ThemeConstants.Button.FillMode.Outline"

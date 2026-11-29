@@ -6,7 +6,9 @@ namespace SiloAI.Api.Controllers;
 
 [ApiController]
 [Route("api/rag/instructions")]
-[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+[Authorize(AuthenticationSchemes =
+    $"{JwtBearerDefaults.AuthenticationScheme},{SiloAI.Api.Auth.ApiKeyAuthenticationHandler.SchemeName}")]
+[SiloAI.Api.Infrastructure.RequireWorkspaceDataAccess]
 public class RagInstructionsController(IMediator mediator) : ControllerBase
 {
     [HttpGet]

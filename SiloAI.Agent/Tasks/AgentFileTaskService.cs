@@ -172,7 +172,8 @@ public class AgentFileTaskService(
             (IReadOnlyList<CachedRagInstruction>)await context.RagInstructions
                 .Where(p => p.DocType == docTypeValue 
                          && p.Key == key
-                         && p.IsActive)
+                         && p.IsActive
+                         && p.WorkspaceId == null)
                 .AsNoTracking()
                 .Select(p => new CachedRagInstruction(p.Content, p.IsSystematic, p.CreateDateTime))
                 .ToListAsync(cancellationToken));

@@ -9,4 +9,11 @@ public class ApiKeyDto
     public DateTime CreatedAt { get; set; }
     public string? KeyValue { get; set; }
     public int? CustomerId { get; set; }
+
+    public ApiKeyKind Kind { get; set; }
+    public ApiKeyScope Scope { get; set; }
+    public Guid? WorkspaceId { get; set; }
+    public string? WorkspaceExternalId { get; set; }
+    public bool AutoCreateWorkspaces { get; set; }
+    public int? RateLimitPerMinute { get; set; }
 }

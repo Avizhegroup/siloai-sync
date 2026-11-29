@@ -1,0 +1,81 @@
+@using Telerik.Blazor
+@* Chooses which workspace (tenant) the admin works in. Shared by the knowledge, instructions and chat pages. *@
+<div class="workspace-picker @(IsTenant ? "workspace-picker-active" : "")">
+    <div class="workspace-picker-label">
+        <i class="bi bi-diagram-3 me-2"></i>
+        فضای کاری
+    </div>
+    <TelerikDropDownList Data="@_options"
+                         TItem="WorkspaceOption"
+                         TValue="Guid?"
+                         TextField="@nameof(WorkspaceOption.Text)"
+                         ValueField="@nameof(WorkspaceOption.Id)"
+                         Value="@ApiClient.WorkspaceId"
+                         ValueChanged="@((Guid? id) => OnSelectedAsync(id))"
+                         Filterable="true"
+                         FilterOperator="@StringFilterOperator.Contains"
+                         Enabled="@(!Disabled)"
+                         Width="320px" />
+    @if (IsTenant)
+    {
+        <span class="workspace-picker-note">
+            فقط داده‌های همین فضای کاری نمایش داده و ویرایش می‌شود.
+        </span>
+    }
+    else
+    {
+        <span class="workspace-picker-note">
+            فضای کاری سراسری: داده‌های اشتراکی سازمان (رفتار پیش‌فرض).
+        </span>
+    }
+</div>
+
+@code {
+    private sealed record WorkspaceOption(Guid? Id, string Text);
+
+    private List<WorkspaceOption> _options = [new(null, GlobalText)];
+
+    private const string GlobalText = "سراسری (داده‌های اشتراکی)";
+
+    [Inject] public AiApiClient ApiClient { get; set; } = default!;
+
+    /// <summary>Called after the admin picked another workspace, so the page can reload its data.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    /// <summary>Disable while the page is busy (for example while a message is being sent).</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    private bool IsTenant => ApiClient.WorkspaceId is not null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var all = await ApiClient.GetFromJsonAsync<List<WorkspaceDto>>("admin/workspaces") ?? [];
+
+            _options = [new(null, GlobalText)];
+            _options.AddRange(all
+                .OrderBy(w => w.CustomerName).ThenBy(w => w.Name)
+                .Select(w => new WorkspaceOption(w.Id,
+                    $"{w.CustomerName} / {w.Name}{(w.Status == WorkspaceStatus.Suspended ? " (معلق)" : string.Empty)}")));
+
+            // A workspace deleted since it was picked falls back to the global one.
+            if (ApiClient.WorkspaceId is { } current && _options.All(o => o.Id != current))
+                ApiClient.WorkspaceId = null;
+        }
+        catch
+        {
+            // The picker is a convenience: without the list the page keeps working on the global workspace.
+        }
+    }
+
+    private async Task OnSelectedAsync(Guid? id)
+    {
+        if (ApiClient.WorkspaceId == id)
+            return;
+
+        ApiClient.WorkspaceId = id;
+
+        await OnChanged.InvokeAsync();
+    }
+}

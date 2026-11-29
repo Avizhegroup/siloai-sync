@@ -82,6 +82,8 @@ public class RagIndexingService(
             {
                 Id = Guid.NewGuid(),
                 DocumentId = document.Id,
+                // Copied from the document so the vector search can filter on the chunk itself.
+                WorkspaceId = document.WorkspaceId,
                 ChunkIndex = c.Index,
                 Content = c.Content,
                 TokenCount = c.TokenCount,
@@ -119,7 +121,8 @@ public class RagIndexingService(
             document.LastUpdateDateTime = DateTime.Now;
             await context.SaveChangesAsync(cancellationToken);
 
-            return new RagIndexingResult(document.Id, entities.Count, document.ProcessingStatus);
+            return new RagIndexingResult(document.Id, entities.Count, document.ProcessingStatus,
+                TokenCount: entities.Sum(e => e.TokenCount));
         }
         catch (OperationCanceledException)
         {

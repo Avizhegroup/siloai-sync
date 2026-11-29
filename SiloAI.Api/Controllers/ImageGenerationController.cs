@@ -14,6 +14,7 @@ namespace SiloAI.Api.Controllers;
 [Route("api/image-generation")]
 [Authorize(AuthenticationSchemes =
     $"{JwtBearerDefaults.AuthenticationScheme},{ApiKeyAuthenticationHandler.SchemeName}")]
+[SiloAI.Api.Infrastructure.CountsAsWorkspaceRequest]
 public class ImageGenerationController(IMediator mediator) : ControllerBase
 {
     [HttpPost]

@@ -13,6 +13,16 @@ public interface ICustomerContext
     string OwnerId { get; }
     string Username { get; }
 
+    /// <summary>
+    /// The workspace (tenant) this request works on. The built-in global workspace for admin users
+    /// and keys without workspace scope (the behavior from before workspaces existed); a tenant's
+    /// own workspace for platform keys. Never taken from the request body.
+    /// </summary>
+    Guid WorkspaceId => WorkspaceDefaults.GlobalId;
+
+    /// <summary>True when the request works on a tenant workspace rather than the global one.</summary>
+    bool IsTenantWorkspace => WorkspaceId != WorkspaceDefaults.GlobalId;
+
     /// <summary>True when the caller is a customer (API key / customer token) rather than an admin.</summary>
     bool IsCustomer => CustomerId.HasValue;
 }
@@ -41,11 +51,11 @@ public interface IUsernameBound
 /// Pure claim parsing behind <see cref="ICustomerContext"/> (no HTTP dependency, so it is unit
 /// testable). This is the only implementation of these rules in the code base.
 /// </summary>
-public sealed record CallerIdentity(int? CustomerId, string OwnerId, string Username)
+public sealed record CallerIdentity(int? CustomerId, string OwnerId, string Username, Guid WorkspaceId = default)
 {
     public const string CustomerIdClaim = "CustomerId";
 
-    public static readonly CallerIdentity Anonymous = new(null, string.Empty, string.Empty);
+    public static readonly CallerIdentity Anonymous = new(null, string.Empty, string.Empty, WorkspaceDefaults.GlobalId);
 
     public static CallerIdentity FromClaims(ClaimsPrincipal? principal)
     {
@@ -65,7 +75,18 @@ public sealed record CallerIdentity(int? CustomerId, string OwnerId, string User
         else
             ownerId = username;
 
-        return new CallerIdentity(customerId, ownerId, username);
+        // Resolved by the workspace filter after authentication (never from the client).
+        var workspaceId = WorkspaceDefaults.GlobalId;
+        if (Guid.TryParse(principal.Claims.FirstOrDefault(c => c.Type == PlatformClaims.ResolvedWorkspaceId)?.Value, out var resolved)
+            && resolved != Guid.Empty)
+            workspaceId = resolved;
+
+        // A tenant's conversations are owned per (customer, workspace), so two users of one platform
+        // never share a conversation owner.
+        if (customerId.HasValue && workspaceId != WorkspaceDefaults.GlobalId)
+            ownerId = $"customer:{customerId.Value}:ws:{workspaceId:N}";
+
+        return new CallerIdentity(customerId, ownerId, username, workspaceId);
     }
 }
 

@@ -22,6 +22,10 @@ internal sealed class RagDocumentChunkCollectionOptionsFactory(IEmbeddingService
                     {
                         StorageName = "fld_DocumentId"
                     },
+                    new VectorStoreDataProperty(nameof(RagDocumentChunk.WorkspaceId), typeof(Guid))
+                    {
+                        StorageName = "fld_WorkspaceId"
+                    },
                     new VectorStoreDataProperty(nameof(RagDocumentChunk.ChunkIndex), typeof(int))
                     {
                         StorageName = "fld_ChunkIndex"

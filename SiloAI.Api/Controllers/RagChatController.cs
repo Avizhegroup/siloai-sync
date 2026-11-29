@@ -16,6 +16,7 @@ namespace SiloAI.Api.Controllers;
 [Route("api/rag/chat")]
 [Authorize(AuthenticationSchemes =
     $"{JwtBearerDefaults.AuthenticationScheme},{ApiKeyAuthenticationHandler.SchemeName}")]
+[SiloAI.Api.Infrastructure.CountsAsWorkspaceRequest]
 public class RagChatController(IMediator mediator) : ControllerBase
 {
     [HttpPost("new-session")]

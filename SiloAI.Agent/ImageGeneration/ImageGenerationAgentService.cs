@@ -92,7 +92,7 @@ public class ImageGenerationAgentService(
         var hasKey = !string.IsNullOrWhiteSpace(key);
 
         var items = await context.RagInstructions
-            .Where(p => p.DocType == docType && p.IsActive
+            .Where(p => p.DocType == docType && p.IsActive && p.WorkspaceId == null
                         && (hasKey ? p.Key == key : (p.Key == null || p.Key == "")))
             .AsNoTracking()
             .OrderBy(p => p.CreateDateTime)

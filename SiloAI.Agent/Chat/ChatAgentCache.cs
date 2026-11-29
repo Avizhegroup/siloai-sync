@@ -44,6 +44,13 @@ public sealed class ChatAgentCache
     /// </summary>
     private readonly ConcurrentDictionary<(int DocType, string Key), IReadOnlyList<CachedRagInstruction>> _keyedInstructionsCache = new();
 
+    /// <summary>
+    /// Instructions as one workspace sees them (its own overrides merged over the global ones),
+    /// scoped by (DocType, workspace). Dropped together with the DocType's other entries by
+    /// <see cref="InvalidateInstructions"/>, so editing any instruction of the DocType refreshes every workspace.
+    /// </summary>
+    private readonly ConcurrentDictionary<(int DocType, Guid WorkspaceId), IReadOnlyList<CachedRagInstruction>> _workspaceInstructionsCache = new();
+
     public AIAgent GetOrCreate(string cacheKey, Func<AIAgent> factory)
         => _cache.GetOrAdd(cacheKey, _ => factory());
 
@@ -91,6 +98,29 @@ public sealed class ChatAgentCache
     }
 
     /// <summary>
+    /// Returns the cached rows for (<paramref name="docType"/>, <paramref name="workspaceId"/>),
+    /// loading them through <paramref name="factory"/> on a cache miss.
+    /// </summary>
+    public async Task<IReadOnlyList<CachedRagInstruction>> GetOrCreateInstructionsAsync(
+        int docType,
+        Guid workspaceId,
+        Func<Task<IReadOnlyList<CachedRagInstruction>>> factory)
+    {
+        var scope = (docType, workspaceId);
+
+        if (_workspaceInstructionsCache.TryGetValue(scope, out var cached))
+        {
+            return cached;
+        }
+
+        var contents = await factory();
+
+        _workspaceInstructionsCache[scope] = contents;
+
+        return contents;
+    }
+
+    /// <summary>
     /// Drops the cached instruction contents for a single DocType. Call this after any
     /// create/update/delete of a RagInstruction so the next read re-loads from the database.
     /// </summary>
@@ -100,6 +130,9 @@ public sealed class ChatAgentCache
 
         foreach (var scope in _keyedInstructionsCache.Keys.Where(k => k.DocType == docType))
             _keyedInstructionsCache.TryRemove(scope, out _);
+
+        foreach (var scope in _workspaceInstructionsCache.Keys.Where(k => k.DocType == docType))
+            _workspaceInstructionsCache.TryRemove(scope, out _);
     }
 
     /// <summary>
@@ -109,6 +142,7 @@ public sealed class ChatAgentCache
     {
         _instructionsCache.Clear();
         _keyedInstructionsCache.Clear();
+        _workspaceInstructionsCache.Clear();
     }
 
     public static string BuildKey(

@@ -72,6 +72,12 @@ public class RagDocument
     [StringLength(100)]
     public string? LastUpdateUserId { get; set; }
 
+    /// <summary>The tenant this row belongs to (built-in global workspace for data that pre-dates workspaces).</summary>
+    [Column("fld_WorkspaceId")]
+    public Guid WorkspaceId { get; set; } = WorkspaceDefaults.GlobalId;
+
+    public Workspace? Workspace { get; set; }
+
     public ICollection<RagDocumentChunk> Chunks { get; set; } = new List<RagDocumentChunk>();
 }
 
