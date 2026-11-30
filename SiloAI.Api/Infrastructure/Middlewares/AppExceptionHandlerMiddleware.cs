@@ -226,6 +226,14 @@ public class AppExceptionHandlerMiddleware
 
                 break;
 
+            case NotFoundException platformNotFoundException:
+
+                httpStatusCode = HttpStatusCode.NotFound;
+
+                result = JsonConvert.SerializeObject(new { message = platformNotFoundException.Message });
+
+                break;
+
             case ForbiddenException forbiddenException:
 
                 httpStatusCode = HttpStatusCode.Forbidden;

@@ -15,6 +15,20 @@ public class RagDocumentChunk
 
     public RagDocument? Document { get; set; }
 
+    /// <summary>
+    /// Copies of the document's owner so the vector search can filter on the chunk itself, whatever
+    /// the DocType / Key filters end up being: <see cref="CustomerId"/> (0 = legacy shared document,
+    /// no customer) and <see cref="RelatedAccountId"/> (empty = shared by the customer's accounts).
+    /// See <see cref="CustomerRelatedAccountDefaults"/>.
+    /// </summary>
+    [Column("fld_CustomerId")]
+    [VectorStoreData(StorageName = "fld_CustomerId")]
+    public int CustomerId { get; set; }
+
+    [Column("fld_RelatedAccountId")]
+    [VectorStoreData(StorageName = "fld_RelatedAccountId")]
+    public Guid RelatedAccountId { get; set; }
+
     [Column("fld_ChunkIndex")]
     [VectorStoreData(StorageName = "fld_ChunkIndex")]
     public int ChunkIndex { get; set; }

@@ -21,6 +21,7 @@ public static class FinancialEnumExtensions
         UsageFeature.ImageAnalysis => "تحلیل تصویر",
         UsageFeature.SpeechToText => "گفتار به متن",
         UsageFeature.TextToSpeech => "متن به گفتار",
+        UsageFeature.Embedding => "ایندکس اسناد (امبدینگ)",
         _ => feature.ToString()
     };
 }

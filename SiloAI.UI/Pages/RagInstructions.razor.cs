@@ -121,6 +121,13 @@ public partial class RagInstructions
     {
         if (string.IsNullOrWhiteSpace(Request.Content)) return;
 
+        // Instructions are customer-wide: a new one needs a customer (see DataScopePicker).
+        if (EditingId is null && ApiClient.CustomerId is null)
+        {
+            Notification.Show("ابتدا یک مشتری انتخاب کنید؛ هر دستورالعمل باید متعلق به یک مشتری باشد.", "warning");
+            return;
+        }
+
         System.Diagnostics.Debug.WriteLine($"[RagInstructions.SaveAsync] EditingId={EditingId}, Content.Length={Request.Content?.Length}, Content='{Request.Content}'");
 
         IsSaving = true;

@@ -17,6 +17,9 @@ public class AiChatSession
     [StringLength(200)]
     public string OwnerKey { get; set; }
 
+    [Column("fld_RelatedAccountId")]
+    public Guid? RelatedAccountId { get; set; }
+
     [Required]
     [Column("fld_ChatType")]
     [StringLength(50)]

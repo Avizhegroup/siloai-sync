@@ -4,11 +4,13 @@ namespace SiloAI.Application.Api.Features;
 
 public class RebuildRagDocumentCommandHandler(
     AiApiContext context,
-    IRagIndexingService indexing) : IRequestHandler<RebuildRagDocumentCommand, RagUploadResponseDto>
+    IRagIndexingService indexing,
+    ICustomerContext caller) : IRequestHandler<RebuildRagDocumentCommand, RagUploadResponseDto>
 {
     public async Task<RagUploadResponseDto> Handle(RebuildRagDocumentCommand request, CancellationToken cancellationToken)
     {
         var document = await context.RagDocuments
+            .Where(caller.DataScope.ManageableDocuments())
             .FirstOrDefaultAsync(d => d.Id == request.Id, cancellationToken);
 
         if (document is null)

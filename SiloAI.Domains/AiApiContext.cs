@@ -16,6 +16,7 @@ public class AiApiContext(DbContextOptions<AiApiContext> options) : DbContext(op
     public DbSet<FxRateSetting> FxRateSettings { get; set; }
     public DbSet<AiModel> AiModels { get; set; }
     public DbSet<CustomerModelAssignment> CustomerModelAssignments { get; set; }
+    public DbSet<CustomerRelatedAccount> CustomerRelatedAccounts { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -27,6 +28,15 @@ public class AiApiContext(DbContextOptions<AiApiContext> options) : DbContext(op
             b.HasIndex(x => x.FileHash).HasDatabaseName("IX_tbl_RagDocuments_fld_FileHash");
             b.HasIndex(x => x.Category).HasDatabaseName("IX_tbl_RagDocuments_fld_Category");
             b.HasIndex(x => x.DocType).HasDatabaseName("IX_tbl_RagDocuments_fld_DocType");
+            b.HasIndex(x => new { x.CustomerId, x.RelatedAccountId }).HasDatabaseName("IX_tbl_RagDocuments_fld_CustomerId_fld_RelatedAccountId");
+            b.HasOne(x => x.Customer)
+                .WithMany()
+                .HasForeignKey(x => x.CustomerId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.RelatedAccount)
+                .WithMany()
+                .HasForeignKey(x => x.RelatedAccountId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<RagDocumentChunk>(b =>
@@ -38,6 +48,7 @@ public class AiApiContext(DbContextOptions<AiApiContext> options) : DbContext(op
                 .OnDelete(DeleteBehavior.Cascade);
             b.HasIndex(x => x.DocumentId).HasDatabaseName("IX_tbl_RagDocumentChunks_fld_DocumentId");
             b.HasIndex(x => x.ChunkIndex).HasDatabaseName("IX_tbl_RagDocumentChunks_fld_ChunkIndex");
+            b.HasIndex(x => x.RelatedAccountId).HasDatabaseName("IX_tbl_RagDocumentChunks_fld_RelatedAccountId");
         });
 
         modelBuilder.Entity<RagInstruction>(b =>
@@ -45,12 +56,18 @@ public class AiApiContext(DbContextOptions<AiApiContext> options) : DbContext(op
             b.HasKey(x => x.Id);
             b.HasIndex(x => x.DocType).HasDatabaseName("IX_tbl_RagInstructions_fld_DocType");
             b.HasIndex(x => x.Category).HasDatabaseName("IX_tbl_RagInstructions_fld_Category");
+            b.HasIndex(x => x.CustomerId).HasDatabaseName("IX_tbl_RagInstructions_fld_CustomerId");
+            b.HasOne(x => x.Customer)
+                .WithMany()
+                .HasForeignKey(x => x.CustomerId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<AiChatSession>(b =>
         {
             b.HasKey(x => x.Id);
             b.HasIndex(x => x.OwnerKey).HasDatabaseName("IX_tbl_AiChatSessions_fld_OwnerKey");
+            b.HasIndex(x => x.RelatedAccountId).HasDatabaseName("IX_tbl_AiChatSessions_fld_RelatedAccountId");
         });
 
         modelBuilder.Entity<LedgerAccount>(b =>
@@ -95,6 +112,20 @@ public class AiApiContext(DbContextOptions<AiApiContext> options) : DbContext(op
                 .OnDelete(DeleteBehavior.Cascade);
             b.HasIndex(x => x.CustomerId).HasDatabaseName("IX_tbl_UsageRecords_fld_CustomerId");
             b.HasIndex(x => x.CreatedAt).HasDatabaseName("IX_tbl_UsageRecords_fld_CreatedAt");
+            b.HasIndex(x => new { x.RelatedAccountId, x.CreatedAt }).HasDatabaseName("IX_tbl_UsageRecords_fld_RelatedAccountId_fld_CreatedAt");
+        });
+
+        modelBuilder.Entity<CustomerRelatedAccount>(b =>
+        {
+            b.HasKey(x => x.Id);
+            // A customer's data (accounts, documents, instructions) is removed before the customer itself.
+            b.HasOne(x => x.Customer)
+                .WithMany()
+                .HasForeignKey(x => x.CustomerId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => new { x.CustomerId, x.ExternalId })
+                .IsUnique()
+                .HasDatabaseName("UX_tbl_CustomerRelatedAccounts_fld_CustomerId_fld_ExternalId");
         });
 
         modelBuilder.Entity<FxRateSetting>(b =>

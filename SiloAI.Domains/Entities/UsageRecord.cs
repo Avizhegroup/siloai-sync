@@ -64,6 +64,10 @@ public class UsageRecord
     [Column("fld_ChargeToman", TypeName = "decimal(18,2)")]
     public decimal ChargeToman { get; set; }
 
+    /// <summary>The related account the call was made for (null when none).</summary>
+    [Column("fld_RelatedAccountId")]
+    public Guid? RelatedAccountId { get; set; }
+
     [Column("fld_ConversationId")]
     public Guid? ConversationId { get; set; }
 

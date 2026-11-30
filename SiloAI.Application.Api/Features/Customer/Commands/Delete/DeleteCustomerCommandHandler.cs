@@ -1,6 +1,6 @@
 namespace SiloAI.Application.Api.Features;
 
-public class DeleteCustomerCommandHandler(AiApiContext context) : IRequestHandler<DeleteCustomerCommand, bool>
+public class DeleteCustomerCommandHandler(AiApiContext context, ICustomerDataPurgeService purge) : IRequestHandler<DeleteCustomerCommand, bool>
 {
     public async Task<bool> Handle(DeleteCustomerCommand request, CancellationToken cancellationToken)
     {
@@ -8,6 +8,9 @@ public class DeleteCustomerCommandHandler(AiApiContext context) : IRequestHandle
 
         if (customer is null)
             return false;
+
+        // Documents, instructions and related accounts reference the customer (restrict), so they go first.
+        await purge.PurgeAsync(request.Id, cancellationToken);
 
         context.Customers.Remove(customer);
         await context.SaveChangesAsync(cancellationToken);

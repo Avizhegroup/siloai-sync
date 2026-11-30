@@ -1,10 +1,10 @@
 namespace SiloAI.Application.Api.Features;
 
-public class GetAllRagInstructionsQueryHandler(AiApiContext context) : IRequestHandler<GetAllRagInstructionsQuery, List<RagInstructionDto>>
+public class GetAllRagInstructionsQueryHandler(AiApiContext context, ICustomerContext caller) : IRequestHandler<GetAllRagInstructionsQuery, List<RagInstructionDto>>
 {
     public async Task<List<RagInstructionDto>> Handle(GetAllRagInstructionsQuery request, CancellationToken cancellationToken)
     {
-        var query = context.RagInstructions.AsNoTracking().AsQueryable();
+        var query = context.RagInstructions.AsNoTracking().Where(caller.DataScope.ManageableInstructions());
 
         if (request.DocType.HasValue)
         {

@@ -740,3 +740,46 @@ prompt does not grow by up to 20 chunks per turn. Follow-up questions are re-ret
 model can call its knowledge-base search tool when it needs more. Conversations created before this change keep the
 chunks already stored in their history. An unknown `conversationId` now returns *conversation not found* instead of a
 server error.
+
+---
+
+## 7. Customer-owned data and related accounts
+
+Every RAG document and every instruction belongs to a **customer** (the account that owns the API key). The customer is always taken from the API key, never from the request body or a header. Documents and instructions that existed before this change have no customer; they stay available as shared (legacy) data that every customer's chats can still use.
+
+A platform that serves many end users can keep each user's documents private with a **related account**: the platform's own id for that user. SiloAI does not manage related accounts (no sign-up, no admin page): the platform sends its id and SiloAI creates the record the first time it sees it.
+
+### 7.1 Related accounts
+
+Send `X-Related-Account-Id: <your user id>` with any request made with your API key (letters, digits and `_ . : @ -`, up to 200 characters).
+
+| Request | What it works on |
+|---|---|
+| No header | The customer's shared data: documents without a related account |
+| With the header | That account's own documents, plus the customer's shared ones when chatting |
+
+- Upload with the header: the document belongs to that account and is visible to that account only (never to other accounts of the customer, never to other customers).
+- Upload without it: the document is shared by all of the customer's accounts.
+- Listing, opening, rebuilding and deleting documents only reach what the same header would reach.
+- Instructions are customer-wide: they apply to all of the customer's accounts and are managed without the header.
+
+### 7.2 Where the data is used
+
+The same rules apply to every AI feature of a request: chat (with or without file attachments), voice chat, image generation, image analysis and file tasks; text-to-speech and speech-to-text retrieve no documents but are billed and attributed to the same customer and account. Retrieval (RAG) searches only: legacy shared documents, the customer's shared documents and the caller account's own documents. Conversations belong to the account that started them; another account cannot continue them (it receives the same answer as for an unknown conversation id).
+
+Instructions: a customer's own instructions replace the shared ones of the same kind (regular instructions, and the systematic message template, are replaced separately); a kind the customer has not defined falls back to the shared one.
+
+### 7.3 Billing
+
+The credit balance stays with the customer, so the platform pays for all its accounts. Usage records carry the related account so usage can be reported per account. Uploading a document is billed as an embedding charge; the upload response contains `price`, and an upload the customer cannot afford is rejected and removed.
+
+### 7.4 Admin panel
+
+An admin chooses the customer (and, for documents and chat, optionally a related account) at the top of the Knowledge, Instructions and Chat pages (`X-Customer-Id` and `X-Related-Account-Id`). Every new document or instruction needs a customer. With no customer chosen the admin sees all data, including legacy shared data. Deleting a customer also removes its documents, instructions and related accounts.
+
+### 7.5 Errors
+
+| HTTP | Meaning |
+|---|---|
+| 400 | Invalid `X-Related-Account-Id`, or an upload/instruction without a customer |
+| 404 | A document or conversation that does not exist for this customer/account |

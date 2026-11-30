@@ -15,7 +15,8 @@ public class RagChatSendHandler(
     ChatAgentCache agentCache,
     IPricingEngine pricingEngine,
     ICreditLedgerService ledgerService,
-    IAiModelResolver modelResolver) : IRequestHandler<RagChatSendCommand, RagChatResponse>
+    IAiModelResolver modelResolver,
+    ICustomerContext caller) : IRequestHandler<RagChatSendCommand, RagChatResponse>
 {
     /// <summary>AiChatSession.ChatType of a conversation that uses the knowledge base (RAG).</summary>
     internal const string RagChatType = "Rag";
@@ -41,11 +42,14 @@ public class RagChatSendHandler(
             chatSession = await dbContext.AiChatSessions
                 .FirstOrDefaultAsync(s => s.Id == request.ConversationId.Value, cancellationToken);
 
-            //if (chatSession is null || chatSession.OwnerKey != ownerKey)
-            //    throw new ConversationNotFoundException();
-
             // An unknown id used to fail with a NullReferenceException below; report it properly.
             if (chatSession is null)
+                throw new ConversationNotFoundException();
+
+            // A customer's related account can only continue its own conversations: another account's
+            // (or another user's) conversation id answers exactly like an unknown id. Admin users
+            // keep the previous behavior.
+            if (!ChatSessionAccess.MayContinue(caller.IsAdmin, caller.RelatedAccountId, chatSession.RelatedAccountId, ownerKey, chatSession.OwnerKey))
                 throw new ConversationNotFoundException();
 
             existingSessionJson = chatSession.SessionState;
@@ -61,12 +65,9 @@ public class RagChatSendHandler(
             ? !string.Equals(chatSession.ChatType, PlainChatType, StringComparison.Ordinal)
             : request.UseRag;
 
-        var instructions = await agentCache.GetOrCreateInstructionsAsync((int)request.DocType, async () =>
-            (IReadOnlyList<CachedRagInstruction>)await dbContext.RagInstructions
-                .Where(p => p.DocType == (int)request.DocType && p.IsActive)
-                .AsNoTracking()
-                .Select(p => new CachedRagInstruction(p.Content, p.IsSystematic, p.CreateDateTime))
-                .ToListAsync(cancellationToken));
+        // The customer's own instructions, merged over the shared ones.
+        var instructions = await RagInstructionSelection.LoadAsync(
+            dbContext, agentCache, (int)request.DocType, caller.DataCustomerId, cancellationToken);
 
         var agentInstructions = BuildAgentInstructions(instructions, includeSystematic: useRag);
 
@@ -164,6 +165,7 @@ public class RagChatSendHandler(
             {
                 Id = Guid.NewGuid(),
                 OwnerKey = ownerKey,
+                RelatedAccountId = caller.RelatedAccountId,
                 ChatType = useRag ? RagChatType : PlainChatType,
                 CreatedAt = now
             };

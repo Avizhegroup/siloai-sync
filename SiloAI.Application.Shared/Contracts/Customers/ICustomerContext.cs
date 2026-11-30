@@ -13,6 +13,24 @@ public interface ICustomerContext
     string OwnerId { get; }
     string Username { get; }
 
+    /// <summary>
+    /// The customer whose data this request works on: the API key's customer, or, for an admin, the
+    /// customer chosen in the admin panel (null = none chosen). Never taken from a request body.
+    /// </summary>
+    int? DataCustomerId => CustomerId;
+
+    /// <summary>
+    /// The related account (an end user of the customer's own platform) this request is for; null =
+    /// none, which means the customer's shared data only. Set from the X-Related-Account-Id header.
+    /// </summary>
+    Guid? RelatedAccountId => null;
+
+    /// <summary>An admin user (JWT), as opposed to a customer's API key.</summary>
+    bool IsAdmin => !CustomerId.HasValue;
+
+    /// <summary>What this request may see and change in the RAG data (see <see cref="DataScope"/>).</summary>
+    DataScope DataScope => new(DataCustomerId, RelatedAccountId, IsAdmin);
+
     /// <summary>True when the caller is a customer (API key / customer token) rather than an admin.</summary>
     bool IsCustomer => CustomerId.HasValue;
 }
@@ -41,7 +59,13 @@ public interface IUsernameBound
 /// Pure claim parsing behind <see cref="ICustomerContext"/> (no HTTP dependency, so it is unit
 /// testable). This is the only implementation of these rules in the code base.
 /// </summary>
-public sealed record CallerIdentity(int? CustomerId, string OwnerId, string Username)
+public sealed record CallerIdentity(
+    int? CustomerId,
+    string OwnerId,
+    string Username,
+    Guid? RelatedAccountId = null,
+    int? DataCustomerId = null,
+    bool IsAdmin = true)
 {
     public const string CustomerIdClaim = "CustomerId";
 
@@ -65,7 +89,27 @@ public sealed record CallerIdentity(int? CustomerId, string OwnerId, string User
         else
             ownerId = username;
 
-        return new CallerIdentity(customerId, ownerId, username);
+        // Written by the related-account filter after authentication (never taken from the client directly).
+        string? Claim(string type) => principal.Claims.FirstOrDefault(c => c.Type == type)?.Value;
+
+        Guid? relatedAccountId = Guid.TryParse(Claim(RelatedAccountClaims.ResolvedRelatedAccountId), out var resolved) && resolved != Guid.Empty
+            ? resolved
+            : null;
+
+        var isApiKey = !string.IsNullOrEmpty(Claim(RelatedAccountClaims.KeyId));
+
+        // A customer's key works on its own customer; an admin works on the customer they picked (if any).
+        int? dataCustomerId = customerId
+            ?? (!isApiKey && int.TryParse(Claim(RelatedAccountClaims.SelectedCustomerId), out var selected) ? selected : null);
+
+        var isAdmin = !customerId.HasValue && !isApiKey;
+
+        // A customer's conversations are owned per (customer, related account), so two users of one
+        // platform never share a conversation owner.
+        if (customerId.HasValue && relatedAccountId.HasValue)
+            ownerId = $"customer:{customerId.Value}:acct:{relatedAccountId.Value:N}";
+
+        return new CallerIdentity(customerId, ownerId, username, relatedAccountId, dataCustomerId, isAdmin);
     }
 }
 

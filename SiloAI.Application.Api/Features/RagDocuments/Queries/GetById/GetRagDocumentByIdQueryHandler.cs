@@ -1,11 +1,12 @@
 namespace SiloAI.Application.Api.Features;
 
-public class GetRagDocumentByIdQueryHandler(AiApiContext context) : IRequestHandler<GetRagDocumentByIdQuery, RagDocumentDetailsDto?>
+public class GetRagDocumentByIdQueryHandler(AiApiContext context, ICustomerContext caller) : IRequestHandler<GetRagDocumentByIdQuery, RagDocumentDetailsDto?>
 {
     public async Task<RagDocumentDetailsDto?> Handle(GetRagDocumentByIdQuery request, CancellationToken cancellationToken)
     {
         var doc = await context.RagDocuments
             .AsNoTracking()
+            .Where(caller.DataScope.ManageableDocuments())
             .Where(d => d.Id == request.Id)
             .FirstOrDefaultAsync(cancellationToken);
 

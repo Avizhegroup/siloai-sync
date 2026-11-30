@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
 using SiloAI.Shared;
 using SiloAI.UI.Components;
@@ -103,6 +103,13 @@ public partial class Knowledge
     {
         if (_selectedFile is null)
         {
+            return;
+        }
+
+        // Every document belongs to a customer: the admin picks one first (see DataScopePicker).
+        if (ApiClient.CustomerId is null)
+        {
+            Notification.Show("ابتدا یک مشتری انتخاب کنید؛ هر سند باید متعلق به یک مشتری باشد.", "warning");
             return;
         }
 

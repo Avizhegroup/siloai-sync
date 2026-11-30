@@ -4,11 +4,12 @@ using System.Net;
 
 namespace SiloAI.Application.Api.Features;
 
-public class UpdateRagInstructionCommandHandler(AiApiContext context, ChatAgentCache agentCache) : IRequestHandler<UpdateRagInstructionCommand, RagInstructionDto?>
+public class UpdateRagInstructionCommandHandler(AiApiContext context, ChatAgentCache agentCache, ICustomerContext caller) : IRequestHandler<UpdateRagInstructionCommand, RagInstructionDto?>
 {
     public async Task<RagInstructionDto?> Handle(UpdateRagInstructionCommand request, CancellationToken cancellationToken)
     {
         var instruction = await context.RagInstructions
+            .Where(caller.DataScope.ManageableInstructions())
             .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
         if (instruction is null)

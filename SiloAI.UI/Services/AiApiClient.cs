@@ -8,6 +8,19 @@ namespace SiloAI.UI.Services;
 /// </summary>
 public class AiApiClient(IHttpClientFactory factory, ProtectedLocalStorage storage)
 {
+    /// <summary>
+    /// The customer the admin works on behalf of (chosen with the data-scope picker). When set, every
+    /// call carries it in the X-Customer-Id header, so documents, instructions and chat act on that
+    /// customer's data; null = no customer chosen (the admin sees everything, as before).
+    /// </summary>
+    public int? CustomerId { get; set; }
+
+    /// <summary>
+    /// Optional, only together with <see cref="CustomerId"/>: the platform's own id of one end user
+    /// of that customer (X-Related-Account-Id), to work on that user's private data.
+    /// </summary>
+    public string? RelatedAccountId { get; set; }
+
     private async Task<HttpClient> GetHttpClientAsync()
     {
         var client = factory.CreateClient("AiApi");
@@ -24,6 +37,14 @@ public class AiApiClient(IHttpClientFactory factory, ProtectedLocalStorage stora
         }
         catch
         {
+        }
+
+        if (CustomerId is { } customerId)
+        {
+            client.DefaultRequestHeaders.TryAddWithoutValidation(RelatedAccountHeaders.CustomerId, customerId.ToString());
+
+            if (!string.IsNullOrWhiteSpace(RelatedAccountId))
+                client.DefaultRequestHeaders.TryAddWithoutValidation(RelatedAccountHeaders.RelatedAccountId, RelatedAccountId.Trim());
         }
 
         return client;
