@@ -58,7 +58,16 @@ WHERE w.fld_CustomerId IS NOT NULL AND w.fld_Status <> 'Deleted';");
             migrationBuilder.DropForeignKey(name: "FK_tbl_RagDocuments_tbl_Workspaces_fld_WorkspaceId", table: "tbl_RagDocuments");
             migrationBuilder.DropIndex(name: "IX_tbl_RagDocuments_fld_WorkspaceId_fld_DocType", table: "tbl_RagDocuments");
 
-            migrationBuilder.AddColumn<int>(name: "fld_CustomerId", table: "tbl_RagDocuments", type: "int", nullable: true);
+            // A database that already ran the older "customer documents" migrations
+            // (AddCustomerIdToRagDocument / AddCustomerIdToRagInstruction) has this column, its single-column
+            // index and its foreign key already, so each of them is created only when missing.
+            migrationBuilder.Sql(@"
+IF COL_LENGTH('tbl_RagDocuments', 'fld_CustomerId') IS NULL
+    ALTER TABLE [tbl_RagDocuments] ADD [fld_CustomerId] int NULL;");
+            // The composite index below replaces the old single-column one (same leading column).
+            migrationBuilder.Sql(@"
+IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_tbl_RagDocuments_fld_CustomerId' AND object_id = OBJECT_ID('tbl_RagDocuments'))
+    DROP INDEX [IX_tbl_RagDocuments_fld_CustomerId] ON [tbl_RagDocuments];");
             migrationBuilder.AddColumn<Guid>(name: "fld_RelatedAccountId", table: "tbl_RagDocuments", type: "uniqueidentifier", nullable: true);
 
             migrationBuilder.Sql(@"
@@ -78,13 +87,10 @@ INNER JOIN tbl_CustomerRelatedAccounts a ON a.fld_Id = d.fld_WorkspaceId;");
                 table: "tbl_RagDocuments",
                 column: "fld_RelatedAccountId");
 
-            migrationBuilder.AddForeignKey(
-                name: "FK_tbl_RagDocuments_tbl_AiCustomers_fld_CustomerId",
-                table: "tbl_RagDocuments",
-                column: "fld_CustomerId",
-                principalTable: "tbl_AiCustomers",
-                principalColumn: "fld_Id",
-                onDelete: ReferentialAction.Restrict);
+            migrationBuilder.Sql(@"
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_tbl_RagDocuments_tbl_AiCustomers_fld_CustomerId')
+    ALTER TABLE [tbl_RagDocuments] ADD CONSTRAINT [FK_tbl_RagDocuments_tbl_AiCustomers_fld_CustomerId]
+        FOREIGN KEY ([fld_CustomerId]) REFERENCES [tbl_AiCustomers] ([fld_Id]);");
 
             migrationBuilder.AddForeignKey(
                 name: "FK_tbl_RagDocuments_tbl_CustomerRelatedAccounts_fld_RelatedAccountId",
@@ -122,7 +128,9 @@ INNER JOIN tbl_RagDocuments d ON d.fld_Id = c.fld_DocumentId;");
             // 4) Instructions are customer-wide. A tenant override becomes an instruction of that customer.
             migrationBuilder.DropIndex(name: "IX_tbl_RagInstructions_fld_WorkspaceId", table: "tbl_RagInstructions");
 
-            migrationBuilder.AddColumn<int>(name: "fld_CustomerId", table: "tbl_RagInstructions", type: "int", nullable: true);
+            migrationBuilder.Sql(@"
+IF COL_LENGTH('tbl_RagInstructions', 'fld_CustomerId') IS NULL
+    ALTER TABLE [tbl_RagInstructions] ADD [fld_CustomerId] int NULL;");
 
             migrationBuilder.Sql(@"
 UPDATE i SET i.fld_CustomerId = a.fld_CustomerId
@@ -131,18 +139,14 @@ INNER JOIN tbl_CustomerRelatedAccounts a ON a.fld_Id = i.fld_WorkspaceId;");
 
             migrationBuilder.DropColumn(name: "fld_WorkspaceId", table: "tbl_RagInstructions");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_tbl_RagInstructions_fld_CustomerId",
-                table: "tbl_RagInstructions",
-                column: "fld_CustomerId");
+            migrationBuilder.Sql(@"
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_tbl_RagInstructions_fld_CustomerId' AND object_id = OBJECT_ID('tbl_RagInstructions'))
+    CREATE INDEX [IX_tbl_RagInstructions_fld_CustomerId] ON [tbl_RagInstructions] ([fld_CustomerId]);");
 
-            migrationBuilder.AddForeignKey(
-                name: "FK_tbl_RagInstructions_tbl_AiCustomers_fld_CustomerId",
-                table: "tbl_RagInstructions",
-                column: "fld_CustomerId",
-                principalTable: "tbl_AiCustomers",
-                principalColumn: "fld_Id",
-                onDelete: ReferentialAction.Restrict);
+            migrationBuilder.Sql(@"
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_tbl_RagInstructions_tbl_AiCustomers_fld_CustomerId')
+    ALTER TABLE [tbl_RagInstructions] ADD CONSTRAINT [FK_tbl_RagInstructions_tbl_AiCustomers_fld_CustomerId]
+        FOREIGN KEY ([fld_CustomerId]) REFERENCES [tbl_AiCustomers] ([fld_Id]);");
 
             // 5) Chat sessions and usage rows keep a nullable related account.
             migrationBuilder.DropIndex(name: "IX_tbl_AiChatSessions_fld_WorkspaceId", table: "tbl_AiChatSessions");

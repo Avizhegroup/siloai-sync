@@ -639,6 +639,8 @@ namespace SiloAI.Domains.Migrations
                     b.HasIndex("CustomerId", "RelatedAccountId")
                         .HasDatabaseName("IX_tbl_RagDocuments_fld_CustomerId_fld_RelatedAccountId");
 
+                    b.HasIndex("RelatedAccountId");
+
                     b.ToTable("tbl_RagDocuments");
                 });
 
