@@ -1,6 +1,7 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using SiloAI.Agent.Chat;
 using SiloAI.Application.Api.Features;
+using SiloAI.Application.Shared;
 using SiloAI.Application.Shared.Contracts.Customers;
 using SiloAI.Application.Shared.Features;
 using SiloAI.Domains;

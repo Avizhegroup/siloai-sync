@@ -11,10 +11,13 @@ public class GetRagInstructionByIdQueryHandler(AiApiContext context, ICustomerCo
 
         if (instruction is null) return null;
 
+        var names = await CustomerNameLookup.LoadAsync(context, new[] { instruction.CustomerId }, cancellationToken);
+
         return new RagInstructionDto
         {
             Id = instruction.Id,
             CustomerId = instruction.CustomerId,
+            CustomerName = CustomerNameLookup.NameOf(names, instruction.CustomerId),
             DocType = (RagDocType)instruction.DocType,
             Key = instruction.Key,
             Category = instruction.Category,

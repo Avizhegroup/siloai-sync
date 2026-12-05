@@ -20,6 +20,27 @@
                              Enabled="@(!Disabled)"
                              Width="100%" />
         <div class="form-text">@NoteText</div>
+
+        @if (ShowRelatedAccount && ApiClient.CustomerId is not null)
+        {
+            <div class="mt-3">
+                <label class="form-label">
+                    کاربر پلتفرم <span class="text-muted fw-normal">(اختیاری)</span>
+                </label>
+                <div class="d-flex gap-2">
+                    <TelerikTextBox @bind-Value="_relatedAccountText"
+                                    Placeholder="user-1042"
+                                    Enabled="@(!Disabled)"
+                                    Width="100%" />
+                    <TelerikButton ThemeColor="primary"
+                                   Enabled="@(!Disabled)"
+                                   OnClick="ApplyRelatedAccountAsync">
+                        اعمال
+                    </TelerikButton>
+                </div>
+                <div class="form-text">@AccountNoteText</div>
+            </div>
+        }
     </div>
 }
 else
@@ -85,12 +106,17 @@ else
     [Parameter] public bool ShowRelatedAccount { get; set; } = true;
 
     /// <summary>
-    /// Render as a labelled field inside a form (no box of its own, no related-account box) instead of
+    /// Render as a labelled field inside a form (no box of its own; the related-account field, when shown, sits under the customer) instead of
     /// the stand-alone bar at the top of a page.
     /// </summary>
     [Parameter] public bool Embedded { get; set; }
 
     private bool IsScoped => ApiClient.CustomerId is not null;
+
+    private string AccountNoteText
+        => string.IsNullOrWhiteSpace(ApiClient.RelatedAccountId)
+            ? "بدون کاربر پلتفرم = داده‌ی مشترک مشتری."
+            : "فقط داده‌ی اختصاصی این کاربر پلتفرم نمایش داده و ثبت می‌شود.";
 
     private string NoteText
     {

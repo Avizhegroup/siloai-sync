@@ -376,6 +376,8 @@ Lists all uploaded documents.
 | `id`                | guid      | Document id.                                              |
 | `fileName`          | string    | Internal stored file name (randomized).                   |
 | `originalFileName`  | string    | Name as uploaded by the client.                            |
+| `customerId`        | int?      | Owning customer; `null` = legacy shared document.          |
+| `customerName`      | string?   | Name of the owning customer (list/get endpoints).           |
 | `contentType`       | string    | MIME type.                                                 |
 | `docType`           | enum      | Document type (see *Document types*, numbers 0–6 except `ImageGeneration` and `ImageAnalysis`, which have no documents). |
 | `key`               | string?   | Optional partition/tenant key.                              |
@@ -500,6 +502,7 @@ Gets one instruction by id. Returns `404 Not Found` (body `{ "message": ... }`) 
 |---------------------|-----------|---------------------------------------------------|
 | `id`                | guid      | Instruction id.                                    |
 | `customerId`        | int?      | Owning customer; `null` = legacy shared instruction.|
+| `customerName`      | string?   | Name of the owning customer (list/get endpoints).    |
 | `docType`           | enum      | Document type this instruction applies to.         |
 | `key`               | string?   | Optional partition/tenant key.                      |
 | `category`          | string?   | Optional free-text category.                        |

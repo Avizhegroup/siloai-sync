@@ -12,6 +12,8 @@ public class GetRagDocumentByIdQueryHandler(AiApiContext context, ICustomerConte
 
         if (doc is null) return null;
 
+        var names = await CustomerNameLookup.LoadAsync(context, new[] { doc.CustomerId }, cancellationToken);
+
         var chunks = await context.RagDocumentChunks
             .AsNoTracking()
             .Where(c => c.DocumentId == request.Id)
@@ -29,6 +31,8 @@ public class GetRagDocumentByIdQueryHandler(AiApiContext context, ICustomerConte
         return new RagDocumentDetailsDto
         {
             Id = doc.Id,
+            CustomerId = doc.CustomerId,
+            CustomerName = CustomerNameLookup.NameOf(names, doc.CustomerId),
             FileName = doc.FileName,
             OriginalFileName = doc.OriginalFileName,
             ContentType = doc.ContentType,

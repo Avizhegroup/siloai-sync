@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 using SiloAI.Application.Shared;
 using System.Net;
+using SiloAI.UI.Components;
 using Telerik.Blazor;
 
 namespace SiloAI.UI.Pages;
@@ -63,41 +65,31 @@ public partial class RagInstructions
 
     private string? _selectedFileName;
 
-    private Dictionary<int, string> _customerNames = new();
-
-    private int? _editingCustomerId;
+    private Modal? ModalInstructions;
 
     /// <summary>The customer of the instruction being edited, as text (read-only while editing).</summary>
-    private string EditingCustomerName => _editingCustomerId is null ? SharedCustomerText : CustomerName(_editingCustomerId);
+    private string _editingCustomerName = SharedCustomerText;
 
     private const string SharedCustomerText = "مشترک (بدون مشتری)";
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadCustomerNamesAsync();
-
         await LoadInstructionsAsync();
     }
 
-    private string CustomerName(int? customerId)
+    /// <summary>The owner's name as the API reports it; a legacy instruction has none.</summary>
+    private static string CustomerLabel(RagInstructionDto instruction)
+        => instruction.CustomerId is null
+            ? SharedCustomerText
+            : (string.IsNullOrWhiteSpace(instruction.CustomerName) ? $"#{instruction.CustomerId}" : instruction.CustomerName);
+
+    private async Task OpenInstructionsModal()
     {
-        if (customerId is null)
-            return SharedCustomerText;
+        await LoadInstructionsAsync();
 
-        return _customerNames.TryGetValue(customerId.Value, out var name) ? name : $"#{customerId}";
-    }
-
-    private async Task LoadCustomerNamesAsync()
-    {
-        try
+        if (ModalInstructions is not null)
         {
-            var customers = await ApiClient.GetFromJsonAsync<List<CustomerDto>>("admin/customers") ?? [];
-
-            _customerNames = customers.ToDictionary(c => c.Id, c => c.Name);
-        }
-        catch (HttpRequestException)
-        {
-            // Names are a convenience: without them the list shows customer numbers.
+            await ModalInstructions.Open(new MouseEventArgs());
         }
     }
 
@@ -146,9 +138,15 @@ public partial class RagInstructions
     {
         EditingId = instruction.Id;
 
-        _editingCustomerId = instruction.CustomerId;
+        _editingCustomerName = CustomerLabel(instruction);
 
         _selectedFileName = null;
+
+        // The list is a modal: close it so the form being filled is in view.
+        if (ModalInstructions is not null)
+        {
+            await ModalInstructions.Close(new MouseEventArgs());
+        }
 
         Request = new RagInstructionDto
         {
@@ -173,7 +171,7 @@ public partial class RagInstructions
     {
         EditingId = null;
 
-        _editingCustomerId = null;
+        _editingCustomerName = SharedCustomerText;
 
         _selectedFileName = null;
 

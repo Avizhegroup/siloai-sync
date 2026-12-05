@@ -60,10 +60,13 @@ public class UpdateRagInstructionCommandHandler(AiApiContext context, ChatAgentC
 
         agentCache.InvalidateInstructions(instruction.DocType);
 
+        var names = await CustomerNameLookup.LoadAsync(context, new[] { instruction.CustomerId }, cancellationToken);
+
         return new RagInstructionDto
         {
             Id = instruction.Id,
             CustomerId = instruction.CustomerId,
+            CustomerName = CustomerNameLookup.NameOf(names, instruction.CustomerId),
             DocType = (RagDocType)instruction.DocType,
             Key = instruction.Key,
             Category = instruction.Category,

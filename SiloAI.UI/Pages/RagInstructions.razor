@@ -39,7 +39,7 @@
                 else
                 {
                     <label class="form-label">مشتری</label>
-                    <TelerikTextBox Value="@EditingCustomerName"
+                    <TelerikTextBox Value="@_editingCustomerName"
                                     Enabled="false"
                                     Width="100%" />
                     <div class="form-text">مشتری یک دستورالعمل پس از ثبت تغییر نمی‌کند.</div>
@@ -168,6 +168,14 @@
                             <i class="bi bi-check2 me-1"></i>
                             <span>@(EditingId is null ? "ذخیره" : "به‌روزرسانی")</span>
                         </button>
+
+                        <button type="button"
+                                class="btn btn-outline-secondary"
+                                @onclick="OpenInstructionsModal"
+                                disabled="@IsSaving">
+                            <i class="bi bi-card-checklist me-1"></i>
+                            نمایش دستورالعمل‌ها
+                        </button>
                     </div>
                 </div>
             </div>
@@ -175,176 +183,172 @@
     </div>
 </div>
 
-<div class="card-ai mb-4">
-    <div class="card-ai-header">
-        <span>
-            <i class="bi bi-list-check me-2"></i>
-            فهرست دستورالعمل‌ها
-            <span class="text-muted small ms-2">@(Instructions?.Count ?? 0) دستورالعمل</span>
-        </span>
-        <button type="button"
-                class="btn btn-sm btn-outline-secondary"
-                @onclick="LoadInstructionsAsync"
-                disabled="@(IsSaving || IsLoading)">
-            <i class="bi bi-arrow-clockwise me-1"></i>
-            بارگذاری مجدد
-        </button>
-    </div>
-    <TelerikGrid Data="@(Instructions ?? new List<RagInstructionDto>())"
-                 TItem="RagInstructionDto"
-                 Class="grid-flush"
-                 Pageable="true"
-                 PageSize="10"
-                 Sortable="true"
-                 Resizable="true"
-                 Navigable="true">
-        <GridColumns>
-            <GridColumn Field="@nameof(RagInstructionDto.CustomerId)"
-                        Title="مشتری"
-                        Width="180px">
-                <Template Context="context">
-                    @{
-                        var row = (RagInstructionDto)context;
-                    }
-                    @if (row.CustomerId is null)
-                    {
-                        <span class="badge-neutral" title="دستورالعمل قدیمی بدون مشتری؛ برای همه‌ی مشتریانِ فاقد دستورالعمل اختصاصی اعمال می‌شود.">مشترک</span>
-                    }
-                    else
-                    {
-                        <span class="fw-medium">@CustomerName(row.CustomerId)</span>
-                    }
-                </Template>
-            </GridColumn>
-            <GridColumn Field="@nameof(RagInstructionDto.DocType)"
-                        Title="نوع"
-                        Width="130px">
-                <Template Context="context">
-                    @{
-                        var row = (RagInstructionDto)context;
-                    }
-                    <span class="badge-neutral">@row.DocType.ToDisplay()</span>
-                </Template>
-            </GridColumn>
-            <GridColumn Field="@nameof(RagInstructionDto.Key)"
-                        Title="کلید"
-                        Width="160px">
-                <Template Context="context">
-                    @{
-                        var row = (RagInstructionDto)context;
-                    }
-                    <span class="mono text-muted" dir="ltr">@(row.Key ?? "—")</span>
-                </Template>
-            </GridColumn>
-            <GridColumn Field="@nameof(RagInstructionDto.Category)"
-                        Title="دسته‌بندی"
-                        Width="170px">
-                <Template Context="context">
-                    @{
-                        var row = (RagInstructionDto)context;
-                    }
-                    @(string.IsNullOrWhiteSpace(row.Category) ? "—" : row.Category)
-                </Template>
-            </GridColumn>
-            <GridColumn Field="@nameof(RagInstructionDto.Tags)"
-                        Title="برچسب‌ها"
-                        Width="170px">
-                <Template Context="context">
-                    @{
-                        var row = (RagInstructionDto)context;
-                    }
-                    <span class="mono text-muted" dir="ltr">@(string.IsNullOrWhiteSpace(row.Tags) ? "—" : row.Tags)</span>
-                </Template>
-            </GridColumn>
-            <GridColumn Field="@nameof(RagInstructionDto.IsSystematic)"
-                        Title="سیستماتیک"
-                        Width="110px">
-                <Template Context="context">
-                    @{
-                        var row = (RagInstructionDto)context;
-                    }
-                    @if (row.IsSystematic)
-                    {
-                        <span class="badge-accent">سیستماتیک</span>
-                    }
-                    else
-                    {
-                        <span class="text-muted">—</span>
-                    }
-                </Template>
-            </GridColumn>
-            <GridColumn Field="@nameof(RagInstructionDto.IsActive)"
-                        Title="وضعیت"
-                        Width="100px">
-                <Template Context="context">
-                    @{
-                        var row = (RagInstructionDto)context;
-                    }
-                    @if (row.IsActive)
-                    {
-                        <span class="badge-active">فعال</span>
-                    }
-                    else
-                    {
-                        <span class="badge-neutral">غیرفعال</span>
-                    }
-                </Template>
-            </GridColumn>
-            <GridColumn Field="@nameof(RagInstructionDto.CreateDateTime)"
-                        Title="تاریخ ثبت"
-                        Width="180px">
-                <Template Context="context">
-                    @{
-                        var row = (RagInstructionDto)context;
-                    }
-                    <span class="mono text-muted">@DateTimeTools.GetUnixPersianTime(row.CreateDateTime).ToNormalPersianDateTime()</span>
-                </Template>
-            </GridColumn>
-            <GridColumn Field="@nameof(RagInstructionDto.LastUpdateDateTime)"
-                        Title="آخرین به‌روزرسانی"
-                        Width="180px">
-                <Template Context="context">
-                    @{
-                        var row = (RagInstructionDto)context;
-                    }
-                    <span class="mono text-muted">
-                        @(row.LastUpdateDateTime.HasValue
-                            ? DateTimeTools.GetUnixPersianTime(row.LastUpdateDateTime.Value).ToNormalPersianDateTime()
-                            : "—")
-                    </span>
-                </Template>
-            </GridColumn>
-            <GridColumn Title="عملیات" Width="230px">
-                <Template Context="context">
-                    @{
-                        var row = (RagInstructionDto)context;
-                    }
-                    <div class="text-end">
-                        <button type="button"
-                                class="btn btn-sm btn-outline-secondary me-1"
-                                @onclick="() => StartEditAsync(row)"
-                                disabled="@IsSaving">
-                            <i class="bi bi-pencil me-1"></i>
-                            ویرایش
-                        </button>
-                        <button type="button"
-                                class="btn btn-sm btn-outline-danger"
-                                @onclick="() => DeleteAsync(row.Id)"
-                                disabled="@IsSaving">
-                            <i class="bi bi-trash me-1"></i>
-                            حذف
-                        </button>
-                    </div>
-                </Template>
-            </GridColumn>
-        </GridColumns>
-        <NoDataTemplate>
-            <div class="text-center text-muted py-4">
-                <i class="bi bi-card-checklist me-2"></i>هیچ دستورالعملی ثبت نشده است.
+<Modal Buttons="ModalButtons.Close"
+       ModalTitle="دستورالعمل‌ها"
+       CloseBtnText="بستن"
+       @ref="ModalInstructions"
+       Size="ModalSize.ExtraLarge">
+    <ModalBodyContentHtml>
+        @if (Instructions is { Count: 0 })
+        {
+            <div class="p-5 text-center text-muted">
+                <i class="bi bi-card-checklist fs-2 d-block mb-2"></i>
+                هیچ دستورالعملی ثبت نشده است.
             </div>
-        </NoDataTemplate>
-    </TelerikGrid>
-</div>
+        }
+        else if (Instructions is not null)
+        {
+            <TelerikGrid Data="@Instructions"
+                         TItem="RagInstructionDto"
+                         Pageable="true"
+                         PageSize="10"
+                         Sortable="true"
+                         Resizable="true"
+                         Navigable="true">
+                <GridColumns>
+                    <GridColumn Field="@nameof(RagInstructionDto.CustomerId)"
+                                Title="مشتری"
+                                Width="180px">
+                        <Template Context="context">
+                            @{
+                                var row = (RagInstructionDto)context;
+                            }
+                            @if (row.CustomerId is null)
+                            {
+                                <span class="badge-neutral" title="دستورالعمل قدیمی بدون مشتری؛ برای همه‌ی مشتریانِ فاقد دستورالعمل اختصاصی اعمال می‌شود.">مشترک</span>
+                            }
+                            else
+                            {
+                                <span class="fw-medium">@CustomerLabel(row)</span>
+                            }
+                        </Template>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(RagInstructionDto.DocType)"
+                                Title="نوع"
+                                Width="130px">
+                        <Template Context="context">
+                            @{
+                                var row = (RagInstructionDto)context;
+                            }
+                            <span class="badge-neutral">@row.DocType.ToDisplay()</span>
+                        </Template>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(RagInstructionDto.Key)"
+                                Title="کلید"
+                                Width="160px">
+                        <Template Context="context">
+                            @{
+                                var row = (RagInstructionDto)context;
+                            }
+                            <span class="mono text-muted" dir="ltr">@(row.Key ?? "—")</span>
+                        </Template>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(RagInstructionDto.Category)"
+                                Title="دسته‌بندی"
+                                Width="170px">
+                        <Template Context="context">
+                            @{
+                                var row = (RagInstructionDto)context;
+                            }
+                            @(string.IsNullOrWhiteSpace(row.Category) ? "—" : row.Category)
+                        </Template>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(RagInstructionDto.Tags)"
+                                Title="برچسب‌ها"
+                                Width="170px">
+                        <Template Context="context">
+                            @{
+                                var row = (RagInstructionDto)context;
+                            }
+                            <span class="mono text-muted" dir="ltr">@(string.IsNullOrWhiteSpace(row.Tags) ? "—" : row.Tags)</span>
+                        </Template>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(RagInstructionDto.IsSystematic)"
+                                Title="سیستماتیک"
+                                Width="110px">
+                        <Template Context="context">
+                            @{
+                                var row = (RagInstructionDto)context;
+                            }
+                            @if (row.IsSystematic)
+                            {
+                                <span class="badge-accent">سیستماتیک</span>
+                            }
+                            else
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                        </Template>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(RagInstructionDto.IsActive)"
+                                Title="وضعیت"
+                                Width="100px">
+                        <Template Context="context">
+                            @{
+                                var row = (RagInstructionDto)context;
+                            }
+                            @if (row.IsActive)
+                            {
+                                <span class="badge-active">فعال</span>
+                            }
+                            else
+                            {
+                                <span class="badge-neutral">غیرفعال</span>
+                            }
+                        </Template>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(RagInstructionDto.CreateDateTime)"
+                                Title="تاریخ ثبت"
+                                Width="180px">
+                        <Template Context="context">
+                            @{
+                                var row = (RagInstructionDto)context;
+                            }
+                            <span class="mono text-muted">@DateTimeTools.GetUnixPersianTime(row.CreateDateTime).ToNormalPersianDateTime()</span>
+                        </Template>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(RagInstructionDto.LastUpdateDateTime)"
+                                Title="آخرین به‌روزرسانی"
+                                Width="180px">
+                        <Template Context="context">
+                            @{
+                                var row = (RagInstructionDto)context;
+                            }
+                            <span class="mono text-muted">
+                                @(row.LastUpdateDateTime.HasValue
+                                    ? DateTimeTools.GetUnixPersianTime(row.LastUpdateDateTime.Value).ToNormalPersianDateTime()
+                                    : "—")
+                            </span>
+                        </Template>
+                    </GridColumn>
+                    <GridColumn Title="عملیات" Width="230px">
+                        <Template Context="context">
+                            @{
+                                var row = (RagInstructionDto)context;
+                            }
+                            <div class="text-end">
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-secondary me-1"
+                                        @onclick="() => StartEditAsync(row)"
+                                        disabled="@IsSaving">
+                                    <i class="bi bi-pencil me-1"></i>
+                                    ویرایش
+                                </button>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger"
+                                        @onclick="() => DeleteAsync(row.Id)"
+                                        disabled="@IsSaving">
+                                    <i class="bi bi-trash me-1"></i>
+                                    حذف
+                                </button>
+                            </div>
+                        </Template>
+                    </GridColumn>
+                </GridColumns>
+            </TelerikGrid>
+        }
+    </ModalBodyContentHtml>
+</Modal>
 
 @if (IsSaving || IsLoading)
 {

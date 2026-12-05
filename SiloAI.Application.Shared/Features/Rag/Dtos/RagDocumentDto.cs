@@ -3,6 +3,12 @@
 public class RagDocumentDto
 {
     public Guid Id { get; set; }
+
+    /// <summary>The customer the document belongs to; null = a legacy shared document.</summary>
+    public int? CustomerId { get; set; }
+
+    /// <summary>Name of <see cref="CustomerId"/>, filled by the list/get endpoints.</summary>
+    public string? CustomerName { get; set; }
     public string FileName { get; set; }
     public string OriginalFileName { get; set; }
     public string ContentType { get; set; }

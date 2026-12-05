@@ -10,7 +10,7 @@ public class RebuildRagDocumentCommandHandler(
     public async Task<RagUploadResponseDto> Handle(RebuildRagDocumentCommand request, CancellationToken cancellationToken)
     {
         var document = await context.RagDocuments
-            .Where(caller.DataScope.ManageableDocuments())
+            .Where(caller.DataScope.AddressableDocuments())
             .FirstOrDefaultAsync(d => d.Id == request.Id, cancellationToken);
 
         if (document is null)

@@ -72,6 +72,45 @@ public class RagInstructionTests
         AssertSeq(All, Addressable(scope));
     }
 
+    // ---------- documents: rebuild / delete by id ----------
+
+    private static readonly Guid AccountA = Guid.NewGuid();
+    private static readonly RagDocument DocLegacy = new() { CustomerId = null };
+    private static readonly RagDocument DocShared1 = new() { CustomerId = 1, RelatedAccountId = null };
+    private static readonly RagDocument DocAccount1 = new() { CustomerId = 1, RelatedAccountId = AccountA };
+    private static readonly RagDocument DocShared2 = new() { CustomerId = 2, RelatedAccountId = null };
+    private static readonly RagDocument[] AllDocs = [DocLegacy, DocShared1, DocAccount1, DocShared2];
+
+    private static List<RagDocument> AddressableDocs(DataScope scope)
+        => AllDocs.AsQueryable().Where(scope.AddressableDocuments()).ToList();
+
+    [Fact]
+    public void An_admin_who_picked_a_customer_or_account_can_still_rebuild_or_delete_any_document()
+    {
+        AssertSeq(AllDocs, AddressableDocs(new DataScope(2, null, true)));
+        AssertSeq(AllDocs, AddressableDocs(new DataScope(1, AccountA, true)));
+        AssertSeq(AllDocs, AddressableDocs(new DataScope(null, null, true)));
+    }
+
+    [Fact]
+    public void A_customer_keeps_the_narrow_document_rule_by_id()
+    {
+        AssertSeq([DocShared1], AddressableDocs(new DataScope(1, null, false)));
+        AssertSeq([DocAccount1], AddressableDocs(new DataScope(1, AccountA, false)));
+        AssertSeq([DocShared2], AddressableDocs(new DataScope(2, null, false)));
+    }
+
+    [Fact]
+    public void Document_and_instruction_dtos_carry_the_owner_customer_and_its_name()
+    {
+        var instruction = new RagInstructionDto { CustomerId = 5, CustomerName = "Acme" };
+        var document = new RagDocumentDto { CustomerId = 5, CustomerName = "Acme" };
+
+        Assert.Equal("Acme", instruction.CustomerName);
+        Assert.Equal(5, document.CustomerId);
+        Assert.Null(new RagDocumentDto().CustomerName);
+    }
+
     // ---------- rules for the texts of an instruction ----------
 
     [Theory]
@@ -240,5 +279,42 @@ public class RagInstructionTests
         Assert.True(form >= 0 && picker > form, "The customer picker must be inside the form card, not above it.");
         Assert.True(picker < firstGrid, "The picker belongs to the form, which comes before the list.");
         Assert.Contains("Embedded=\"true\"", page);
+    }
+
+    [Fact]
+    public void The_instruction_list_is_a_modal_opened_from_the_form_and_shows_the_customer_name()
+    {
+        var path = RepoFile("SiloAI.UI", "Pages", "RagInstructions.razor");
+
+        if (path is null) return;
+
+        var page = File.ReadAllText(path);
+
+        var modal = page.IndexOf("<Modal ", StringComparison.Ordinal);
+        var grid = page.IndexOf("<TelerikGrid", StringComparison.Ordinal);
+
+        Assert.True(modal >= 0 && grid > modal, "The instruction grid must live inside the modal.");
+        Assert.Contains("OpenInstructionsModal", page);
+        Assert.Contains("nameof(RagInstructionDto.CustomerId)", page);
+        Assert.Contains("Title=\"مشتری\"", page);
+    }
+
+    [Fact]
+    public void The_knowledge_page_has_the_customer_picker_inside_its_form_and_a_customer_column()
+    {
+        var path = RepoFile("SiloAI.UI", "Pages", "Knowledge.razor");
+
+        if (path is null) return;
+
+        var page = File.ReadAllText(path);
+
+        var form = page.IndexOf("card-ai", StringComparison.Ordinal);
+        var picker = page.IndexOf("<DataScopePicker", StringComparison.Ordinal);
+        var modal = page.IndexOf("<Modal ", StringComparison.Ordinal);
+
+        Assert.True(form >= 0 && picker > form, "The customer picker must be inside the upload form card.");
+        Assert.True(picker < modal, "The picker belongs to the form, which comes before the file list.");
+        Assert.Contains("Embedded=\"true\"", page);
+        Assert.Contains("nameof(RagDocumentDto.CustomerName)", page);
     }
 }

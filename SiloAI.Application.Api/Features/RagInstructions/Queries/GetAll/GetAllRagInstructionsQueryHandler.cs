@@ -16,9 +16,18 @@ public class GetAllRagInstructionsQueryHandler(AiApiContext context, ICustomerCo
             query = query.Where(x => x.IsActive == request.IsActive.Value);
         }
 
-        return await query.OrderBy(x => x.CreateDateTime)
-                          .Select(x => MapInstruction(x))
-                          .ToListAsync(cancellationToken);
+        var items = await query.OrderBy(x => x.CreateDateTime)
+                               .Select(x => MapInstruction(x))
+                               .ToListAsync(cancellationToken);
+
+        var names = await CustomerNameLookup.LoadAsync(context, items.Select(i => i.CustomerId), cancellationToken);
+
+        foreach (var item in items)
+        {
+            item.CustomerName = CustomerNameLookup.NameOf(names, item.CustomerId);
+        }
+
+        return items;
     }
 
     private static RagInstructionDto MapInstruction(RagInstruction x) => new()

@@ -182,6 +182,20 @@ public sealed record DataScope(int? CustomerId, Guid? RelatedAccountId, bool IsA
     }
 
     /// <summary>
+    /// Documents the caller may rebuild or delete <b>by id</b>. An admin reaches any document whatever
+    /// customer or account the panel has picked at that moment (the id came from a list the admin was
+    /// shown), so changing the picker can never turn an existing document into a "not found". A
+    /// customer keeps the <see cref="ManageableDocuments"/> rule.
+    /// </summary>
+    public Expression<Func<RagDocument, bool>> AddressableDocuments()
+    {
+        if (IsAdmin)
+            return d => true;
+
+        return ManageableDocuments();
+    }
+
+    /// <summary>
     /// Documents the AI may retrieve from while answering: the customer's shared documents, the
     /// caller account's own documents, and legacy shared documents (no customer). Never another
     /// customer's, and never another account's.

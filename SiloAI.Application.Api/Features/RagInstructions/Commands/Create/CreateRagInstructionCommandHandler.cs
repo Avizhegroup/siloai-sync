@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using SiloAI.Agent.Chat;
 
 namespace SiloAI.Application.Api.Features;
@@ -59,10 +59,13 @@ public class CreateRagInstructionCommandHandler(AiApiContext context, ChatAgentC
 
         agentCache.InvalidateInstructions(instruction.DocType);
 
+        var names = await CustomerNameLookup.LoadAsync(context, new[] { instruction.CustomerId }, cancellationToken);
+
         return new()
         {
             Id = instruction.Id,
             CustomerId = instruction.CustomerId,
+            CustomerName = CustomerNameLookup.NameOf(names, instruction.CustomerId),
             DocType = (RagDocType)instruction.DocType,
             Key = instruction.Key,
             Category = instruction.Category,

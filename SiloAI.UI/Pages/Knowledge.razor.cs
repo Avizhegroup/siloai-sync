@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
+using SiloAI.Application.Shared;
 using SiloAI.Shared;
 using SiloAI.UI.Components;
 using Telerik.Blazor;
@@ -153,7 +154,11 @@ public partial class Knowledge
 
         var response = await ApiClient.PostMultipartAsync("api/rag/documents", content);
 
-            response.EnsureSuccessStatusCode();
+            if (!await EnsureSuccessAsync(response))
+            {
+                _isUploading = false;
+                return;
+            }
 
             var result = await response.Content.ReadFromJsonAsync<RagUploadResponseDto>();
 
@@ -202,7 +207,11 @@ public partial class Knowledge
        
         var response = await ApiClient.DeleteAsync($"api/rag/documents/{id}");
 
-        response.EnsureSuccessStatusCode();
+        if (!await EnsureSuccessAsync(response))
+        {
+            _isUploading = false;
+            return;
+        }
 
         await LoadDocumentsAsync();
      
@@ -234,7 +243,11 @@ public partial class Knowledge
 
          var response = await ApiClient.PostMultipartAsync( $"api/rag/documents/{_rebuildTarget.Id}/rebuild",content);
 
-         response.EnsureSuccessStatusCode();
+         if (!await EnsureSuccessAsync(response))
+         {
+             _isUploading = false;
+             return;
+         }
 
          var result = await response.Content.ReadFromJsonAsync<RagUploadResponseDto>();
 
@@ -259,6 +272,21 @@ public partial class Knowledge
 
         _isUploading = false;
         
+    }
+
+    /// <summary>A failed call shows the API's own message (not a raw exception) and leaves the page usable.</summary>
+    private async Task<bool> EnsureSuccessAsync(HttpResponseMessage response)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return true;
+        }
+
+        var body = await response.Content.ReadAsStringAsync();
+
+        Notification.Show(ApiErrorMessage.Extract((int)response.StatusCode, body), "error");
+
+        return false;
     }
 
     private static string FormatBytes(long bytes)

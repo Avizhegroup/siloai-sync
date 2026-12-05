@@ -8,8 +8,6 @@
 
 <PageTitle>پایگاه دانش — پنل مدیریت هوش مصنوعی سیلو</PageTitle>
 
-<DataScopePicker OnChanged="LoadDocumentsAsync" />
-
 <div class="card-ai mb-4">
     <div class="card-ai-header">
         <span>
@@ -19,7 +17,12 @@
     </div>
     <div class="p-4">
         <div class="row g-3">
-            <div class="col-md-3">
+            <div class="col-md-4">
+                <DataScopePicker Embedded="true"
+                                 Disabled="@_isUploading"
+                                 OnChanged="LoadDocumentsAsync" />
+            </div>
+            <div class="col-md-4">
                 <label class="form-label">نوع سند</label>
                 <TelerikDropDownList Data="@DocTypes"
                                      TItem="RagDocTypeItem"
@@ -29,7 +32,7 @@
                                      @bind-Value="_docType"
                                      Width="100%" />
             </div>
-            <div class="col-md-3">
+            <div class="col-md-4">
                 <label class="form-label">
                     کلید <span class="text-muted fw-normal">(اختیاری)</span>
                 </label>
@@ -37,13 +40,13 @@
                                 Placeholder="مثلاً: hr-policy-2025"
                                 Width="100%" />
             </div>
-            <div class="col-md-3">
-                <label class="form-label">دسته‌بندی</label>
+            <div class="col-md-6">
+                <label class="form-label">دسته‌بندی <span class="text-muted fw-normal">(اختیاری)</span></label>
                 <TelerikTextBox @bind-Value="_category"
                                 Placeholder="مثلاً: قوانین احراز هویت"
                                 Width="100%" />
             </div>
-            <div class="col-md-3">
+            <div class="col-md-6">
                 <label class="form-label">
                     برچسب‌ها <span class="text-muted fw-normal">(اختیاری)</span>
                 </label>
@@ -163,6 +166,16 @@
                 <RowTemplate Context="doc">
                     <td> <span class="fw-medium">@doc.OriginalFileName</span> </td>
                     <td> <span class="badge-neutral">@doc.DocType.ToDisplay()</span> </td>
+                    <td>
+                        @if (doc.CustomerId is null)
+                        {
+                            <span class="badge-neutral" title="سند قدیمی بدون مشتری">مشترک</span>
+                        }
+                        else
+                        {
+                            <span class="fw-medium">@(string.IsNullOrWhiteSpace(doc.CustomerName) ? $"#{doc.CustomerId}" : doc.CustomerName)</span>
+                        }
+                    </td>
                     <td> <span class="mono text-muted" dir="ltr">@(doc.Key ?? "—")</span> </td>
                     <td> @(doc.Category ?? "—") </td>
                     <td> <span class="mono text-muted" dir="ltr">@FormatBytes(doc.FileSize)</span> </td>
@@ -217,6 +230,7 @@
                 <GridColumns>
                     <GridColumn Field="@nameof(RagDocumentDto.OriginalFileName)" Title="نام فایل" Width="270px" />
                     <GridColumn Field="@nameof(RagDocumentDto.DocType)" Title="نوع" Width="130px" />
+                    <GridColumn Field="@nameof(RagDocumentDto.CustomerName)" Title="مشتری" Width="170px" />
                     <GridColumn Field="@nameof(RagDocumentDto.Key)" Title="کلید" Width="160px" />
                     <GridColumn Field="@nameof(RagDocumentDto.Category)" Title="دسته‌بندی" Width="180px" />
                     <GridColumn Field="@nameof(RagDocumentDto.FileSize)" Title="اندازه" Width="75px" />
