@@ -10,6 +10,13 @@ public class CreateRagInstructionCommandHandler(AiApiContext context, ChatAgentC
         // Instructions are customer-wide: every instruction belongs to a customer.
         var customerId = caller.DataScope.RequireCustomerForWrite();
 
+        var invalid = RagInstructionRules.Validate(request.Content, request.Key, request.Category, request.Tags);
+
+        if (invalid is not null)
+        {
+            throw new SiloValidationException(new List<ValidationResult> { new ValidationResult(invalid) });
+        }
+
         if (request.IsSystematic)
         {
             var existingSystematic = await context.RagInstructions
@@ -27,16 +34,16 @@ public class CreateRagInstructionCommandHandler(AiApiContext context, ChatAgentC
 
         var now = DateTime.Now;
 
-        var rawContent = request.Content.HasValue() ? WebUtility.HtmlDecode(request.Content) : request.Content;
+        var rawContent = WebUtility.HtmlDecode(request.Content);
 
         RagInstruction instruction = new()
         {
             Id = Guid.NewGuid(),
             CustomerId = customerId,
             DocType = (int)request.DocType,
-            Key = string.IsNullOrWhiteSpace(request.Key) ? null : request.Key.Trim(),
-            Category = request.Category,
-            Tags = request.Tags,
+            Key = RagInstructionRules.NormalizeOptional(request.Key),
+            Category = RagInstructionRules.NormalizeOptional(request.Category),
+            Tags = RagInstructionRules.NormalizeOptional(request.Tags),
             Content = rawContent,
             IsSystematic = request.IsSystematic,
             IsActive = true,
@@ -55,6 +62,7 @@ public class CreateRagInstructionCommandHandler(AiApiContext context, ChatAgentC
         return new()
         {
             Id = instruction.Id,
+            CustomerId = instruction.CustomerId,
             DocType = (RagDocType)instruction.DocType,
             Key = instruction.Key,
             Category = instruction.Category,

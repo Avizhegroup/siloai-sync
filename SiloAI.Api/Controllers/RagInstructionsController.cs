@@ -10,6 +10,8 @@ namespace SiloAI.Api.Controllers;
     $"{JwtBearerDefaults.AuthenticationScheme},{SiloAI.Api.Auth.ApiKeyAuthenticationHandler.SchemeName}")]
 public class RagInstructionsController(IMediator mediator) : ControllerBase
 {
+    private const string InstructionNotFound = "دستورالعمل یافت نشد یا دسترسی به آن مجاز نیست.";
+
     [HttpGet]
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
         => Ok(await mediator.Send(new GetAllRagInstructionsQuery(), cancellationToken));
@@ -19,7 +21,7 @@ public class RagInstructionsController(IMediator mediator) : ControllerBase
     {
         var result = await mediator.Send(new GetRagInstructionByIdQuery { Id = id }, cancellationToken);
        
-        return result is null ? NotFound() : Ok(result);
+        return result is null ? NotFound(new { message = InstructionNotFound }) : Ok(result);
     }
 
     [HttpPost]
@@ -36,13 +38,13 @@ public class RagInstructionsController(IMediator mediator) : ControllerBase
         command.Id = id;
         command.UpdaterUserId = User?.Identity?.Name;
         var result = await mediator.Send(command, cancellationToken);
-        return result is null ? NotFound() : Ok(result);
+        return result is null ? NotFound(new { message = InstructionNotFound }) : Ok(result);
     }
 
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
         var found = await mediator.Send(new DeleteRagInstructionCommand { Id = id }, cancellationToken);
-        return found ? NoContent() : NotFound();
+        return found ? NoContent() : NotFound(new { message = InstructionNotFound });
     }
 }

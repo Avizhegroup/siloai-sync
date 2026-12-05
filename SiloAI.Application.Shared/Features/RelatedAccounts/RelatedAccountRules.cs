@@ -230,6 +230,24 @@ public sealed record DataScope(int? CustomerId, Guid? RelatedAccountId, bool IsA
         return i => i.CustomerId == customer;
     }
 
+    /// <summary>
+    /// Instructions the caller may open, update or delete <b>by id</b>. A customer reaches only its own.
+    /// An admin reaches any instruction whatever customer the panel has picked at that moment: the id
+    /// comes from a list the admin was shown (every customer's, one customer's, legacy shared rows
+    /// included), so a customer picked or changed since the list was loaded must never turn an
+    /// existing instruction into a "404 Not Found". Listing keeps the narrower
+    /// <see cref="ManageableInstructions"/> rule.
+    /// </summary>
+    public Expression<Func<RagInstruction, bool>> AddressableInstructions()
+    {
+        if (IsAdmin)
+            return i => true;
+
+        var customer = CustomerId;
+
+        return i => i.CustomerId == customer;
+    }
+
     /// <summary>Instructions that apply to the caller's chats: the customer's own plus the legacy shared ones (the customer's win per kind).</summary>
     public Expression<Func<RagInstruction, bool>> ApplicableInstructions()
     {

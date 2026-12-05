@@ -24,6 +24,7 @@ public class GetAllRagInstructionsQueryHandler(AiApiContext context, ICustomerCo
     private static RagInstructionDto MapInstruction(RagInstruction x) => new()
     {
         Id = x.Id,
+        CustomerId = x.CustomerId,
         DocType = (RagDocType)x.DocType,
         Key = x.Key,
         Category = x.Category,

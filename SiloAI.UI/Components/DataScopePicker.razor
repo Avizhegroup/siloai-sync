@@ -3,59 +3,64 @@
 @* Chooses whose data the admin works on: a customer and, optionally, one of that customer's related
    accounts (an end user of the customer's own platform; its id is typed, never managed here).
    Shared by the knowledge, instructions and chat pages. *@
-<div class="data-scope-picker @(IsScoped ? "data-scope-picker-active" : "")">
-    <div class="data-scope-picker-label">
-        <i class="bi bi-person-badge me-2"></i>
-        مشتری
+@if (Embedded)
+{
+    @* Inside a form: one labelled field like its neighbours, the explanation under it. *@
+    <div class="data-scope-field">
+        <label class="form-label">مشتری</label>
+        <TelerikDropDownList Data="@_options"
+                             TItem="CustomerOption"
+                             TValue="int?"
+                             TextField="@nameof(CustomerOption.Text)"
+                             ValueField="@nameof(CustomerOption.Id)"
+                             Value="@ApiClient.CustomerId"
+                             ValueChanged="@((int? id) => OnCustomerSelectedAsync(id))"
+                             Filterable="true"
+                             FilterOperator="@StringFilterOperator.Contains"
+                             Enabled="@(!Disabled)"
+                             Width="100%" />
+        <div class="form-text">@NoteText</div>
     </div>
-    <TelerikDropDownList Data="@_options"
-                         TItem="CustomerOption"
-                         TValue="int?"
-                         TextField="@nameof(CustomerOption.Text)"
-                         ValueField="@nameof(CustomerOption.Id)"
-                         Value="@ApiClient.CustomerId"
-                         ValueChanged="@((int? id) => OnCustomerSelectedAsync(id))"
-                         Filterable="true"
-                         FilterOperator="@StringFilterOperator.Contains"
-                         Enabled="@(!Disabled)"
-                         Width="280px" />
-
-    @if (ShowRelatedAccount && ApiClient.CustomerId is not null)
-    {
+}
+else
+{
+    <div class="data-scope-picker @(IsScoped ? "data-scope-picker-active" : "")">
         <div class="data-scope-picker-label">
-            <i class="bi bi-person me-2"></i>
-            کاربر پلتفرم (اختیاری)
+            <i class="bi bi-person-badge me-2"></i>
+            مشتری
         </div>
-        <TelerikTextBox @bind-Value="_relatedAccountText"
-                        Placeholder="user-1042"
-                        Enabled="@(!Disabled)"
-                        Width="200px" />
-        <TelerikButton ThemeColor="primary"
-                       Enabled="@(!Disabled)"
-                       OnClick="ApplyRelatedAccountAsync">
-            اعمال
-        </TelerikButton>
-    }
+        <TelerikDropDownList Data="@_options"
+                             TItem="CustomerOption"
+                             TValue="int?"
+                             TextField="@nameof(CustomerOption.Text)"
+                             ValueField="@nameof(CustomerOption.Id)"
+                             Value="@ApiClient.CustomerId"
+                             ValueChanged="@((int? id) => OnCustomerSelectedAsync(id))"
+                             Filterable="true"
+                             FilterOperator="@StringFilterOperator.Contains"
+                             Enabled="@(!Disabled)"
+                             Width="280px" />
 
-    @if (ApiClient.CustomerId is null)
-    {
-        <span class="data-scope-picker-note">
-            مشتری انتخاب نشده: همه‌ی داده‌ها نمایش داده می‌شود. برای ثبت سند یا دستورالعمل جدید، یک مشتری انتخاب کنید.
-        </span>
-    }
-    else if (ShowRelatedAccount && !string.IsNullOrWhiteSpace(ApiClient.RelatedAccountId))
-    {
-        <span class="data-scope-picker-note">
-            فقط داده‌ی اختصاصی این کاربر پلتفرم نمایش داده و ویرایش می‌شود.
-        </span>
-    }
-    else
-    {
-        <span class="data-scope-picker-note">
-            داده‌های این مشتری نمایش داده می‌شود@(ShowRelatedAccount ? " (بدون کاربر پلتفرم = داده‌ی مشترک مشتری)" : string.Empty).
-        </span>
-    }
-</div>
+        @if (ShowRelatedAccount && ApiClient.CustomerId is not null)
+        {
+            <div class="data-scope-picker-label">
+                <i class="bi bi-person me-2"></i>
+                کاربر پلتفرم (اختیاری)
+            </div>
+            <TelerikTextBox @bind-Value="_relatedAccountText"
+                            Placeholder="user-1042"
+                            Enabled="@(!Disabled)"
+                            Width="200px" />
+            <TelerikButton ThemeColor="primary"
+                           Enabled="@(!Disabled)"
+                           OnClick="ApplyRelatedAccountAsync">
+                اعمال
+            </TelerikButton>
+        }
+
+        <span class="data-scope-picker-note">@NoteText</span>
+    </div>
+}
 
 @code {
     private sealed record CustomerOption(int? Id, string Text);
@@ -79,7 +84,27 @@
     /// </summary>
     [Parameter] public bool ShowRelatedAccount { get; set; } = true;
 
+    /// <summary>
+    /// Render as a labelled field inside a form (no box of its own, no related-account box) instead of
+    /// the stand-alone bar at the top of a page.
+    /// </summary>
+    [Parameter] public bool Embedded { get; set; }
+
     private bool IsScoped => ApiClient.CustomerId is not null;
+
+    private string NoteText
+    {
+        get
+        {
+            if (ApiClient.CustomerId is null)
+                return "مشتری انتخاب نشده: همه‌ی داده‌ها نمایش داده می‌شود. برای ثبت سند یا دستورالعمل جدید، یک مشتری انتخاب کنید.";
+
+            if (!Embedded && ShowRelatedAccount && !string.IsNullOrWhiteSpace(ApiClient.RelatedAccountId))
+                return "فقط داده‌ی اختصاصی این کاربر پلتفرم نمایش داده و ویرایش می‌شود.";
+
+            return "داده‌های این مشتری نمایش داده می‌شود" + (!Embedded && ShowRelatedAccount ? " (بدون کاربر پلتفرم = داده‌ی مشترک مشتری)." : ".");
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {

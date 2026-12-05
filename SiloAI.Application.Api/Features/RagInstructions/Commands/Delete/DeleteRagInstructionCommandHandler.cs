@@ -7,7 +7,7 @@ public class DeleteRagInstructionCommandHandler(AiApiContext context, ChatAgentC
     public async Task<bool> Handle(DeleteRagInstructionCommand request, CancellationToken cancellationToken)
     {
         var instruction = await context.RagInstructions
-            .Where(caller.DataScope.ManageableInstructions())
+            .Where(caller.DataScope.AddressableInstructions())
             .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
         if (instruction is null)

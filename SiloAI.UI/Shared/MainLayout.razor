@@ -51,9 +51,11 @@
                         <NavLink class="nav-item-ai" href="/knowledge">
                             <i class="bi bi-collection"></i> پایگاه دانش
                         </NavLink>
-                        <NavLink class="nav-item-ai" href="/rag-instructions">
-                            <i class="bi bi-card-checklist"></i> دستورالعمل‌ها
-                        </NavLink>
+                        <AuthorizeView Policy="@UiPolicies.AdminOnly" Context="instructionsContext">
+                            <NavLink class="nav-item-ai" href="/rag-instructions">
+                                <i class="bi bi-card-checklist"></i> دستورالعمل‌ها
+                            </NavLink>
+                        </AuthorizeView>
                         <NavLink class="nav-item-ai" href="/chat">
                             <i class="bi bi-chat-dots"></i> گفتگو با اسناد
                         </NavLink>

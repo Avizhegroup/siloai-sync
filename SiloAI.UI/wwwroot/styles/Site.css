@@ -4756,8 +4756,8 @@ code {
 }
 
 .data-scope-picker-active {
-  border-color: #2563eb;
-  background: #eff6ff;
+  border-color: var(--silo-accent);
+  background: var(--silo-accent-tint);
 }
 
 .data-scope-picker-label {
@@ -4893,4 +4893,41 @@ code {
 }
 .imggen-empty i {
   font-size: 32px;
+}
+
+/* Instructions page and shared form helpers (tokens only, see DESIGN.md) */
+.badge-neutral,
+.badge-accent {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 11px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+.badge-neutral {
+  background: var(--silo-bg);
+  border: 1px solid var(--silo-border);
+  color: var(--silo-text-muted);
+}
+
+.badge-accent {
+  background: var(--silo-accent-tint);
+  color: var(--silo-accent);
+}
+
+.form-text {
+  margin-top: var(--space-1);
+  font-size: var(--fs-xs);
+  color: var(--silo-text-faint);
+}
+
+.k-grid.grid-flush {
+  border: 0;
+  border-radius: 0;
+}
+
+.data-scope-field .form-text {
+  min-height: 2.4em;
 }

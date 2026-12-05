@@ -1,93 +1,14 @@
 @page "/rag-instructions"
-@attribute [Authorize]
+@attribute [Authorize(Policy = UiPolicies.AdminOnly)]
 @using Microsoft.AspNetCore.Components.Forms
+@using Telerik.Blazor
 @using Telerik.Blazor.Components
 @using SiloAI.Shared.Tools
 @using SiloAI.UI.Components
 
 <PageTitle>دستورالعمل‌ها — پنل مدیریت هوش مصنوعی سیلو</PageTitle>
 
-<DataScopePicker OnChanged="LoadInstructionsAsync" ShowRelatedAccount="false" />
-
-<Modal Buttons="ModalButtons.Close"
-       ModalTitle="دستورالعمل‌ها"
-       CloseBtnText="بستن"
-       @ref="ModalInstructions"
-       Size="ModalSize.ExtraLarge">
-    <ModalBodyContentHtml>
-        @if (Instructions is { Count: 0 })
-        {
-            <div class="p-5 text-center text-muted">
-                <i class="bi bi-card-checklist fs-2 d-block mb-2"></i>
-                هیچ دستورالعملی ثبت نشده است.
-            </div>
-        }
-        else if (Instructions is not null)
-        {
-            <TelerikGrid Data="@Instructions"
-                         PageSize="10"
-                         Pageable="true"
-                         Sortable="true"
-                         Resizable="true"
-                         Navigable="true">
-                <RowTemplate Context="instruction">
-                    <td> <span class="badge-neutral">@instruction.DocType.ToDisplay()</span> </td>
-                    <td> <span class="mono text-muted" dir="ltr">@(instruction.Key ?? "—")</span> </td>
-                    <td> @(instruction.Category ?? "—") </td>
-                    <td> <span class="mono text-muted" dir="ltr">@(instruction.Tags ?? "—")</span> </td>
-                    <td>
-                        @if (instruction.IsActive)
-                        {
-                            <span class="badge-active">فعال</span>
-                        }
-                        else
-                        {
-                            <span class="badge-neutral">غیرفعال</span>
-                        }
-                    </td>
-                    <td>
-                        <span class="mono text-muted"> @DateTimeTools.GetUnixPersianTime(instruction.CreateDateTime).ToNormalPersianDateTime()</span>
-                    </td>
-                    <td>
-                        <span class="mono text-muted">
-                            @(
-                                instruction.LastUpdateDateTime.HasValue ? DateTimeTools.GetUnixPersianTime(instruction.LastUpdateDateTime.Value).ToNormalPersianDateTime(): "—"
-                             )
-                        </span>
-                    </td>
-                    <td class="text-end">
-                        <button type="button"
-                                class="btn btn-sm btn-outline-secondary me-1"
-                                @onclick="() => StartEdit(instruction)"
-                                disabled="@IsSaving">
-                            <i class="bi bi-pencil me-1"></i>
-                            ویرایش
-                        </button>
-                        <button type="button"
-                                class="btn btn-sm btn-outline-danger"
-                                @onclick="() => DeleteAsync(instruction.Id)"
-                                disabled="@IsSaving">
-                            <i class="bi bi-trash me-1"></i>
-                            حذف
-                        </button>
-                    </td>
-                </RowTemplate>
-                <GridColumns>
-                    <GridColumn Field="@nameof(RagInstructionDto.DocType)" Title="نوع" Width="130px" />
-                    <GridColumn Field="@nameof(RagInstructionDto.Key)" Title="کلید" Width="160px" />
-                    <GridColumn Field="@nameof(RagInstructionDto.Category)" Title="دسته‌بندی" Width="180px" />
-                    <GridColumn Field="@nameof(RagInstructionDto.Tags)" Title="برچسب‌ها" Width="180px" />
-                    <GridColumn Field="@nameof(RagInstructionDto.IsActive)" Title="وضعیت" Width="100px" />
-                    <GridColumn Field="@nameof(RagInstructionDto.CreateDateTime)" Title="تاریخ ثبت" Width="180px" />
-                    <GridColumn Field="@nameof(RagInstructionDto.LastUpdateDateTime)" Title="آخرین به‌روزرسانی" Width="180px" />
-                    <GridColumn Title="عملیات" Width="230px" />
-                </GridColumns>
-            </TelerikGrid>
-        }
-    </ModalBodyContentHtml>
-</Modal>
-
-<div class="card-ai mb-4">
+<div class="card-ai mb-4" id="instruction-form">
     <div class="card-ai-header">
         <span>
             <i class="bi bi-card-checklist me-2"></i>
@@ -96,59 +17,101 @@
 
         @if (EditingId is not null)
         {
-            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ResetForm">
+            <button type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    @onclick="ResetForm"
+                    disabled="@IsSaving">
                 <i class="bi bi-x-lg me-1"></i>
                 انصراف
             </button>
         }
     </div>
-    <div class="p-3">
-        <div class="row g-2">
-            <div class="col-md-3">
+    <div class="p-4">
+        <div class="row g-3">
+            <div class="col-md-4">
+                @if (EditingId is null)
+                {
+                    <DataScopePicker Embedded="true"
+                                     ShowRelatedAccount="false"
+                                     Disabled="@IsSaving"
+                                     OnChanged="OnScopeChangedAsync" />
+                }
+                else
+                {
+                    <label class="form-label">مشتری</label>
+                    <TelerikTextBox Value="@EditingCustomerName"
+                                    Enabled="false"
+                                    Width="100%" />
+                    <div class="form-text">مشتری یک دستورالعمل پس از ثبت تغییر نمی‌کند.</div>
+                }
+            </div>
+            <div class="col-md-4">
                 <label class="form-label">نوع سند</label>
                 <TelerikDropDownList Data="@DocTypes"
+                                     TItem="RagDocTypeItem"
+                                     TValue="RagDocType"
                                      @bind-Value="Request.DocType"
                                      TextField="Title"
                                      ValueField="Code"
-                                     Enabled="@(EditingId is null)"
+                                     Enabled="@(EditingId is null && !IsSaving)"
                                      Width="100%" />
+                @if (EditingId is not null)
+                {
+                    <div class="form-text">نوع سند پس از ثبت تغییر نمی‌کند.</div>
+                }
             </div>
-            <div class="col-md-3">
+            <div class="col-md-4">
                 <label class="form-label">
                     کلید <span class="text-muted fw-normal">(اختیاری)</span>
                 </label>
                 <TelerikTextBox @bind-Value="Request.Key"
                                 Placeholder="مثلاً: hr-policy-2025"
+                                MaxLength="@RagInstructionRules.KeyMaxLength"
+                                Enabled="@(!IsSaving)"
                                 Width="100%" />
             </div>
-            <div class="col-md-3">
-                <label class="form-label">دسته‌بندی</label>
+            <div class="col-md-6">
+                <label class="form-label">
+                    دسته‌بندی <span class="text-muted fw-normal">(اختیاری)</span>
+                </label>
                 <TelerikTextBox @bind-Value="Request.Category"
                                 Placeholder="مثلاً: قوانین احراز هویت"
+                                MaxLength="@RagInstructionRules.CategoryMaxLength"
+                                Enabled="@(!IsSaving)"
                                 Width="100%" />
             </div>
-            <div class="col-md-3">
+            <div class="col-md-6">
                 <label class="form-label">
                     برچسب‌ها <span class="text-muted fw-normal">(اختیاری)</span>
                 </label>
                 <TelerikTextBox @bind-Value="Request.Tags"
                                 Placeholder="مثلاً: auth,security"
+                                MaxLength="@RagInstructionRules.TagsMaxLength"
+                                Enabled="@(!IsSaving)"
                                 Width="100%" />
             </div>
             <div class="col-12">
                 <label class="form-label">
                     بارگذاری فایل متنی <span class="text-muted fw-normal">(اختیاری)</span>
                 </label>
-                <div class="file-drop d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div class="file-drop @(_selectedFileName is null ? "" : "has-file") d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <div class="d-flex align-items-center gap-2">
                         <i class="bi bi-file-earmark-text text-primary"></i>
-                        <span class="small">فایل متنی را انتخاب کنید</span>
+                        @if (_selectedFileName is null)
+                        {
+                            <span>فایل متنی (txt، md) را انتخاب کنید؛ محتوای آن در کادر زیر قرار می‌گیرد.</span>
+                        }
+                        else
+                        {
+                            <span class="fw-medium mono" dir="ltr">@_selectedFileName</span>
+                        }
                     </div>
                     <label class="btn btn-outline-primary btn-sm mb-0">
                         <i class="bi bi-folder2-open me-1"></i>
-                        انتخاب فایل
+                        @(_selectedFileName is null ? "انتخاب فایل" : "تغییر فایل")
                         <InputFile OnChange="OnFileSelected"
                                    class="d-none"
+                                   disabled="@IsSaving"
                                    accept=".txt,.md,.markdown" />
                     </label>
                 </div>
@@ -158,20 +121,29 @@
                 <textarea class="form-control rag-content-editor"
                           rows="14"
                           @bind="Request.Content"
+                          disabled="@IsSaving"
                           spellcheck="false"></textarea>
+                <div class="form-text">
+                    این متن به پرامپت سیستمی گفتگو برای نوع سند انتخاب‌شده اضافه می‌شود.
+                    <span class="mono">@(Request.Content?.Length ?? 0)</span> نویسه
+                </div>
             </div>
-            <div class="col-12 mt-1">
+            <div class="col-12">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                     <div class="d-flex flex-wrap gap-4">
-                        <div class="form-check mb-0">
-                            <input type="checkbox"
-                                   class="form-check-input"
-                                   id="isSystematicCheck"
-                                   @bind="Request.IsSystematic" />
-                            <label class="form-check-label fw-medium"
-                                   for="isSystematicCheck">
-                                سیستماتیک
-                            </label>
+                        <div>
+                            <div class="form-check mb-0">
+                                <input type="checkbox"
+                                       class="form-check-input"
+                                       id="isSystematicCheck"
+                                       disabled="@IsSaving"
+                                       @bind="Request.IsSystematic" />
+                                <label class="form-check-label fw-medium"
+                                       for="isSystematicCheck">
+                                    سیستماتیک
+                                </label>
+                            </div>
+                            <div class="form-text">برای هر مشتری و نوع سند فقط یک دستورالعمل سیستماتیک مجاز است.</div>
                         </div>
                         @if (EditingId is not null)
                         {
@@ -179,6 +151,7 @@
                                 <input type="checkbox"
                                        class="form-check-input"
                                        id="isActiveCheck"
+                                       disabled="@IsSaving"
                                        @bind="Request.IsActive" />
                                 <label class="form-check-label fw-medium"
                                        for="isActiveCheck">
@@ -191,17 +164,9 @@
                         <button type="button"
                                 class="btn btn-primary px-4"
                                 @onclick="SaveAsync"
-                                disabled="@(IsSaving || string.IsNullOrWhiteSpace(Request.Content))">
+                                disabled="@IsSaving">
                             <i class="bi bi-check2 me-1"></i>
                             <span>@(EditingId is null ? "ذخیره" : "به‌روزرسانی")</span>
-                        </button>
-
-                        <button type="button"
-                                class="btn btn-outline-secondary"
-                                @onclick="OpenInstructionsModal"
-                                disabled="@IsSaving">
-                            <i class="bi bi-card-checklist me-1"></i>
-                            نمایش دستورالعمل‌ها
                         </button>
                     </div>
                 </div>
@@ -210,10 +175,181 @@
     </div>
 </div>
 
+<div class="card-ai mb-4">
+    <div class="card-ai-header">
+        <span>
+            <i class="bi bi-list-check me-2"></i>
+            فهرست دستورالعمل‌ها
+            <span class="text-muted small ms-2">@(Instructions?.Count ?? 0) دستورالعمل</span>
+        </span>
+        <button type="button"
+                class="btn btn-sm btn-outline-secondary"
+                @onclick="LoadInstructionsAsync"
+                disabled="@(IsSaving || IsLoading)">
+            <i class="bi bi-arrow-clockwise me-1"></i>
+            بارگذاری مجدد
+        </button>
+    </div>
+    <TelerikGrid Data="@(Instructions ?? new List<RagInstructionDto>())"
+                 TItem="RagInstructionDto"
+                 Class="grid-flush"
+                 Pageable="true"
+                 PageSize="10"
+                 Sortable="true"
+                 Resizable="true"
+                 Navigable="true">
+        <GridColumns>
+            <GridColumn Field="@nameof(RagInstructionDto.CustomerId)"
+                        Title="مشتری"
+                        Width="180px">
+                <Template Context="context">
+                    @{
+                        var row = (RagInstructionDto)context;
+                    }
+                    @if (row.CustomerId is null)
+                    {
+                        <span class="badge-neutral" title="دستورالعمل قدیمی بدون مشتری؛ برای همه‌ی مشتریانِ فاقد دستورالعمل اختصاصی اعمال می‌شود.">مشترک</span>
+                    }
+                    else
+                    {
+                        <span class="fw-medium">@CustomerName(row.CustomerId)</span>
+                    }
+                </Template>
+            </GridColumn>
+            <GridColumn Field="@nameof(RagInstructionDto.DocType)"
+                        Title="نوع"
+                        Width="130px">
+                <Template Context="context">
+                    @{
+                        var row = (RagInstructionDto)context;
+                    }
+                    <span class="badge-neutral">@row.DocType.ToDisplay()</span>
+                </Template>
+            </GridColumn>
+            <GridColumn Field="@nameof(RagInstructionDto.Key)"
+                        Title="کلید"
+                        Width="160px">
+                <Template Context="context">
+                    @{
+                        var row = (RagInstructionDto)context;
+                    }
+                    <span class="mono text-muted" dir="ltr">@(row.Key ?? "—")</span>
+                </Template>
+            </GridColumn>
+            <GridColumn Field="@nameof(RagInstructionDto.Category)"
+                        Title="دسته‌بندی"
+                        Width="170px">
+                <Template Context="context">
+                    @{
+                        var row = (RagInstructionDto)context;
+                    }
+                    @(string.IsNullOrWhiteSpace(row.Category) ? "—" : row.Category)
+                </Template>
+            </GridColumn>
+            <GridColumn Field="@nameof(RagInstructionDto.Tags)"
+                        Title="برچسب‌ها"
+                        Width="170px">
+                <Template Context="context">
+                    @{
+                        var row = (RagInstructionDto)context;
+                    }
+                    <span class="mono text-muted" dir="ltr">@(string.IsNullOrWhiteSpace(row.Tags) ? "—" : row.Tags)</span>
+                </Template>
+            </GridColumn>
+            <GridColumn Field="@nameof(RagInstructionDto.IsSystematic)"
+                        Title="سیستماتیک"
+                        Width="110px">
+                <Template Context="context">
+                    @{
+                        var row = (RagInstructionDto)context;
+                    }
+                    @if (row.IsSystematic)
+                    {
+                        <span class="badge-accent">سیستماتیک</span>
+                    }
+                    else
+                    {
+                        <span class="text-muted">—</span>
+                    }
+                </Template>
+            </GridColumn>
+            <GridColumn Field="@nameof(RagInstructionDto.IsActive)"
+                        Title="وضعیت"
+                        Width="100px">
+                <Template Context="context">
+                    @{
+                        var row = (RagInstructionDto)context;
+                    }
+                    @if (row.IsActive)
+                    {
+                        <span class="badge-active">فعال</span>
+                    }
+                    else
+                    {
+                        <span class="badge-neutral">غیرفعال</span>
+                    }
+                </Template>
+            </GridColumn>
+            <GridColumn Field="@nameof(RagInstructionDto.CreateDateTime)"
+                        Title="تاریخ ثبت"
+                        Width="180px">
+                <Template Context="context">
+                    @{
+                        var row = (RagInstructionDto)context;
+                    }
+                    <span class="mono text-muted">@DateTimeTools.GetUnixPersianTime(row.CreateDateTime).ToNormalPersianDateTime()</span>
+                </Template>
+            </GridColumn>
+            <GridColumn Field="@nameof(RagInstructionDto.LastUpdateDateTime)"
+                        Title="آخرین به‌روزرسانی"
+                        Width="180px">
+                <Template Context="context">
+                    @{
+                        var row = (RagInstructionDto)context;
+                    }
+                    <span class="mono text-muted">
+                        @(row.LastUpdateDateTime.HasValue
+                            ? DateTimeTools.GetUnixPersianTime(row.LastUpdateDateTime.Value).ToNormalPersianDateTime()
+                            : "—")
+                    </span>
+                </Template>
+            </GridColumn>
+            <GridColumn Title="عملیات" Width="230px">
+                <Template Context="context">
+                    @{
+                        var row = (RagInstructionDto)context;
+                    }
+                    <div class="text-end">
+                        <button type="button"
+                                class="btn btn-sm btn-outline-secondary me-1"
+                                @onclick="() => StartEditAsync(row)"
+                                disabled="@IsSaving">
+                            <i class="bi bi-pencil me-1"></i>
+                            ویرایش
+                        </button>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-danger"
+                                @onclick="() => DeleteAsync(row.Id)"
+                                disabled="@IsSaving">
+                            <i class="bi bi-trash me-1"></i>
+                            حذف
+                        </button>
+                    </div>
+                </Template>
+            </GridColumn>
+        </GridColumns>
+        <NoDataTemplate>
+            <div class="text-center text-muted py-4">
+                <i class="bi bi-card-checklist me-2"></i>هیچ دستورالعملی ثبت نشده است.
+            </div>
+        </NoDataTemplate>
+    </TelerikGrid>
+</div>
+
 @if (IsSaving || IsLoading)
 {
     <TelerikLoaderContainer LoaderPosition="@LoaderPosition.End"
                             LoaderType="LoaderType.InfiniteSpinner"
-                            Text="در حال ذخیره...">
+                            Text="@(IsSaving ? "در حال ذخیره..." : TextResources.APP_StringKeys_Loading)">
     </TelerikLoaderContainer>
 }

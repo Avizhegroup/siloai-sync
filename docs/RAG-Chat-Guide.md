@@ -480,7 +480,7 @@ chat pipeline would retrieve.
 
 ### 5.3 RAG Instructions
 
-Base route: `api/rag/instructions` (JWT only). Instructions are extra system-prompt text
+Base route: `api/rag/instructions` (JWT admin, or `X-Api-Key` for a customer's own instructions). Instructions are extra system-prompt text
 applied per document type (e.g. tone, formatting, or domain rules) and are automatically
 merged into the RAG chat system prompt for matching `docType` when `isActive` is `true`.
 
@@ -492,13 +492,14 @@ Lists all instructions.
 
 #### `GET /api/rag/instructions/{id}`
 
-Gets one instruction by id. Returns `404 Not Found` if missing.
+Gets one instruction by id. Returns `404 Not Found` (body `{ "message": ... }`) if it does not exist, or, for a customer key, belongs to another customer. An admin can open any instruction whichever customer is picked.
 
 `RagInstructionDto` fields:
 
 | Field               | Type      | Description                                    |
 |---------------------|-----------|---------------------------------------------------|
 | `id`                | guid      | Instruction id.                                    |
+| `customerId`        | int?      | Owning customer; `null` = legacy shared instruction.|
 | `docType`           | enum      | Document type this instruction applies to.         |
 | `key`               | string?   | Optional partition/tenant key.                      |
 | `category`          | string?   | Optional free-text category.                        |
@@ -527,7 +528,7 @@ Creates a new instruction.
 #### `PUT /api/rag/instructions/{id}`
 
 Updates an existing instruction. **Input:** `id` (route) + same body shape as create, plus
-`isActive`. **Output:** the updated `RagInstructionDto`, or `404 Not Found` if it doesn't exist.
+`isActive`. **Output:** the updated `RagInstructionDto`, or `404 Not Found` if it doesn't exist (or is another customer's, for a customer key). `400` when the content is empty, a text exceeds its limit (key 200, category 150, tags 1000) or the instruction would become a second systematic one for its customer and document type. Blank `category`/`tags` are stored as empty. The document type and customer of an instruction cannot be changed.
 
 #### `DELETE /api/rag/instructions/{id}`
 

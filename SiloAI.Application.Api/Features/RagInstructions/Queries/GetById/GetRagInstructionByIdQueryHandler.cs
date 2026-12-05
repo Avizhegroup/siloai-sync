@@ -6,7 +6,7 @@ public class GetRagInstructionByIdQueryHandler(AiApiContext context, ICustomerCo
     {
         var instruction = await context.RagInstructions
             .AsNoTracking()
-            .Where(caller.DataScope.ManageableInstructions())
+            .Where(caller.DataScope.AddressableInstructions())
             .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
         if (instruction is null) return null;
@@ -14,6 +14,7 @@ public class GetRagInstructionByIdQueryHandler(AiApiContext context, ICustomerCo
         return new RagInstructionDto
         {
             Id = instruction.Id,
+            CustomerId = instruction.CustomerId,
             DocType = (RagDocType)instruction.DocType,
             Key = instruction.Key,
             Category = instruction.Category,

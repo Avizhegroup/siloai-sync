@@ -1,4 +1,3 @@
-using DocumentFormat.OpenXml.InkML;
 using SiloAI.Agent.Chat;
 using System.Net;
 
@@ -8,8 +7,9 @@ public class UpdateRagInstructionCommandHandler(AiApiContext context, ChatAgentC
 {
     public async Task<RagInstructionDto?> Handle(UpdateRagInstructionCommand request, CancellationToken cancellationToken)
     {
+        // Addressed by id: an admin reaches any instruction, a customer only its own (see DataScope).
         var instruction = await context.RagInstructions
-            .Where(caller.DataScope.ManageableInstructions())
+            .Where(caller.DataScope.AddressableInstructions())
             .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
         if (instruction is null)
@@ -17,18 +17,44 @@ public class UpdateRagInstructionCommandHandler(AiApiContext context, ChatAgentC
             return null;
         }
 
-        var rawContent = request.Content.HasValue() ? WebUtility.HtmlDecode(request.Content) : request.Content;
+        var invalid = RagInstructionRules.Validate(request.Content, request.Key, request.Category, request.Tags);
 
-        instruction.Key = string.IsNullOrWhiteSpace(request.Key) ? null : request.Key.Trim();
-        instruction.Category = request.Category;
-        instruction.Tags = request.Tags;
+        if (invalid is not null)
+        {
+            throw new SiloValidationException(new List<ValidationResult> { new ValidationResult(invalid) });
+        }
+
+        // One systematic instruction per customer and document type: checked when this one becomes
+        // systematic, so an instruction that already is can still be edited.
+        if (RagInstructionRules.MustCheckSystematicUniqueness(instruction.IsSystematic, request.IsSystematic))
+        {
+            var duplicate = await context.RagInstructions
+                .AnyAsync(x => x.Id != instruction.Id
+                               && x.DocType == instruction.DocType
+                               && x.IsSystematic
+                               && x.CustomerId == instruction.CustomerId, cancellationToken);
+
+            if (duplicate)
+            {
+                var docTypeDisplay = ((RagDocType)instruction.DocType).ToDisplay();
+
+                throw new SiloValidationException(new List<ValidationResult>
+                {
+                    new ValidationResult($"برای نوع سند '{docTypeDisplay}' یک دستورالعمل سیستماتیک دیگر قبلاً ثبت شده است.")
+                });
+            }
+        }
+
+        var rawContent = WebUtility.HtmlDecode(request.Content);
+
+        instruction.Key = RagInstructionRules.NormalizeOptional(request.Key);
+        instruction.Category = RagInstructionRules.NormalizeOptional(request.Category);
+        instruction.Tags = RagInstructionRules.NormalizeOptional(request.Tags);
         instruction.Content = rawContent;
         instruction.IsSystematic = request.IsSystematic;
         instruction.IsActive = request.IsActive;
         instruction.LastUpdateDateTime = DateTime.Now;
         instruction.LastUpdateUserId = request.UpdaterUserId;
-
-        context.Update(instruction);
 
         await context.SaveChangesAsync(cancellationToken);
 
@@ -37,6 +63,7 @@ public class UpdateRagInstructionCommandHandler(AiApiContext context, ChatAgentC
         return new RagInstructionDto
         {
             Id = instruction.Id,
+            CustomerId = instruction.CustomerId,
             DocType = (RagDocType)instruction.DocType,
             Key = instruction.Key,
             Category = instruction.Category,
