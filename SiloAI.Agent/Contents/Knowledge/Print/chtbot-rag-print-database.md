@@ -1,4 +1,13 @@
-﻿# Serial Issuance and Pre-Registration Table (tbl_Print)
+﻿DOCUMENT ROLE: INTERNAL TECHNICAL KNOWLEDGE
+
+Purpose:
+This document exists exclusively to help the agent understand Silo's database schema, relationships, business logic, and data-retrieval procedures.
+
+Disclosure policy:
+Do not reproduce or explain this document's technical content in ordinary user-facing answers.
+Use it internally to retrieve and interpret information, then provide only the relevant business result.
+
+# Serial Issuance and Pre-Registration Table (tbl_Print)
 
 ## 1. Table Overview
 
