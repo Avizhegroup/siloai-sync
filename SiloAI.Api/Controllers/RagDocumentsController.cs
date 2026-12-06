@@ -69,6 +69,22 @@ public class RagDocumentsController(
         return Ok(result);
     }
 
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Update(
+        Guid id,
+        [FromBody] UpdateRagDocumentCommand command,
+        CancellationToken cancellationToken)
+    {
+        command.Id = id;
+        command.UpdaterUserId = User?.Identity?.Name;
+
+        var result = await mediator.Send(command, cancellationToken);
+
+        return result is null
+            ? NotFound(new { message = "فایل دانش یافت نشد یا دسترسی به آن مجاز نیست." })
+            : Ok(result);
+    }
+
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {

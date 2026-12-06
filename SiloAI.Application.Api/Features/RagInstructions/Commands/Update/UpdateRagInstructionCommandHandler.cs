@@ -24,15 +24,31 @@ public class UpdateRagInstructionCommandHandler(AiApiContext context, ChatAgentC
             throw new SiloValidationException(new List<ValidationResult> { new ValidationResult(invalid) });
         }
 
+        var ownerError = RagInstructionRules.OwnerChangeError(caller.DataScope.IsAdmin, instruction.CustomerId, request.CustomerId);
+
+        if (ownerError is not null)
+        {
+            throw new SiloValidationException(new List<ValidationResult> { new ValidationResult(ownerError) });
+        }
+
+        var ownerChanged = RagInstructionRules.OwnerChanged(instruction.CustomerId, request.CustomerId);
+
+        if (ownerChanged && !await context.Customers.AnyAsync(c => c.Id == request.CustomerId, cancellationToken))
+        {
+            throw new SiloValidationException(new List<ValidationResult> { new ValidationResult("مشتری انتخاب‌شده یافت نشد.") });
+        }
+
+        var targetCustomerId = ownerChanged ? request.CustomerId : instruction.CustomerId;
+
         // One systematic instruction per customer and document type: checked when this one becomes
-        // systematic, so an instruction that already is can still be edited.
-        if (RagInstructionRules.MustCheckSystematicUniqueness(instruction.IsSystematic, request.IsSystematic))
+        // systematic or moves to another customer, so an instruction that already is can still be edited.
+        if (RagInstructionRules.MustCheckSystematicUniqueness(instruction.IsSystematic, request.IsSystematic, ownerChanged))
         {
             var duplicate = await context.RagInstructions
                 .AnyAsync(x => x.Id != instruction.Id
                                && x.DocType == instruction.DocType
                                && x.IsSystematic
-                               && x.CustomerId == instruction.CustomerId, cancellationToken);
+                               && x.CustomerId == targetCustomerId, cancellationToken);
 
             if (duplicate)
             {
@@ -47,6 +63,7 @@ public class UpdateRagInstructionCommandHandler(AiApiContext context, ChatAgentC
 
         var rawContent = WebUtility.HtmlDecode(request.Content);
 
+        instruction.CustomerId = targetCustomerId;
         instruction.Key = RagInstructionRules.NormalizeOptional(request.Key);
         instruction.Category = RagInstructionRules.NormalizeOptional(request.Category);
         instruction.Tags = RagInstructionRules.NormalizeOptional(request.Tags);

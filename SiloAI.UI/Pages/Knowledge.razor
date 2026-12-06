@@ -11,16 +11,44 @@
 <div class="card-ai mb-4">
     <div class="card-ai-header">
         <span>
-            <i class="bi bi-cloud-upload me-2"></i>
-            بارگذاری فایل دانش
+            <i class="bi @(_editingDocument is null ? "bi-cloud-upload" : "bi-pencil-square") me-2"></i>
+            @(_editingDocument is null ? "بارگذاری فایل دانش" : "ویرایش فایل دانش")
         </span>
+
+        @if (_editingDocument is not null)
+        {
+            <button type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    @onclick="CancelEdit"
+                    disabled="@_isUploading">
+                <i class="bi bi-x-lg me-1"></i>
+                انصراف
+            </button>
+        }
     </div>
     <div class="p-4">
         <div class="row g-3">
             <div class="col-md-4">
-                <DataScopePicker Embedded="true"
-                                 Disabled="@_isUploading"
-                                 OnChanged="LoadDocumentsAsync" />
+                @if (_editingDocument is null)
+                {
+                    <DataScopePicker Embedded="true"
+                                     Disabled="@_isUploading"
+                                     OnChanged="LoadDocumentsAsync" />
+                }
+                else
+                {
+                    <AuthorizeView Policy="@UiPolicies.AdminOnly" Context="ownerContext">
+                        <Authorized>
+                            <CustomerSelect @bind-Value="_editingCustomerId"
+                                            Hint="با تغییر مشتری، فایل و تمام قطعات آن به مشتری انتخاب‌شده منتقل می‌شود و به کاربر پلتفرم خاصی وابسته نخواهد بود."
+                                            Disabled="@_isUploading" />
+                        </Authorized>
+                        <NotAuthorized>
+                            <label class="form-label">مشتری</label>
+                            <div class="form-control-plaintext fw-medium">@(_editingDocument.CustomerName ?? "—")</div>
+                        </NotAuthorized>
+                    </AuthorizeView>
+                }
             </div>
             <div class="col-md-4">
                 <label class="form-label">نوع سند</label>
@@ -54,75 +82,111 @@
                                 Placeholder="مثلاً: auth,security"
                                 Width="100%" />
             </div>
-            <div class="col-12">
-                <label class="form-label">فایل</label>
-                <div class="file-drop @(_selectedFile is null ? "" : "has-file")">
+            @if (_editingDocument is null)
+            {
+                <div class="col-12">
+                    <label class="form-label">فایل</label>
+                    <div class="file-drop @(_selectedFile is null ? "" : "has-file")">
 
-                    @if (_selectedFile is null)
-                    {
-                        <div class="py-3 text-center">
-                            <i class="bi bi-cloud-arrow-up text-primary fs-1 mb-2 d-block"></i>
-                            <p class="mb-2 fw-medium">فایل متنی را انتخاب کنید</p>
+                        @if (_selectedFile is null)
+                        {
+                            <div class="py-3 text-center">
+                                <i class="bi bi-cloud-arrow-up text-primary fs-1 mb-2 d-block"></i>
+                                <p class="mb-2 fw-medium">فایل متنی را انتخاب کنید</p>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="file-chip">
+                                <div class="file-chip-icon">
+                                    <i class="bi bi-file-earmark-text"></i>
+                                </div>
+
+                                <div class="file-chip-info">
+                                    <div class="file-chip-name" title="@_selectedFile.Name">
+                                        @_selectedFile.Name
+                                    </div>
+
+                                    <div class="file-chip-meta">
+                                        <span class="file-chip-ext">
+                                            @(System.IO.Path.GetExtension(_selectedFile.Name)
+                                                .TrimStart('.').ToUpperInvariant())
+                                        </span>
+
+                                        <span class="mono" dir="ltr">
+                                            @FormatBytes(_selectedFile.Size)
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <button type="button"
+                                        class="file-chip-remove"
+                                        @onclick="() => _selectedFile = null"
+                                        disabled="@_isUploading"
+                                        title="حذف فایل">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                        }
+
+                        <div class="text-center pb-3">
+                            <label class="btn btn-outline-primary btn-sm px-4">
+                                <i class="bi bi-folder2-open me-1"></i>
+                                @(_selectedFile is null ? "انتخاب فایل" : "تغییر فایل")
+
+                                <InputFile OnChange="OnFileSelected"
+                                           class="d-none"
+                                           accept=".txt,.md,.markdown"
+                                           disabled="@_isUploading" />
+                            </label>
                         </div>
-                    }
-                    else
-                    {
+
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="col-12">
+                    <label class="form-label">فایل</label>
+                    <div class="file-drop has-file">
                         <div class="file-chip">
                             <div class="file-chip-icon">
                                 <i class="bi bi-file-earmark-text"></i>
                             </div>
-
                             <div class="file-chip-info">
-                                <div class="file-chip-name" title="@_selectedFile.Name">
-                                    @_selectedFile.Name
-                                </div>
-
+                                <div class="file-chip-name" title="@_editingDocument.OriginalFileName">@_editingDocument.OriginalFileName</div>
                                 <div class="file-chip-meta">
-                                    <span class="file-chip-ext">
-                                        @(System.IO.Path.GetExtension(_selectedFile.Name)
-                                            .TrimStart('.').ToUpperInvariant())
-                                    </span>
-
-                                    <span class="mono" dir="ltr">
-                                        @FormatBytes(_selectedFile.Size)
-                                    </span>
+                                    <span class="mono" dir="ltr">@FormatBytes(_editingDocument.FileSize)</span>
                                 </div>
                             </div>
-
-                            <button type="button"
-                                    class="file-chip-remove"
-                                    @onclick="() => _selectedFile = null"
-                                    disabled="@_isUploading"
-                                    title="حذف فایل">
-                                <i class="bi bi-x-lg"></i>
-                            </button>
                         </div>
-                    }
-
-                    <div class="text-center pb-3">
-                        <label class="btn btn-outline-primary btn-sm px-4">
-                            <i class="bi bi-folder2-open me-1"></i>
-                            @(_selectedFile is null ? "انتخاب فایل" : "تغییر فایل")
-
-                            <InputFile OnChange="OnFileSelected"
-                                       class="d-none"
-                                       accept=".txt,.md,.markdown"
-                                       disabled="@_isUploading" />
-                        </label>
+                        <div class="form-text text-center pb-2">برای تعویض محتوای فایل از «بازسازی» در فهرست فایل‌های دانش استفاده کنید.</div>
                     </div>
-
                 </div>
-            </div>
+            }
         </div>
         <div class="mt-4 d-flex flex-wrap gap-2 align-items-center justify-content-between">
             <div class="d-flex gap-2">
-                <button type="button"
-                        class="btn btn-primary px-4"
-                        @onclick="UploadAsync"
-                        disabled="@(_isUploading || _selectedFile is null)">
-                    <i class="bi bi-cloud-arrow-up me-2"></i>
-                    <span>بارگذاری و پردازش</span>
-                </button>
+                @if (_editingDocument is null)
+                {
+                    <button type="button"
+                            class="btn btn-primary px-4"
+                            @onclick="UploadAsync"
+                            disabled="@(_isUploading || _selectedFile is null)">
+                        <i class="bi bi-cloud-arrow-up me-2"></i>
+                        <span>بارگذاری و پردازش</span>
+                    </button>
+                }
+                else
+                {
+                    <button type="button"
+                            class="btn btn-primary px-4"
+                            @onclick="UpdateAsync"
+                            disabled="@_isUploading">
+                        <i class="bi bi-check2 me-2"></i>
+                        <span>ذخیره تغییرات</span>
+                    </button>
+                }
                 <button type="button"
                         class="btn btn-outline-secondary"
                         @onclick="OnOpenKnowledgeFilesModal">
@@ -131,7 +195,7 @@
                 </button>
             </div>
 
-            @if (_selectedFile is not null && !_isUploading)
+            @if (_editingDocument is null && _selectedFile is not null && !_isUploading)
             {
                 <span class="text-success small">
                     <i class="bi bi-check-circle-fill me-1"></i>
@@ -212,6 +276,13 @@
                         {
                             <button type="button"
                                     class="btn btn-sm btn-outline-secondary me-1"
+                                    @onclick="() => StartEditAsync(doc)"
+                                    disabled="@_isUploading">
+                                <i class="bi bi-pencil me-1"></i>
+                                ویرایش
+                            </button>
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary me-1"
                                     @onclick="() => StartRebuild(doc)"
                                     disabled="@_isUploading">
                                 <i class="bi bi-arrow-clockwise me-1"></i>
@@ -237,7 +308,7 @@
                     <GridColumn Field="@nameof(RagDocumentDto.ChunkCount)" Title="قطعات" Width="65px" />
                     <GridColumn Field="@nameof(RagDocumentDto.ProcessingStatus)" Title="وضعیت" Width="120px" />
                     <GridColumn Field="@nameof(RagDocumentDto.CreateDateTime)" Title="تاریخ ثبت" Width="180px" />
-                    <GridColumn Title="عملیات" Width="250px" />
+                    <GridColumn Title="عملیات" Width="330px" />
                 </GridColumns>
             </TelerikGrid>
         }

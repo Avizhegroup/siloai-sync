@@ -38,11 +38,10 @@
                 }
                 else
                 {
-                    <label class="form-label">مشتری</label>
-                    <TelerikTextBox Value="@_editingCustomerName"
-                                    Enabled="false"
-                                    Width="100%" />
-                    <div class="form-text">مشتری یک دستورالعمل پس از ثبت تغییر نمی‌کند.</div>
+                    <CustomerSelect @bind-Value="_editingCustomerId"
+                                    DefaultText="مشترک (بدون مشتری)"
+                                    Hint="با تغییر مشتری، دستورالعمل به مشتری انتخاب‌شده منتقل می‌شود."
+                                    Disabled="@IsSaving" />
                 }
             </div>
             <div class="col-md-4">

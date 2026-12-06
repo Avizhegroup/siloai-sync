@@ -27,6 +27,12 @@ public partial class Knowledge
 
     public Modal? ModalKnowledgeFiles;
 
+    /// <summary>The document being edited (null = the form uploads a new file).</summary>
+    public RagDocumentDto? _editingDocument;
+
+    /// <summary>The customer the edited document is moved to (admin only); starts as its current one.</summary>
+    public int? _editingCustomerId;
+
     public List<RagDocTypeItem> DocTypes { get; } =
 [
     new()
@@ -92,6 +98,83 @@ public partial class Knowledge
         _rebuildFile = args.File;
 
         await RebuildAsync();
+    }
+
+    private async Task StartEditAsync(RagDocumentDto document)
+    {
+        _editingDocument = document;
+        _editingCustomerId = document.CustomerId;
+        _docType = document.DocType;
+        _key = document.Key ?? string.Empty;
+        _category = document.Category ?? string.Empty;
+        _tags = document.Tags ?? string.Empty;
+        _selectedFile = null;
+        _rebuildTarget = null;
+
+        // The list is a modal: close it so the form being edited is in view.
+        if (ModalKnowledgeFiles is not null)
+        {
+            await ModalKnowledgeFiles.Close(new MouseEventArgs());
+        }
+    }
+
+    private void CancelEdit()
+    {
+        _editingDocument = null;
+        _editingCustomerId = null;
+        _docType = RagDocType.GeneralChat;
+        _key = string.Empty;
+        _category = string.Empty;
+        _tags = string.Empty;
+    }
+
+    private async Task UpdateAsync()
+    {
+        if (_editingDocument is null)
+        {
+            return;
+        }
+
+        var invalid = RagInstructionRules.ValidateMetadata(_key, _category, _tags);
+
+        if (invalid is not null)
+        {
+            Notification.Show(invalid, "warning");
+            return;
+        }
+
+        _isUploading = true;
+
+        try
+        {
+            var response = await ApiClient.PutAsJsonAsync($"api/rag/documents/{_editingDocument.Id}", new UpdateRagDocumentCommand
+            {
+                CustomerId = _editingCustomerId,
+                DocType = _docType,
+                Key = RagInstructionRules.NormalizeOptional(_key),
+                Category = RagInstructionRules.NormalizeOptional(_category),
+                Tags = RagInstructionRules.NormalizeOptional(_tags)
+            });
+
+            if (!await EnsureSuccessAsync(response))
+            {
+                return;
+            }
+
+            Notification.Show("فایل دانش با موفقیت به‌روزرسانی شد.", "success");
+
+            CancelEdit();
+
+            await LoadDocumentsAsync();
+        }
+        catch (HttpRequestException)
+        {
+            Notification.Show("ارتباط با سرویس برقرار نشد؛ دوباره تلاش کنید.", "error");
+        }
+        finally
+        {
+            _isUploading = false;
+        }
     }
 
     private void StartRebuild(RagDocumentDto document)

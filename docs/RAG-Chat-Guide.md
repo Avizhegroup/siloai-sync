@@ -431,6 +431,17 @@ Uploads and indexes a new document (`multipart/form-data`).
 
 **Error responses:** `400 Bad Request` if the file is missing/empty, exceeds the max size, or has an unsupported extension.
 
+#### `PUT /api/rag/documents/{id}`
+
+Edits a document's descriptive data and, for an admin, moves it to another customer. **Body (JSON):**
+`customerId` (int, optional: omit to keep the owner), `docType` (optional: omit to keep it), `key`,
+`category`, `tags`. **Output:** the updated `RagDocumentDto`. The file's content is not changed here (use
+`rebuild`). Moving a document sets its new owner on the document **and on all of its chunks** in one
+transaction and drops its related account (an account belongs to one customer), so it becomes the new
+customer's shared document. `400` when a text exceeds its limit (key 200, category 150, tags 1000), the
+customer does not exist, or a non-admin asks to change the customer; `404` when the document does not
+exist or is not reachable by the caller.
+
 #### `DELETE /api/rag/documents/{id}`
 
 Deletes a document and its chunks.
@@ -531,7 +542,7 @@ Creates a new instruction.
 #### `PUT /api/rag/instructions/{id}`
 
 Updates an existing instruction. **Input:** `id` (route) + same body shape as create, plus
-`isActive`. **Output:** the updated `RagInstructionDto`, or `404 Not Found` if it doesn't exist (or is another customer's, for a customer key). `400` when the content is empty, a text exceeds its limit (key 200, category 150, tags 1000) or the instruction would become a second systematic one for its customer and document type. Blank `category`/`tags` are stored as empty. The document type and customer of an instruction cannot be changed.
+`isActive`. **Output:** the updated `RagInstructionDto`, or `404 Not Found` if it doesn't exist (or is another customer's, for a customer key). `400` when the content is empty, a text exceeds its limit (key 200, category 150, tags 1000) or the instruction would become a second systematic one for its customer and document type. Blank `category`/`tags` are stored as empty. The document type of an instruction cannot be changed. Send `customerId` to move the instruction to another customer (admin only; omit it, or send the current one, to keep the owner). Moving a systematic instruction is refused when the target customer already has a systematic one for that document type.
 
 #### `DELETE /api/rag/instructions/{id}`
 

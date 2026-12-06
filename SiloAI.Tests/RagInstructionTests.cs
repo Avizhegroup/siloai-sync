@@ -111,6 +111,93 @@ public class RagInstructionTests
         Assert.Null(new RagDocumentDto().CustomerName);
     }
 
+    // ---------- moving an instruction or a document to another customer ----------
+
+    [Fact]
+    public void Not_asking_for_a_customer_keeps_the_owner_for_everyone()
+    {
+        Assert.False(RagInstructionRules.OwnerChanged(1, null));
+        Assert.False(RagInstructionRules.OwnerChanged(1, 1));
+        Assert.Null(RagInstructionRules.OwnerChangeError(false, 1, null));
+        Assert.Null(RagInstructionRules.OwnerChangeError(false, 1, 1));
+    }
+
+    [Fact]
+    public void An_admin_may_move_a_record_to_another_customer_or_give_a_legacy_one_an_owner()
+    {
+        Assert.True(RagInstructionRules.OwnerChanged(1, 2));
+        Assert.True(RagInstructionRules.OwnerChanged(null, 2));
+        Assert.Null(RagInstructionRules.OwnerChangeError(true, 1, 2));
+        Assert.Null(RagInstructionRules.OwnerChangeError(true, null, 2));
+    }
+
+    [Fact]
+    public void A_customer_may_not_move_a_record_to_another_customer()
+        => Assert.NotNull(RagInstructionRules.OwnerChangeError(false, 1, 2));
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-3)]
+    public void A_non_positive_customer_id_is_refused(int requested)
+        => Assert.NotNull(RagInstructionRules.OwnerChangeError(true, 1, requested));
+
+    [Theory]
+    [InlineData(false, true, false, true)]
+    [InlineData(true, true, false, false)]
+    [InlineData(true, true, true, true)]
+    [InlineData(true, false, true, false)]
+    [InlineData(false, false, true, false)]
+    public void Moving_a_systematic_instruction_checks_the_target_customers_systematic_one(bool was, bool now, bool moved, bool expected)
+        => Assert.Equal(expected, RagInstructionRules.MustCheckSystematicUniqueness(was, now, moved));
+
+    [Fact]
+    public void Document_metadata_has_the_same_length_limits_and_content_is_not_needed()
+    {
+        Assert.Null(RagInstructionRules.ValidateMetadata(null, null, null));
+        Assert.NotNull(RagInstructionRules.ValidateMetadata(new string('k', RagInstructionRules.KeyMaxLength + 1), null, null));
+        Assert.NotNull(RagInstructionRules.ValidateMetadata(null, new string('c', RagInstructionRules.CategoryMaxLength + 1), null));
+        Assert.NotNull(RagInstructionRules.ValidateMetadata(null, null, new string('t', RagInstructionRules.TagsMaxLength + 1)));
+    }
+
+    [Fact]
+    public void The_update_commands_keep_the_owner_unless_a_customer_is_sent()
+    {
+        Assert.Null(new UpdateRagInstructionCommand().CustomerId);
+        Assert.Null(new UpdateRagDocumentCommand().CustomerId);
+        Assert.Null(new UpdateRagDocumentCommand().DocType);
+    }
+
+    [Fact]
+    public void The_documents_api_has_an_update_endpoint()
+    {
+        var path = RepoFile("SiloAI.Api", "Controllers", "RagDocumentsController.cs");
+
+        if (path is null) return;
+
+        Assert.Contains("[HttpPut(\"{id:guid}\")]", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Both_pages_let_the_admin_change_the_customer_of_an_existing_record_inside_the_form()
+    {
+        var instructions = RepoFile("SiloAI.UI", "Pages", "RagInstructions.razor");
+        var knowledge = RepoFile("SiloAI.UI", "Pages", "Knowledge.razor");
+
+        if (instructions is null || knowledge is null) return;
+
+        var instructionsPage = File.ReadAllText(instructions);
+        var knowledgePage = File.ReadAllText(knowledge);
+
+        var form = instructionsPage.IndexOf("id=\"instruction-form\"", StringComparison.Ordinal);
+        var select = instructionsPage.IndexOf("<CustomerSelect", StringComparison.Ordinal);
+        var modal = instructionsPage.IndexOf("<Modal ", StringComparison.Ordinal);
+
+        Assert.True(form >= 0 && select > form && select < modal, "The instruction's customer field must be inside the form.");
+        Assert.Contains("StartEditAsync", knowledgePage);
+        Assert.Contains("<CustomerSelect", knowledgePage);
+        Assert.Contains("UpdateAsync", knowledgePage);
+    }
+
     // ---------- rules for the texts of an instruction ----------
 
     [Theory]

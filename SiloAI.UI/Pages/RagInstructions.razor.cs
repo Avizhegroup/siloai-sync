@@ -67,8 +67,8 @@ public partial class RagInstructions
 
     private Modal? ModalInstructions;
 
-    /// <summary>The customer of the instruction being edited, as text (read-only while editing).</summary>
-    private string _editingCustomerName = SharedCustomerText;
+    /// <summary>The customer of the instruction being edited; the admin may move it to another one.</summary>
+    private int? _editingCustomerId;
 
     private const string SharedCustomerText = "مشترک (بدون مشتری)";
 
@@ -138,7 +138,7 @@ public partial class RagInstructions
     {
         EditingId = instruction.Id;
 
-        _editingCustomerName = CustomerLabel(instruction);
+        _editingCustomerId = instruction.CustomerId;
 
         _selectedFileName = null;
 
@@ -171,7 +171,7 @@ public partial class RagInstructions
     {
         EditingId = null;
 
-        _editingCustomerName = SharedCustomerText;
+        _editingCustomerId = null;
 
         _selectedFileName = null;
 
@@ -219,6 +219,7 @@ public partial class RagInstructions
             {
                 response = await ApiClient.PutAsJsonAsync($"api/rag/instructions/{EditingId}", new UpdateRagInstructionCommand
                 {
+                    CustomerId = _editingCustomerId,
                     DocType = Request.DocType,
                     Key = RagInstructionRules.NormalizeOptional(Request.Key),
                     Category = RagInstructionRules.NormalizeOptional(Request.Category),

@@ -28,6 +28,15 @@ public static class RagInstructionRules
         if (string.IsNullOrWhiteSpace(content))
             return "محتوای دستورالعمل الزامی است.";
 
+        return ValidateMetadata(key, category, tags);
+    }
+
+    /// <summary>
+    /// The optional descriptive texts shared by instructions and knowledge documents (key, category,
+    /// tags): only a length limit, the same as their database columns.
+    /// </summary>
+    public static string? ValidateMetadata(string? key, string? category, string? tags)
+    {
         if (NormalizeOptional(key)?.Length > KeyMaxLength)
             return $"طول کلید نباید بیشتر از {KeyMaxLength} نویسه باشد.";
 
@@ -40,6 +49,26 @@ public static class RagInstructionRules
         return null;
     }
 
+    /// <summary>True when an update asks to move a record to another customer (null = keep the owner).</summary>
+    public static bool OwnerChanged(int? currentCustomerId, int? requestedCustomerId)
+        => requestedCustomerId.HasValue && requestedCustomerId != currentCustomerId;
+
+    /// <summary>
+    /// Only an admin may move an instruction or a knowledge document to another customer, and only to a
+    /// real customer id. Returns the error message, or null when the request is allowed (including when
+    /// it does not change the owner). That the customer exists is checked against the database.
+    /// </summary>
+    public static string? OwnerChangeError(bool isAdmin, int? currentCustomerId, int? requestedCustomerId)
+    {
+        if (!OwnerChanged(currentCustomerId, requestedCustomerId))
+            return null;
+
+        if (requestedCustomerId <= 0)
+            return "مشتری انتخاب‌شده نامعتبر است.";
+
+        return isAdmin ? null : "فقط مدیر می‌تواند مشتری را تغییر دهد.";
+    }
+
     /// <summary>
     /// Only one systematic instruction may exist per customer and document type. When an instruction
     /// is edited the check is needed only if it <i>becomes</i> systematic: re-saving one that already
@@ -47,4 +76,11 @@ public static class RagInstructionRules
     /// </summary>
     public static bool MustCheckSystematicUniqueness(bool wasSystematic, bool isSystematic)
         => isSystematic && !wasSystematic;
+
+    /// <summary>
+    /// Same rule when the record may also be moved: moving a systematic instruction to another
+    /// customer must check that customer's own systematic instruction too.
+    /// </summary>
+    public static bool MustCheckSystematicUniqueness(bool wasSystematic, bool isSystematic, bool ownerChanged)
+        => isSystematic && (!wasSystematic || ownerChanged);
 }

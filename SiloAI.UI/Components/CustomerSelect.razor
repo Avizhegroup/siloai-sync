@@ -1,0 +1,64 @@
+@using Telerik.Blazor
+@using Telerik.Blazor.Components
+@* A customer dropdown that is a field of a form (bound to the form's own value), unlike DataScopePicker
+   which chooses whose data the whole panel works on. Used when editing an existing record, where the
+   admin may move it to another customer. *@
+<div class="data-scope-field">
+    <label class="form-label">@Label</label>
+    <TelerikDropDownList Data="@_customers"
+                         TItem="CustomerDto"
+                         TValue="int?"
+                         TextField="@nameof(CustomerDto.Name)"
+                         ValueField="@nameof(CustomerDto.Id)"
+                         Value="@Value"
+                         ValueChanged="@((int? id) => OnValueChangedAsync(id))"
+                         DefaultText="@DefaultText"
+                         Filterable="true"
+                         FilterOperator="@StringFilterOperator.Contains"
+                         Enabled="@(!Disabled)"
+                         Width="100%" />
+    @if (!string.IsNullOrWhiteSpace(Hint))
+    {
+        <div class="form-text">@Hint</div>
+    }
+</div>
+
+@code {
+    private List<CustomerDto> _customers = new();
+
+    [Inject] public AiApiClient ApiClient { get; set; } = default!;
+
+    [Parameter] public int? Value { get; set; }
+
+    [Parameter] public EventCallback<int?> ValueChanged { get; set; }
+
+    [Parameter] public string Label { get; set; } = "مشتری";
+
+    /// <summary>Shown while nothing is chosen (for example a legacy record that has no customer).</summary>
+    [Parameter] public string DefaultText { get; set; } = "انتخاب مشتری";
+
+    [Parameter] public string? Hint { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var customers = await ApiClient.GetFromJsonAsync<List<CustomerDto>>("admin/customers") ?? new List<CustomerDto>();
+
+            _customers = customers.OrderBy(c => c.Name).ToList();
+        }
+        catch (HttpRequestException)
+        {
+            // Without the list the field stays empty and the record keeps its current customer.
+        }
+    }
+
+    private async Task OnValueChangedAsync(int? id)
+    {
+        Value = id;
+
+        await ValueChanged.InvokeAsync(id);
+    }
+}
