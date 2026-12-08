@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SiloAI.Api.Auth;
@@ -36,3 +36,4 @@ public class RagChatController(IMediator mediator) : ControllerBase
     public async Task<IActionResult> Send([FromBody] RagChatSendCommand command, CancellationToken cancellationToken)
         => Ok(await mediator.Send(command, cancellationToken));
 }
+

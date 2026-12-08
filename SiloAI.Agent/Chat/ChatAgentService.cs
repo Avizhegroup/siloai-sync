@@ -1,4 +1,4 @@
-using System.ClientModel;
+﻿using System.ClientModel;
 using System.Text.Json;
 using DocumentFormat.OpenXml.Wordprocessing;
 using Microsoft.Agents.AI;
@@ -197,7 +197,7 @@ public class ChatAgentService(
             {
                 ResponseText = responseText
             },
-            SerializedSession = serializedSession,
+            SerializedSession = serializedSession,                                                                                                                                                                                                                                                                         
             TokenUsage = tokenUsage,
             PriceUsage = priceUsage
         };
@@ -233,7 +233,7 @@ public class ChatAgentService(
                     .AsNoTracking()
                     .Select(p => new CachedRagInstruction(p.Content, p.IsSystematic, p.CreateDateTime))
                     .ToListAsync());
-
+             
             contents.AddRange(cachedInstructions.Select(i => i.Content));
         }
 

@@ -1,4 +1,4 @@
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 using SiloAI.Application.Shared.Contracts.Customers;
 namespace SiloAI.Application.Shared.Features;
 
@@ -30,4 +30,6 @@ public class RagChatSendCommand : IRequest<RagChatResponse>, ICustomerBound, IOw
     public string? Username { get; set; }
     public string? OwnerId { get; set; }
     public int? CustomerId { get; set; }
+    public bool IsFinalAnswer { get; set; } = false;
+    public string? DatabaseResultsJson { get; set; }
 }
