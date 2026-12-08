@@ -6,14 +6,31 @@ namespace SiloAI.Application.Api;
 public interface ISpeechToTextService
 {
     Task<string> TranscribeAsync(Stream audio, string fileName, string? language, ResolvedAiModel model, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Transcribes and also reports what the provider says was consumed, so the call can be billed.
+    /// The default keeps existing implementations working: usage is simply unknown (all zero) and the
+    /// call is billed at the feature's minimum charge.
+    /// </summary>
+    async Task<TranscriptionResult> TranscribeWithUsageAsync(
+        Stream audio, string fileName, string? language, ResolvedAiModel model, CancellationToken cancellationToken)
+        => new TranscriptionResult(await TranscribeAsync(audio, fileName, language, model, cancellationToken), SpeechUsage.Unknown);
 }
+
+/// <summary>Provider-reported consumption of one speech call.</summary>
+public sealed record SpeechUsage(long InputTokens, long OutputTokens, decimal AudioSeconds)
+{
+    public static readonly SpeechUsage Unknown = new(0, 0, 0m);
+}
+
+public sealed record TranscriptionResult(string Text, SpeechUsage Usage);
 
 public interface ITextToSpeechService
 {
     Task<SpeechResult> SynthesizeAsync(string text, string? voice, ResolvedAiModel model, CancellationToken cancellationToken);
 }
 
-public sealed record SpeechResult(byte[] Audio, string ContentType);
+public sealed record SpeechResult(byte[] Audio, string ContentType, RequestPriceDto? Price = null);
 
 public sealed class RagVoiceChatRequest
 {
@@ -43,6 +60,9 @@ public sealed class RagVoiceChatResult
     public required Guid ConversationId { get; init; }
     public required byte[] Audio { get; init; }
     public required string AudioContentType { get; init; }
+
+    /// <summary>speech-to-text + chat + text-to-speech together; null when nothing was billed (admin call).</summary>
+    public RequestPriceDto? Price { get; init; }
 }
 
 public interface IRagVoiceChatService
@@ -58,7 +78,8 @@ public sealed class RagVoiceChatService(
     ISpeechToTextService stt,
     ITextToSpeechService tts,
     IMediator mediator,
-    ISpeechModelService speechModels) : IRagVoiceChatService
+    ISpeechModelService speechModels,
+    ISpeechBillingService? billing = null) : IRagVoiceChatService
 {
     public async Task<RagVoiceChatResult> SendAsync(RagVoiceChatRequest request, CancellationToken cancellationToken)
     {
@@ -68,8 +89,19 @@ public sealed class RagVoiceChatService(
         var ttsModel = await speechModels.ResolveTextToSpeechAsync(request.CustomerId, request.TtsModelId, cancellationToken);
         AiModelVoices.Choose(ttsModel.VoiceList, request.Voice);
 
-        var transcript = (await stt.TranscribeAsync(
-            request.Audio, request.FileName, request.Language, sttModel, cancellationToken)).Trim();
+        // No provider call at all for a customer without credit.
+        if (billing is not null)
+            await billing.EnsureCreditAsync(request.CustomerId, cancellationToken);
+
+        var transcription = await stt.TranscribeWithUsageAsync(
+            request.Audio, request.FileName, request.Language, sttModel, cancellationToken);
+        var transcript = transcription.Text.Trim();
+
+        // The provider call happened, so it is billed even when nothing was recognized.
+        ChargeResult? sttCharge = null;
+
+        if (billing is not null)
+            sttCharge = await billing.ChargeSpeechToTextAsync(request.CustomerId, sttModel, transcription.Usage, Guid.NewGuid(), cancellationToken);
 
         if (transcript.Length == 0)
             throw new InvalidOperationException("No speech could be recognized in the supplied audio.");
@@ -89,13 +121,24 @@ public sealed class RagVoiceChatService(
 
         var speech = await tts.SynthesizeAsync(chat.ResponseText, request.Voice, ttsModel, cancellationToken);
 
+        ChargeResult? ttsCharge = null;
+
+        if (billing is not null)
+            ttsCharge = await billing.ChargeTextToSpeechAsync(request.CustomerId, ttsModel, chat.ResponseText.Length, Guid.NewGuid(), cancellationToken);
+
         return new RagVoiceChatResult
         {
             Transcript = transcript,
             ResponseText = chat.ResponseText,
             ConversationId = chat.ConversationId,
             Audio = speech.Audio,
-            AudioContentType = speech.ContentType
+            AudioContentType = speech.ContentType,
+            Price = RequestPriceDto.Sum(
+            [
+                sttCharge is null ? null : RequestPriceDto.From(sttCharge),
+                chat.Price,
+                ttsCharge is null ? null : RequestPriceDto.From(ttsCharge)
+            ])
         };
     }
 }

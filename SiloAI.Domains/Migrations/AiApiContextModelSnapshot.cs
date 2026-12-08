@@ -246,6 +246,18 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("decimal(18,8)")
                         .HasColumnName("fld_OutputPricePerMillionTokens");
 
+                    b.Property<decimal>("PricePerAudioMinuteUsd")
+                        .HasColumnType("decimal(18,8)")
+                        .HasColumnName("fld_PricePerAudioMinuteUsd");
+
+                    b.Property<decimal>("PricePerImageUsd")
+                        .HasColumnType("decimal(18,8)")
+                        .HasColumnName("fld_PricePerImageUsd");
+
+                    b.Property<decimal>("PricePerMillionCharactersUsd")
+                        .HasColumnType("decimal(18,8)")
+                        .HasColumnName("fld_PricePerMillionCharactersUsd");
+
                     b.Property<bool>("SupportsFileInput")
                         .HasColumnType("bit")
                         .HasColumnName("fld_SupportsFileInput");
@@ -314,15 +326,19 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("fld_CreatedAt");
 
+                    b.Property<decimal>("Multiplier")
+                        .HasColumnType("decimal(18,4)")
+                        .HasColumnName("fld_Multiplier");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("fld_Name");
 
-                    b.Property<decimal>("RemainingCredit")
-                        .HasColumnType("decimal(18,8)")
-                        .HasColumnName("fld_RemainingCredit");
+                    b.Property<bool>("StopOnInsufficientCredit")
+                        .HasColumnType("bit")
+                        .HasColumnName("fld_StopOnInsufficientCredit");
 
                     b.HasKey("Id");
 
@@ -493,41 +509,6 @@ namespace SiloAI.Domains.Migrations
                     b.HasIndex("UsageRecordId");
 
                     b.ToTable("tbl_LedgerTransactions");
-                });
-
-            modelBuilder.Entity("SiloAI.Domains.PricingSetting", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("fld_Id");
-
-                    b.Property<DateTime>("EffectiveFrom")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("fld_EffectiveFrom");
-
-                    b.Property<int>("Feature")
-                        .HasColumnType("int")
-                        .HasColumnName("fld_Feature");
-
-                    b.Property<decimal>("FloorToman")
-                        .HasColumnType("decimal(18,2)")
-                        .HasColumnName("fld_FloorToman");
-
-                    b.Property<decimal>("FloorUsd")
-                        .HasColumnType("decimal(18,4)")
-                        .HasColumnName("fld_FloorUsd");
-
-                    b.Property<decimal>("Multiplier")
-                        .HasColumnType("decimal(18,4)")
-                        .HasColumnName("fld_Multiplier");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Feature", "EffectiveFrom")
-                        .HasDatabaseName("IX_tbl_PricingSettings_fld_Feature_fld_EffectiveFrom");
-
-                    b.ToTable("tbl_PricingSettings");
                 });
 
             modelBuilder.Entity("SiloAI.Domains.RagDocument", b =>
@@ -748,9 +729,17 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("fld_Id");
 
+                    b.Property<decimal>("AudioSeconds")
+                        .HasColumnType("decimal(18,3)")
+                        .HasColumnName("fld_AudioSeconds");
+
                     b.Property<int>("CachedTokens")
                         .HasColumnType("int")
                         .HasColumnName("fld_CachedTokens");
+
+                    b.Property<int>("Characters")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_Characters");
 
                     b.Property<decimal>("ChargeToman")
                         .HasColumnType("decimal(18,2)")
@@ -783,6 +772,10 @@ namespace SiloAI.Domains.Migrations
                     b.Property<decimal>("FxRateUsed")
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("fld_FxRateUsed");
+
+                    b.Property<int>("ImageCount")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_ImageCount");
 
                     b.Property<int>("InputTokens")
                         .HasColumnType("int")

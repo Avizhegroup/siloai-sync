@@ -1,6 +1,9 @@
-﻿using SiloAI.Agent.Chat;
+using SiloAI.Application.Api.Services;
+using SiloAI.Agent.Chat;
 using SiloAI.Application.Shared.Contracts.AiModels;
 using System.Text;
+using Microsoft.Extensions.AI;
+using SiloAI.Application.Shared;
 
 namespace SiloAI.Application.Api.Features;
 
@@ -25,10 +28,8 @@ public class RagChatSendHandler(
 
     public async Task<RagChatResponse> Handle(RagChatSendCommand request, CancellationToken cancellationToken)
     {
-        //if (!await HasCreditAsync(request.CustomerId, cancellationToken))
-        //{
-        //    throw new InsufficientCreditException();
-        //}
+        // Refuse before any provider call is made when the customer has no credit.
+        await ledgerService.EnsureCreditAsync(request.CustomerId, cancellationToken);
 
         var ownerKey = ChatSessionOwnerKey.ForOwnerId(request.OwnerId);
 
@@ -42,6 +43,10 @@ public class RagChatSendHandler(
 
             //if (chatSession is null || chatSession.OwnerKey != ownerKey)
             //    throw new ConversationNotFoundException();
+
+            // An unknown id used to fail with a NullReferenceException below; report it properly.
+            if (chatSession is null)
+                throw new ConversationNotFoundException();
 
             existingSessionJson = chatSession.SessionState;
         }
@@ -69,6 +74,13 @@ public class RagChatSendHandler(
         // it correctly — a customer's own model assignment for SupportChat if one exists,
         // otherwise the global default for that feature.
         var resolvedModel = await modelResolver.ResolveAsync(request.CustomerId, UsageFeature.SupportChat, cancellationToken);
+
+        // Attachments are optional. Re-check the limits here as well (the multipart handler already
+        // did) so no other caller can bypass them, then make sure the model can actually read them.
+        var attachments = request.Attachments ?? [];
+
+        RagChatAttachmentReader.ValidateSet(attachments);
+        EnsureModelCanReadAttachments(resolvedModel, attachments);
 
         // This handler already performs its own, DocType/Key-filtered retrieval below and
         // augments the message itself, so the agent's built-in auto-RAG context provider is
@@ -133,16 +145,31 @@ public class RagChatSendHandler(
                 systematicInstructions.Content);
 
 
+        // Text files are inlined into this turn's message; images and PDFs travel as separate
+        // contents. Like the retrieved chunks, none of it is saved in the conversation.
+        var textSection = RagChatAttachmentReader.BuildTextSection(attachments);
+
+        if (textSection.Length > 0)
+            messageText = $"{messageText}\n\n{textSection}";
+
+        var modelExtraContents = BuildModelContents(attachments);
+
+        // The saved conversation history keeps the user's own message; the retrieved chunks are
+        // shown to the model for this turn only (messageText). Storing the augmented message made
+        // every turn add up to 20 chunks to the history, so after a handful of messages the prompt
+        // outgrew the model's usable context and it "forgot" the conversation.
         var query = new CopilotMessageRequest
         {
-            Text = messageText,
+            // The history keeps the user's words plus the names of any attached files.
+            Text = request.Message + RagChatAttachmentReader.BuildHistoryNote(attachments),
             Username = request.Username,
             SiloChatId = Guid.NewGuid().ToString(),
             IsUser = true,
             Datetime = DateTime.Now
         };
 
-        var result = await agentService.SendWithAgentSessionAsync(existingSessionJson, query);
+        var result = await agentService.SendWithAgentSessionAsync(existingSessionJson, query, cancellationToken, modelText: messageText,
+            modelExtraContents: modelExtraContents);
 
         var now = DateTime.Now;
 
@@ -161,6 +188,8 @@ public class RagChatSendHandler(
         chatSession.SessionState = result.SerializedSession;
         chatSession.UpdatedAt = now;
 
+        RequestPriceDto? price = null;
+
         if (request.CustomerId.HasValue)
         {
             var customerId = request.CustomerId.Value;
@@ -170,6 +199,7 @@ public class RagChatSendHandler(
             var turnIndex = chatSession.TurnIndex + 1;
 
             var charge = await pricingEngine.CalculateAsync(
+                customerId,
                 new TokenUsageInput(
                     result.TokenUsage.InputTokenCount,
                     result.TokenUsage.CachedInputTokenCount,
@@ -184,9 +214,9 @@ public class RagChatSendHandler(
                 CustomerId = customerId,
                 Feature = UsageFeature.SupportChat,
                 Model = resolvedModel.Identifier,
-                InputTokens = (int)Math.Min(int.MaxValue, result.TokenUsage.InputTokenCount),
-                CachedTokens = (int)Math.Min(int.MaxValue, result.TokenUsage.CachedInputTokenCount),
-                OutputTokens = (int)Math.Min(int.MaxValue, result.TokenUsage.OutputTokenCount),
+                InputTokens = CreditGuard.ToInt(result.TokenUsage.InputTokenCount),
+                CachedTokens = CreditGuard.ToInt(result.TokenUsage.CachedInputTokenCount),
+                OutputTokens = CreditGuard.ToInt(result.TokenUsage.OutputTokenCount),
                 CostUsd = charge.CostUsd,
                 FxRateUsed = charge.FxRateUsed,
                 MultiplierUsed = charge.MultiplierUsed,
@@ -201,25 +231,15 @@ public class RagChatSendHandler(
                 idempotencyKey: $"ragchat:{chatSession.Id}:{turnIndex}",
                 cancellationToken);
 
-            //if (chargeOutcome == ChargeOutcome.InsufficientBalance)
-            //    throw new InsufficientCreditException();
+            if (chargeOutcome == ChargeOutcome.InsufficientBalance)
+                throw new InsufficientCreditException();
 
-            //if (chargeOutcome == ChargeOutcome.Success)
-            //    chatSession.TurnIndex = turnIndex;
+            // Advance on Success, and also on DuplicateIgnored: that means this turn's charge was
+            // already committed by an earlier attempt whose session save was lost, so the index
+            // must move on or every later turn would reuse (and be swallowed by) the same key.
+            chatSession.TurnIndex = turnIndex;
 
-            // Legacy credit cache (USD) — decrement by the same Toman amount that was
-            // actually charged, converted back with the same snapshot rate, so the two
-            // columns stay consistent until the legacy column is removed.
-            var chargeUsd = charge.FxRateUsed > 0
-                ? Math.Round(charge.ChargeToman / charge.FxRateUsed, 8)
-                : 0m;
-
-            //await dbContext.Customers
-            //    .Where(c => c.Id == customerId)
-            //    .ExecuteUpdateAsync(s => s
-            //        .SetProperty(c => c.RemainingCredit,
-            //            c => Math.Max(0, c.RemainingCredit - chargeUsd)),
-            //        cancellationToken);
+            price = RequestPriceDto.From(charge);
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -243,9 +263,27 @@ public class RagChatSendHandler(
             ConversationId = chatSession.Id,
             TokenUsage = result.TokenUsage,
             Citations = citations,
-            PriceUsage = result.PriceUsage
+            PriceUsage = result.PriceUsage,
+            Price = price
         };
     }
+
+    /// <summary>Images need an image-capable model and PDFs a file-capable one; text files work with any model.</summary>
+    public static void EnsureModelCanReadAttachments(ResolvedAiModel model, IReadOnlyCollection<RagChatAttachment> attachments)
+    {
+        if (attachments.Any(a => a.Kind == RagChatAttachmentKind.Image) && !model.SupportsImageInput)
+            throw new BadRequestException(
+                $"The chat model '{model.Identifier}' cannot read images. Remove the image attachments or ask an admin to enable image input for the model.");
+
+        if (attachments.Any(a => a.Kind == RagChatAttachmentKind.Pdf) && !model.SupportsFileInput)
+            throw new BadRequestException(
+                $"The chat model '{model.Identifier}' cannot read PDF files. Remove the PDF attachments or ask an admin to enable file input for the model.");
+    }
+
+    public static IReadOnlyList<AIContent> BuildModelContents(IEnumerable<RagChatAttachment> attachments)
+        => [.. attachments
+            .Where(a => a.Kind != RagChatAttachmentKind.Text)
+            .Select(a => (AIContent)new DataContent(a.Data, a.MediaType) { Name = a.FileName })];
 
     /// <param name="includeSystematic">
     /// true (default, RAG chat): every active instruction is included, exactly as before.
@@ -351,20 +389,5 @@ public class RagChatSendHandler(
     {
         if (string.IsNullOrEmpty(value)) return string.Empty;
         return value.Length <= maxLength ? value : value[..maxLength] + "…";
-    }
-
-    private async Task<bool> HasCreditAsync(
-    int? customerId,
-    CancellationToken cancellationToken)
-    {
-        if (customerId is null)
-            return true;
-
-        // The ledger is the single source of truth for balances; the legacy
-        // Customer.RemainingCredit column is only a display cache and must not
-        // gate real (paid) AI calls.
-        var balance = await ledgerService.GetBalanceAsync(customerId.Value, cancellationToken);
-
-        return balance > 0;
     }
 }

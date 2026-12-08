@@ -1,3 +1,4 @@
+using SiloAI.Application.Api.Services;
 using SiloAI.Agent.Tasks;
 
 namespace SiloAI.Application.Api.Features;
@@ -10,15 +11,20 @@ public class ImageAnalysisCommandHandler(
 {
     public async Task<ImageAnalysisResponse> Handle(ImageAnalysisCommand request, CancellationToken cancellationToken)
     {
+        await ledgerService.EnsureCreditAsync(request.CustomerId, cancellationToken);
+
         var model = await modelResolver.ResolveAsync(request.CustomerId, UsageFeature.ImageAnalysis, cancellationToken);
 
         var result = await analysisService.AnalyzeImagesAsync(
             [.. request.Images.Select(i => new ImageAnalysisInput(i.Data, i.MediaType))],
             request.Prompt, model, RagDocType.ImageAnalysis, request.Key, cancellationToken);
 
+        RequestPriceDto? price = null;
+
         if (request.CustomerId is { } customerId)
         {
             var charge = await pricingEngine.CalculateAsync(
+                customerId,
                 new TokenUsageInput(result.InputTokens, result.CachedInputTokens, result.OutputTokens),
                 UsageFeature.ImageAnalysis, model.AiModelId, cancellationToken);
 
@@ -49,6 +55,8 @@ public class ImageAnalysisCommandHandler(
 
             if (outcome == ChargeOutcome.InsufficientBalance)
                 throw new InsufficientCreditException();
+
+            price = RequestPriceDto.From(charge);
         }
 
         return new ImageAnalysisResponse
@@ -60,7 +68,8 @@ public class ImageAnalysisCommandHandler(
                 CachedInputTokenCount = result.CachedInputTokens,
                 OutputTokenCount = result.OutputTokens,
                 TotalTokenCount = result.InputTokens + result.OutputTokens
-            }
+            },
+            Price = price
         };
     }
 }
