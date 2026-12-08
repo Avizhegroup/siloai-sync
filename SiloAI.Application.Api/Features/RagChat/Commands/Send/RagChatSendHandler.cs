@@ -1,4 +1,4 @@
-using SiloAI.Application.Api.Services;
+﻿using SiloAI.Application.Api.Services;
 using SiloAI.Agent.Chat;
 using SiloAI.Application.Shared.Contracts.AiModels;
 using System.Text;
@@ -120,8 +120,10 @@ public class RagChatSendHandler(
                 throw new ConversationNotFoundException();
             }
 
-            messageText = BuildAugmentedMessage(
-                request.Message, hits, request.IsMainChat, systematicInstructions.Content);
+            messageText = request.IsFinalAnswer
+                ? BuildFinalAnswerMessage(request.Message,request.DatabaseResultsJson, hits, request.IsMainChat,systematicInstructions.Content)
+                : BuildAugmentedMessage(request.Message,hits, request.IsMainChat,systematicInstructions.Content);
+
         }
         else
         {
@@ -130,20 +132,6 @@ public class RagChatSendHandler(
             // carry {CHUNKS}/{QUESTION}) isn't needed — and isn't required to exist.
             messageText = request.Message;
         }
-
-        var augmentedMessage = request.IsFinalAnswer
-            ? BuildFinalAnswerMessage(
-                request.Message,
-                request.DatabaseResultsJson,
-                hits,
-                request.IsMainChat,
-                systematicInstructions.Content)
-            : BuildAugmentedMessage(
-                request.Message,
-                hits,
-                request.IsMainChat,
-                systematicInstructions.Content);
-
 
         // Text files are inlined into this turn's message; images and PDFs travel as separate
         // contents. Like the retrieved chunks, none of it is saved in the conversation.

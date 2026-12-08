@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SiloAI.Api.Auth;
@@ -33,32 +33,7 @@ public class RagChatController(IMediator mediator) : ControllerBase
         => Ok(await mediator.Send(command, cancellationToken));
 
     [HttpPost("send")]
-    public async Task<IActionResult> Send([FromBody] RagChatRequest request, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var result = await mediator.Send(new RagChatSendCommand
-            {
-                ConversationId = request.ConversationId,
-                Message = request.Message,
-                TopK = request.TopK,
-                IsMainChat = request.IsMainChat,
-                DocType = request.DocType,
-                Key = request.Key,
-                UseRag = request.UseRag,
-                Username = User?.Identity?.Name ?? string.Empty,
-                IsFinalAnswer = request.IsFinalAnswer,
-                DatabaseResultsJson = request.DatabaseResultsJson,
-                OwnerId = User.GetOwnerId(),
-                CustomerId = int.Parse(User.GetCustomerId())
-            }, cancellationToken);
-
-            return Ok(result);
-        }
-        catch (InsufficientCreditException)
-        {
-            return StatusCode(402, new { message = "Insufficient credit to perform this action." });
-        }
-    }
+    public async Task<IActionResult> Send([FromBody] RagChatSendCommand command, CancellationToken cancellationToken)
+        => Ok(await mediator.Send(command, cancellationToken));
 }
 
