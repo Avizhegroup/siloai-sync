@@ -53,14 +53,36 @@ public static class RagInstructionSelection
         return (regular.ToList(), systematic.ToList());
     }
 
-    /// <summary>Loads (and caches) the instructions for a DocType as <paramref name="customerId"/> sees them (null = shared only).</summary>
+    /// <summary>
+    /// The scope of a customer's chats: its workspace is looked up here, so callers only pass the
+    /// customer (null = none: such a caller gets no instructions, as it has no workspace).
+    /// </summary>
+    private static async Task<DataScope> ScopeOfCustomerAsync(AiApiContext context, int? customerId, CancellationToken cancellationToken)
+    {
+        int? workspaceId = null;
+
+        if (customerId is { } id)
+        {
+            workspaceId = await context.Customers
+                .AsNoTracking()
+                .Where(c => c.Id == id)
+                .Select(c => (int?)c.WorkspaceId)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
+        return new DataScope(customerId, null, false, workspaceId);
+    }
+
+    /// <summary>Loads (and caches) the instructions for a DocType as <paramref name="customerId"/> sees them: its workspace's workspace-wide ones plus its own (null = none).</summary>
     public static Task<IReadOnlyList<CachedRagInstruction>> LoadAsync(
         AiApiContext context, ChatAgentCache cache, int docType, int? customerId, CancellationToken cancellationToken)
         => cache.GetOrCreateInstructionsAsync(docType, customerId ?? 0, async () =>
         {
+            var scope = await ScopeOfCustomerAsync(context, customerId, cancellationToken);
+
             var rows = await context.RagInstructions
                 .AsNoTracking()
-                .Where(new DataScope(customerId, null, false).ApplicableInstructions())
+                .Where(scope.ApplicableInstructions())
                 .Where(p => p.DocType == docType && p.IsActive)
                 .Select(p => new { p.CustomerId, p.Content, p.IsSystematic, p.CreateDateTime })
                 .ToListAsync(cancellationToken);
@@ -82,9 +104,11 @@ public static class RagInstructionSelection
 
         return cache.GetOrCreateInstructionsAsync(docType, hasKey ? key! : string.Empty, customerId ?? 0, async () =>
         {
+            var scope = await ScopeOfCustomerAsync(context, customerId, cancellationToken);
+
             var rows = await context.RagInstructions
                 .AsNoTracking()
-                .Where(new DataScope(customerId, null, false).ApplicableInstructions())
+                .Where(scope.ApplicableInstructions())
                 .Where(p => p.DocType == docType && p.IsActive
                             && (hasKey ? p.Key == key : (p.Key == null || p.Key == "")))
                 .Select(p => new { p.CustomerId, p.Content, p.IsSystematic, p.CreateDateTime })

@@ -288,95 +288,96 @@ public class CustomerRelatedAccountTests
         public string Username => string.Empty;
     }
 
-    // ---------- who sees which RAG data ----------
+    // ---------- who sees which RAG data (documents belong to workspaces) ----------
 
-    private static readonly RagDocument Legacy = new() { Id = Guid.NewGuid(), CustomerId = null };
-    private static readonly RagDocument OneShared = new() { Id = Guid.NewGuid(), CustomerId = 1 };
-    private static readonly RagDocument OneAcct1 = new() { Id = Guid.NewGuid(), CustomerId = 1, RelatedAccountId = Acct1 };
-    private static readonly RagDocument OneAcct2 = new() { Id = Guid.NewGuid(), CustomerId = 1, RelatedAccountId = Acct2 };
-    private static readonly RagDocument TwoShared = new() { Id = Guid.NewGuid(), CustomerId = 2 };
+    // Workspace 1 holds customers 1 and 3; workspace 2 holds customer 2.
+    private static readonly RagDocument W1Shared = new() { Id = Guid.NewGuid(), WorkspaceId = 1 };
+    private static readonly RagDocument W1Acct1 = new() { Id = Guid.NewGuid(), WorkspaceId = 1, RelatedAccountId = Acct1 };
+    private static readonly RagDocument W1Acct2 = new() { Id = Guid.NewGuid(), WorkspaceId = 1, RelatedAccountId = Acct2 };
+    private static readonly RagDocument W2Shared = new() { Id = Guid.NewGuid(), WorkspaceId = 2 };
 
-    private static readonly RagDocument[] AllDocs = [Legacy, OneShared, OneAcct1, OneAcct2, TwoShared];
+    private static readonly RagDocument[] AllDocs = [W1Shared, W1Acct1, W1Acct2, W2Shared];
 
     private static List<RagDocument> Manageable(DataScope scope) => AllDocs.AsQueryable().Where(scope.ManageableDocuments()).ToList();
     private static List<RagDocument> Searchable(DataScope scope) => AllDocs.AsQueryable().Where(scope.SearchableDocuments()).ToList();
 
     [Fact]
-    public void A_customer_manages_only_its_shared_documents()
-        => AssertSeq([OneShared], Manageable(new DataScope(1, null, false)));
+    public void A_customer_manages_the_shared_documents_of_its_workspace()
+        => AssertSeq([W1Shared], Manageable(new DataScope(1, null, false, 1)));
+
+    [Fact]
+    public void Customers_of_one_workspace_share_its_documents()
+    {
+        AssertSeq([W1Shared], Manageable(new DataScope(3, null, false, 1)));
+        AssertSeq([W1Shared], Searchable(new DataScope(3, null, false, 1)));
+    }
 
     [Fact]
     public void A_related_account_manages_only_its_own_documents()
     {
-        AssertSeq([OneAcct1], Manageable(new DataScope(1, Acct1, false)));
-        AssertSeq([OneAcct2], Manageable(new DataScope(1, Acct2, false)));
+        AssertSeq([W1Acct1], Manageable(new DataScope(1, Acct1, false, 1)));
+        AssertSeq([W1Acct2], Manageable(new DataScope(1, Acct2, false, 1)));
     }
 
     [Fact]
-    public void A_customer_never_manages_legacy_or_another_customers_documents()
+    public void A_customer_never_manages_another_workspaces_documents()
     {
-        Assert.DoesNotContain(Legacy, Manageable(new DataScope(1, null, false)));
-        Assert.DoesNotContain(TwoShared, Manageable(new DataScope(1, null, false)));
-        AssertSeq([TwoShared], Manageable(new DataScope(2, null, false)));
+        Assert.DoesNotContain(W2Shared, Manageable(new DataScope(1, null, false, 1)));
+        AssertSeq([W2Shared], Manageable(new DataScope(2, null, false, 2)));
     }
 
     [Fact]
-    public void A_key_without_a_customer_manages_only_legacy_documents()
-        => AssertSeq([Legacy], Manageable(new DataScope(null, null, false)));
+    public void A_key_without_a_workspace_manages_nothing()
+        => Assert.Empty(Manageable(new DataScope(null, null, false)));
 
     [Fact]
-    public void An_admin_without_a_customer_manages_everything()
-        => AssertSeq(AllDocs, Manageable(new DataScope(null, null, true)));
-
-    [Fact]
-    public void An_admin_with_a_customer_manages_all_of_its_documents_or_one_accounts()
+    public void An_admin_manages_every_document()
     {
-        AssertSeq([OneShared, OneAcct1, OneAcct2], Manageable(new DataScope(1, null, true)));
-        AssertSeq([OneAcct1], Manageable(new DataScope(1, Acct1, true)));
+        AssertSeq(AllDocs, Manageable(new DataScope(null, null, true)));
+        AssertSeq(AllDocs, Manageable(new DataScope(1, Acct1, true, 1)));
     }
 
     [Fact]
-    public void Chat_retrieval_sees_legacy_plus_the_customers_shared_documents()
-        => AssertSeq([Legacy, OneShared], Searchable(new DataScope(1, null, false)));
+    public void Chat_retrieval_sees_the_shared_documents_of_the_callers_workspace()
+        => AssertSeq([W1Shared], Searchable(new DataScope(1, null, false, 1)));
 
     [Fact]
     public void Chat_retrieval_adds_only_the_callers_own_account_documents()
     {
-        AssertSeq([Legacy, OneShared, OneAcct1], Searchable(new DataScope(1, Acct1, false)));
-        AssertSeq([Legacy, OneShared, OneAcct2], Searchable(new DataScope(1, Acct2, false)));
+        AssertSeq([W1Shared, W1Acct1], Searchable(new DataScope(1, Acct1, false, 1)));
+        AssertSeq([W1Shared, W1Acct2], Searchable(new DataScope(1, Acct2, false, 1)));
     }
 
     [Fact]
-    public void Chat_retrieval_never_crosses_customers()
+    public void Chat_retrieval_never_crosses_workspaces()
     {
-        AssertSeq([Legacy, TwoShared], Searchable(new DataScope(2, null, false)));
-        AssertSeq([Legacy], Searchable(new DataScope(null, null, false)));
-        AssertSeq([Legacy], Searchable(new DataScope(null, null, true)));
+        AssertSeq([W2Shared], Searchable(new DataScope(2, null, false, 2)));
+        Assert.Empty(Searchable(new DataScope(null, null, false)));
+        Assert.Empty(Searchable(new DataScope(null, null, true)));
     }
 
     [Fact]
-    public void An_account_of_another_customer_gets_no_access_through_its_id()
-        => AssertSeq([Legacy, TwoShared], Searchable(new DataScope(2, Acct1, false)));
+    public void An_account_of_another_workspace_gets_no_access_through_its_id()
+        => AssertSeq([W2Shared], Searchable(new DataScope(2, Acct1, false, 2)));
 
-    private static RagDocumentChunk Chunk(int customer, Guid account, Guid? documentId = null)
-        => new() { Id = Guid.NewGuid(), DocumentId = documentId ?? Guid.NewGuid(), CustomerId = customer, RelatedAccountId = account };
+    private static RagDocumentChunk Chunk(int workspace, Guid account, Guid? documentId = null)
+        => new() { Id = Guid.NewGuid(), DocumentId = documentId ?? Guid.NewGuid(), WorkspaceId = workspace, RelatedAccountId = account };
 
     [Fact]
     public void Vector_chunks_are_filtered_with_the_same_rules()
     {
-        var legacy = Chunk(0, Guid.Empty);
-        var oneShared = Chunk(1, Guid.Empty);
-        var oneAcct1 = Chunk(1, Acct1);
-        var oneAcct2 = Chunk(1, Acct2);
-        var twoShared = Chunk(2, Guid.Empty);
-        var all = new[] { legacy, oneShared, oneAcct1, oneAcct2, twoShared };
+        var w1Shared = Chunk(1, Guid.Empty);
+        var w1Acct1 = Chunk(1, Acct1);
+        var w1Acct2 = Chunk(1, Acct2);
+        var w2Shared = Chunk(2, Guid.Empty);
+        var all = new[] { w1Shared, w1Acct1, w1Acct2, w2Shared };
 
         List<RagDocumentChunk> Run(DataScope s) => all.AsQueryable().Where(s.SearchableChunks()).ToList();
 
-        AssertSeq([legacy, oneShared], Run(new DataScope(1, null, false)));
-        AssertSeq([legacy, oneShared, oneAcct1], Run(new DataScope(1, Acct1, false)));
-        AssertSeq([legacy, twoShared], Run(new DataScope(2, null, false)));
-        AssertSeq([legacy], Run(new DataScope(null, null, false)));
+        AssertSeq([w1Shared], Run(new DataScope(1, null, false, 1)));
+        AssertSeq([w1Shared, w1Acct1], Run(new DataScope(1, Acct1, false, 1)));
+        AssertSeq([w2Shared], Run(new DataScope(2, null, false, 2)));
+        Assert.Empty(Run(new DataScope(null, null, false)));
     }
 
     [Fact]
@@ -385,61 +386,99 @@ public class CustomerRelatedAccountTests
         var wanted = Guid.NewGuid();
         var inList = Chunk(1, Guid.Empty, wanted);
         var notInList = Chunk(1, Guid.Empty);
-        var otherCustomerInList = Chunk(2, Guid.Empty, wanted);
+        var otherWorkspaceInList = Chunk(2, Guid.Empty, wanted);
 
-        var result = new[] { inList, notInList, otherCustomerInList }
+        var result = new[] { inList, notInList, otherWorkspaceInList }
             .AsQueryable()
-            .Where(new DataScope(1, null, false).SearchableChunks([wanted]))
+            .Where(new DataScope(1, null, false, 1).SearchableChunks([wanted]))
             .ToList();
 
         AssertSeq([inList], result);
     }
 
     [Fact]
-    public void Chunk_keys_use_zero_and_an_empty_guid_for_none()
+    public void The_chunk_account_key_uses_an_empty_guid_for_none()
     {
-        Assert.Equal(0, CustomerRelatedAccountDefaults.ChunkCustomerKey(null));
-        Assert.Equal(7, CustomerRelatedAccountDefaults.ChunkCustomerKey(7));
         Assert.Equal(Guid.Empty, CustomerRelatedAccountDefaults.ChunkAccountKey(null));
         Assert.Equal(Acct1, CustomerRelatedAccountDefaults.ChunkAccountKey(Acct1));
     }
 
     [Fact]
-    public void Every_new_document_or_instruction_needs_a_customer()
+    public void A_customer_writes_to_its_own_workspace_and_an_admin_chooses_one()
     {
-        Assert.Equal(5, new DataScope(5, null, false).RequireCustomerForWrite());
-        Assert.Equal(5, new DataScope(5, Acct1, true).RequireCustomerForWrite());
+        Assert.Equal(1, new DataScope(5, null, false, 1).RequireWorkspaceForWrite());
+        Assert.Equal(1, new DataScope(5, null, false, 1).RequireWorkspaceForWrite(1));
+        Assert.Equal(7, new DataScope(null, null, true).RequireWorkspaceForWrite(7));
+        Assert.Equal(1, new DataScope(5, null, true, 1).RequireWorkspaceForWrite());
+
+        Assert.Throws<BadRequestException>(() => { _ = new DataScope(5, null, false, 1).RequireWorkspaceForWrite(2); });
+        Assert.Throws<BadRequestException>(() => { _ = new DataScope(null, null, false).RequireWorkspaceForWrite(); });
+        Assert.Throws<BadRequestException>(() => { _ = new DataScope(null, null, true).RequireWorkspaceForWrite(); });
+    }
+
+    [Fact]
+    public void A_customer_specific_row_still_needs_a_customer()
+    {
+        Assert.Equal(5, new DataScope(5, null, false, 1).RequireCustomerForWrite());
+        Assert.Equal(5, new DataScope(5, Acct1, true, 1).RequireCustomerForWrite());
 
         Assert.Throws<BadRequestException>(() => { _ = new DataScope(null, null, true).RequireCustomerForWrite(); });
         Assert.Throws<BadRequestException>(() => { _ = new DataScope(null, null, false).RequireCustomerForWrite(); });
     }
 
-    // ---------- instructions are customer-wide ----------
+    // ---------- instructions belong to a workspace and optionally to one customer ----------
 
-    private static readonly RagInstruction LegacyInstruction = new() { CustomerId = null };
-    private static readonly RagInstruction OneInstruction = new() { CustomerId = 1 };
-    private static readonly RagInstruction TwoInstruction = new() { CustomerId = 2 };
-    private static readonly RagInstruction[] AllInstructions = [LegacyInstruction, OneInstruction, TwoInstruction];
+    private static readonly RagInstruction W1Wide = new() { WorkspaceId = 1, CustomerId = null };
+    private static readonly RagInstruction W1ForCustomer1 = new() { WorkspaceId = 1, CustomerId = 1 };
+    private static readonly RagInstruction W1ForCustomer3 = new() { WorkspaceId = 1, CustomerId = 3 };
+    private static readonly RagInstruction W2Wide = new() { WorkspaceId = 2, CustomerId = null };
+    private static readonly RagInstruction W2ForCustomer2 = new() { WorkspaceId = 2, CustomerId = 2 };
+    private static readonly RagInstruction[] AllInstructions = [W1Wide, W1ForCustomer1, W1ForCustomer3, W2Wide, W2ForCustomer2];
+
+    private static List<RagInstruction> Applicable(DataScope scope) => AllInstructions.AsQueryable().Where(scope.ApplicableInstructions()).ToList();
 
     [Fact]
-    public void A_customer_manages_only_its_own_instructions_whatever_the_account()
+    public void A_customer_manages_only_the_instructions_limited_to_it_whatever_the_account()
     {
-        AssertSeq([OneInstruction], AllInstructions.AsQueryable().Where(new DataScope(1, null, false).ManageableInstructions()).ToList());
-        AssertSeq([OneInstruction], AllInstructions.AsQueryable().Where(new DataScope(1, Acct1, false).ManageableInstructions()).ToList());
+        AssertSeq([W1ForCustomer1], AllInstructions.AsQueryable().Where(new DataScope(1, null, false, 1).ManageableInstructions()).ToList());
+        AssertSeq([W1ForCustomer1], AllInstructions.AsQueryable().Where(new DataScope(1, Acct1, false, 1).ManageableInstructions()).ToList());
     }
 
     [Fact]
-    public void An_admin_sees_every_instruction_until_a_customer_is_picked()
+    public void An_admin_manages_every_instruction()
     {
         AssertSeq(AllInstructions, AllInstructions.AsQueryable().Where(new DataScope(null, null, true).ManageableInstructions()).ToList());
-        AssertSeq([TwoInstruction], AllInstructions.AsQueryable().Where(new DataScope(2, null, true).ManageableInstructions()).ToList());
+        AssertSeq(AllInstructions, AllInstructions.AsQueryable().Where(new DataScope(2, null, true, 2).ManageableInstructions()).ToList());
     }
 
     [Fact]
-    public void Chats_apply_the_customers_instructions_and_the_legacy_shared_ones()
+    public void Chats_apply_the_workspace_wide_instructions_and_the_customers_own()
     {
-        AssertSeq([LegacyInstruction, OneInstruction], AllInstructions.AsQueryable().Where(new DataScope(1, Acct2, false).ApplicableInstructions()).ToList());
-        AssertSeq([LegacyInstruction], AllInstructions.AsQueryable().Where(new DataScope(null, null, false).ApplicableInstructions()).ToList());
+        AssertSeq([W1Wide, W1ForCustomer1], Applicable(new DataScope(1, Acct2, false, 1)));
+        AssertSeq([W1Wide, W1ForCustomer3], Applicable(new DataScope(3, null, false, 1)));
+        AssertSeq([W2Wide, W2ForCustomer2], Applicable(new DataScope(2, null, false, 2)));
+    }
+
+    [Fact]
+    public void An_instruction_limited_to_one_customer_never_applies_to_a_sibling_customer()
+    {
+        Assert.DoesNotContain(W1ForCustomer3, Applicable(new DataScope(1, null, false, 1)));
+        Assert.DoesNotContain(W1ForCustomer1, Applicable(new DataScope(3, null, false, 1)));
+    }
+
+    [Fact]
+    public void A_workspace_wide_instruction_applies_to_every_customer_of_the_workspace_only()
+    {
+        Assert.Contains(W1Wide, Applicable(new DataScope(1, null, false, 1)));
+        Assert.Contains(W1Wide, Applicable(new DataScope(3, null, false, 1)));
+        Assert.DoesNotContain(W1Wide, Applicable(new DataScope(2, null, false, 2)));
+    }
+
+    [Fact]
+    public void A_chat_without_a_customer_gets_no_instructions()
+    {
+        Assert.Empty(Applicable(new DataScope(null, null, false)));
+        Assert.Empty(Applicable(new DataScope(null, null, true)));
     }
 
     private static CachedRagInstruction Instr(string text, bool systematic, int minute)
@@ -522,10 +561,11 @@ public class CustomerRelatedAccountTests
     [Fact]
     public void New_documents_chunks_instructions_and_usage_have_no_owner_until_one_is_set()
     {
-        Assert.Null(new RagDocument().CustomerId);
+        Assert.Equal(0, new RagDocument().WorkspaceId);
         Assert.Null(new RagDocument().RelatedAccountId);
-        Assert.Equal(0, new RagDocumentChunk().CustomerId);
+        Assert.Equal(0, new RagDocumentChunk().WorkspaceId);
         Assert.Equal(Guid.Empty, new RagDocumentChunk().RelatedAccountId);
+        Assert.Equal(0, new RagInstruction().WorkspaceId);
         Assert.Null(new RagInstruction().CustomerId);
         Assert.Null(new AiChatSession().RelatedAccountId);
         Assert.Null(new UsageRecord().RelatedAccountId);

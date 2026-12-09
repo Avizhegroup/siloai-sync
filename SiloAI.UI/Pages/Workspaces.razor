@@ -1,0 +1,188 @@
+@page "/workspaces"
+@attribute [Authorize(Policy = UiPolicies.AdminOnly)]
+@using SiloAI.Shared.Tools
+@using Telerik.Blazor
+@using Telerik.Blazor.Components
+
+<PageTitle>فضاهای کار — پنل مدیریت هوش مصنوعی سیلو</PageTitle>
+
+<div class="card-ai mb-4">
+    <div class="card-ai-header">
+        <span>
+            <i class="bi bi-diagram-3 me-2"></i>
+            @(EditingId is null ? "افزودن فضای کار جدید" : "ویرایش فضای کار")
+        </span>
+
+        @if (EditingId is not null)
+        {
+            <button type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    @onclick="ResetForm"
+                    disabled="@IsSaving">
+                <i class="bi bi-x-lg me-1"></i>
+                انصراف
+            </button>
+        }
+    </div>
+    <div class="p-4">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">نام فضای کار</label>
+                <TelerikTextBox @bind-Value="Name"
+                                Placeholder="مثلاً: گروه بانک‌ها"
+                                MaxLength="@WorkspaceRules.NameMaxLength"
+                                Enabled="@(!IsSaving)"
+                                Width="100%" />
+                <div class="form-text">نام باید یکتا باشد.</div>
+            </div>
+            <div class="col-md-8">
+                <label class="form-label">
+                    توضیحات <span class="text-muted fw-normal">(اختیاری)</span>
+                </label>
+                <TelerikTextBox @bind-Value="Description"
+                                Placeholder="این فضای کار برای چه گروهی از مشتریان است؟"
+                                MaxLength="@WorkspaceRules.DescriptionMaxLength"
+                                Enabled="@(!IsSaving)"
+                                Width="100%" />
+                <div class="form-text">
+                    مشتری‌های یک فضای کار فایل‌های دانش مشترک دارند؛ دستورالعمل‌ها به فضای کار (یا یکی از مشتری‌های آن) تعلق دارند.
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="d-flex justify-content-end">
+                    <button type="button"
+                            class="btn btn-primary px-4"
+                            @onclick="SaveAsync"
+                            disabled="@IsSaving">
+                        <i class="bi bi-check2 me-1"></i>
+                        <span>@(EditingId is null ? "ذخیره" : "به‌روزرسانی")</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card-ai mb-4">
+    <div class="card-ai-header">
+        <span>
+            <i class="bi bi-list-check me-2"></i>
+            فهرست فضاهای کار
+            <span class="text-muted small ms-2">@(WorkspaceList?.Count ?? 0) فضای کار</span>
+        </span>
+        <button type="button"
+                class="btn btn-sm btn-outline-secondary"
+                @onclick="LoadAsync"
+                disabled="@(IsSaving || IsLoading)">
+            <i class="bi bi-arrow-clockwise me-1"></i>
+            بارگذاری مجدد
+        </button>
+    </div>
+    <TelerikGrid Data="@(WorkspaceList ?? new List<WorkspaceDto>())"
+                 TItem="WorkspaceDto"
+                 Class="grid-flush"
+                 Pageable="true"
+                 PageSize="10"
+                 Sortable="true"
+                 Resizable="true"
+                 Navigable="true">
+        <GridColumns>
+            <GridColumn Field="@nameof(WorkspaceDto.Name)"
+                        Title="نام"
+                        Width="220px">
+                <Template Context="context">
+                    @{
+                        var row = (WorkspaceDto)context;
+                    }
+                    <span class="fw-medium">@row.Name</span>
+                </Template>
+            </GridColumn>
+            <GridColumn Field="@nameof(WorkspaceDto.Description)"
+                        Title="توضیحات"
+                        Width="320px">
+                <Template Context="context">
+                    @{
+                        var row = (WorkspaceDto)context;
+                    }
+                    <span class="text-muted">@(string.IsNullOrWhiteSpace(row.Description) ? "—" : row.Description)</span>
+                </Template>
+            </GridColumn>
+            <GridColumn Field="@nameof(WorkspaceDto.CustomerCount)"
+                        Title="مشتریان"
+                        Width="110px">
+                <Template Context="context">
+                    @{
+                        var row = (WorkspaceDto)context;
+                    }
+                    <span class="badge-neutral">@row.CustomerCount</span>
+                </Template>
+            </GridColumn>
+            <GridColumn Field="@nameof(WorkspaceDto.DocumentCount)"
+                        Title="فایل‌های دانش"
+                        Width="130px">
+                <Template Context="context">
+                    @{
+                        var row = (WorkspaceDto)context;
+                    }
+                    <span class="badge-neutral">@row.DocumentCount</span>
+                </Template>
+            </GridColumn>
+            <GridColumn Field="@nameof(WorkspaceDto.InstructionCount)"
+                        Title="دستورالعمل‌ها"
+                        Width="130px">
+                <Template Context="context">
+                    @{
+                        var row = (WorkspaceDto)context;
+                    }
+                    <span class="badge-neutral">@row.InstructionCount</span>
+                </Template>
+            </GridColumn>
+            <GridColumn Field="@nameof(WorkspaceDto.CreatedAt)"
+                        Title="تاریخ ایجاد"
+                        Width="180px">
+                <Template Context="context">
+                    @{
+                        var row = (WorkspaceDto)context;
+                    }
+                    <span class="mono text-muted">@DateTimeTools.GetUnixPersianTime(row.CreatedAt).ToNormalPersianDateTime()</span>
+                </Template>
+            </GridColumn>
+            <GridColumn Title="عملیات" Width="210px">
+                <Template Context="context">
+                    @{
+                        var row = (WorkspaceDto)context;
+                    }
+                    <div class="text-end">
+                        <button type="button"
+                                class="btn btn-sm btn-outline-secondary me-1"
+                                @onclick="() => StartEdit(row)"
+                                disabled="@IsSaving">
+                            <i class="bi bi-pencil me-1"></i>
+                            ویرایش
+                        </button>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-danger"
+                                @onclick="() => DeleteAsync(row)"
+                                disabled="@IsSaving">
+                            <i class="bi bi-trash me-1"></i>
+                            حذف
+                        </button>
+                    </div>
+                </Template>
+            </GridColumn>
+        </GridColumns>
+        <NoDataTemplate>
+            <div class="text-center text-muted py-4">
+                <i class="bi bi-diagram-3 me-2"></i>هیچ فضای کاری ثبت نشده است.
+            </div>
+        </NoDataTemplate>
+    </TelerikGrid>
+</div>
+
+@if (IsSaving || IsLoading)
+{
+    <TelerikLoaderContainer LoaderPosition="@LoaderPosition.End"
+                            LoaderType="LoaderType.InfiniteSpinner"
+                            Text="@(IsSaving ? "در حال ذخیره..." : TextResources.APP_StringKeys_Loading)">
+    </TelerikLoaderContainer>
+}

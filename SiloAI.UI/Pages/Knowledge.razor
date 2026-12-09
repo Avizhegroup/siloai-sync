@@ -29,26 +29,12 @@
     <div class="p-4">
         <div class="row g-3">
             <div class="col-md-4">
-                @if (_editingDocument is null)
-                {
-                    <DataScopePicker Embedded="true"
-                                     Disabled="@_isUploading"
-                                     OnChanged="LoadDocumentsAsync" />
-                }
-                else
-                {
-                    <AuthorizeView Policy="@UiPolicies.AdminOnly" Context="ownerContext">
-                        <Authorized>
-                            <CustomerSelect @bind-Value="_editingCustomerId"
-                                            Hint="با تغییر مشتری، فایل و تمام قطعات آن به مشتری انتخاب‌شده منتقل می‌شود و به کاربر پلتفرم خاصی وابسته نخواهد بود."
-                                            Disabled="@_isUploading" />
-                        </Authorized>
-                        <NotAuthorized>
-                            <label class="form-label">مشتری</label>
-                            <div class="form-control-plaintext fw-medium">@(_editingDocument.CustomerName ?? "—")</div>
-                        </NotAuthorized>
-                    </AuthorizeView>
-                }
+                <WorkspaceSelect @bind-Value="_workspaceId"
+                                 AutoSelectFirst="@(_editingDocument is null)"
+                                 Hint="@(_editingDocument is null
+                                            ? "فایل برای همه‌ی مشتری‌های این فضای کار در دسترس است."
+                                            : "با تغییر فضای کار، فایل و تمام قطعات آن به فضای کار انتخاب‌شده منتقل می‌شود و به کاربر پلتفرم خاصی وابسته نخواهد بود.")"
+                                 Disabled="@_isUploading" />
             </div>
             <div class="col-md-4">
                 <label class="form-label">نوع سند</label>
@@ -230,16 +216,7 @@
                 <RowTemplate Context="doc">
                     <td> <span class="fw-medium">@doc.OriginalFileName</span> </td>
                     <td> <span class="badge-neutral">@doc.DocType.ToDisplay()</span> </td>
-                    <td>
-                        @if (doc.CustomerId is null)
-                        {
-                            <span class="badge-neutral" title="سند قدیمی بدون مشتری">مشترک</span>
-                        }
-                        else
-                        {
-                            <span class="fw-medium">@(string.IsNullOrWhiteSpace(doc.CustomerName) ? $"#{doc.CustomerId}" : doc.CustomerName)</span>
-                        }
-                    </td>
+                    <td> <span class="fw-medium">@(string.IsNullOrWhiteSpace(doc.WorkspaceName) ? $"#{doc.WorkspaceId}" : doc.WorkspaceName)</span> </td>
                     <td> <span class="mono text-muted" dir="ltr">@(doc.Key ?? "—")</span> </td>
                     <td> @(doc.Category ?? "—") </td>
                     <td> <span class="mono text-muted" dir="ltr">@FormatBytes(doc.FileSize)</span> </td>
@@ -301,7 +278,7 @@
                 <GridColumns>
                     <GridColumn Field="@nameof(RagDocumentDto.OriginalFileName)" Title="نام فایل" Width="270px" />
                     <GridColumn Field="@nameof(RagDocumentDto.DocType)" Title="نوع" Width="130px" />
-                    <GridColumn Field="@nameof(RagDocumentDto.CustomerName)" Title="مشتری" Width="170px" />
+                    <GridColumn Field="@nameof(RagDocumentDto.WorkspaceName)" Title="فضای کار" Width="170px" />
                     <GridColumn Field="@nameof(RagDocumentDto.Key)" Title="کلید" Width="160px" />
                     <GridColumn Field="@nameof(RagDocumentDto.Category)" Title="دسته‌بندی" Width="180px" />
                     <GridColumn Field="@nameof(RagDocumentDto.FileSize)" Title="اندازه" Width="75px" />

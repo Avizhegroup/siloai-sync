@@ -4,11 +4,11 @@ public class RagDocumentDto
 {
     public Guid Id { get; set; }
 
-    /// <summary>The customer the document belongs to; null = a legacy shared document.</summary>
-    public int? CustomerId { get; set; }
+    /// <summary>The workspace the document belongs to (every customer of it can use the document).</summary>
+    public int WorkspaceId { get; set; }
 
-    /// <summary>Name of <see cref="CustomerId"/>, filled by the list/get endpoints.</summary>
-    public string? CustomerName { get; set; }
+    /// <summary>Name of <see cref="WorkspaceId"/>, filled by the list/get endpoints.</summary>
+    public string? WorkspaceName { get; set; }
     public string FileName { get; set; }
     public string OriginalFileName { get; set; }
     public string ContentType { get; set; }

@@ -39,6 +39,11 @@
                         <NavLink class="nav-item-ai" href="/" Match="NavLinkMatch.All">
                             <i class="bi bi-house-door"></i> خانه
                         </NavLink>
+                        <AuthorizeView Policy="@UiPolicies.AdminOnly" Context="workspacesContext">
+                            <NavLink class="nav-item-ai" href="/workspaces">
+                                <i class="bi bi-diagram-3"></i> فضاهای کار
+                            </NavLink>
+                        </AuthorizeView>
                         <NavLink class="nav-item-ai" href="/customers">
                             <i class="bi bi-people"></i> مشتریان
                         </NavLink>

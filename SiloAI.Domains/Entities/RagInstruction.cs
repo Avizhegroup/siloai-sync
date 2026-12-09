@@ -34,10 +34,15 @@ public class RagInstruction
     [Column("fld_IsActive")]
     public bool IsActive { get; set; } = true;
 
+    /// <summary>The workspace the instruction belongs to. Required.</summary>
+    [Column("fld_WorkspaceId")]
+    public int WorkspaceId { get; set; }
+
+    public Workspace? Workspace { get; set; }
+
     /// <summary>
-    /// The customer the instruction applies to (customer-wide, never per related account). Required
-    /// for everything created from now on; null only for instructions that pre-date customer
-    /// ownership, which stay shared and act as the fallback for every customer.
+    /// When set, the instruction applies to this customer only (it must be a customer of
+    /// <see cref="WorkspaceId"/>); null = it applies to every customer of the workspace.
     /// </summary>
     [Column("fld_CustomerId")]
     public int? CustomerId { get; set; }

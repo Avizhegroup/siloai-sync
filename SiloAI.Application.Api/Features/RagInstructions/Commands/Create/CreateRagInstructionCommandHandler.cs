@@ -7,28 +7,65 @@ public class CreateRagInstructionCommandHandler(AiApiContext context, ChatAgentC
 {
     public async Task<RagInstructionDto> Handle(CreateRagInstructionCommand request, CancellationToken cancellationToken)
     {
-        // Instructions are customer-wide: every instruction belongs to a customer.
-        var customerId = caller.DataScope.RequireCustomerForWrite();
+        var scope = caller.DataScope;
 
         var invalid = RagInstructionRules.Validate(request.Content, request.Key, request.Category, request.Tags);
 
         if (invalid is not null)
         {
-            throw new SiloValidationException(new List<ValidationResult> { new ValidationResult(invalid) });
+            throw Invalid(invalid);
+        }
+
+        // Every instruction belongs to a workspace, and optionally to one customer of it.
+        // A customer's key writes to its own workspace and its own customer; an admin chooses.
+        var workspaceId = scope.RequireWorkspaceForWrite(request.WorkspaceId);
+
+        int? customerId;
+
+        if (scope.IsAdmin)
+        {
+            if (!await context.Workspaces.AnyAsync(w => w.Id == workspaceId, cancellationToken))
+            {
+                throw Invalid("فضای کار انتخاب‌شده یافت نشد.");
+            }
+
+            int? customerWorkspaceId = null;
+
+            if (request.CustomerId is { } requestedCustomerId)
+            {
+                customerWorkspaceId = await context.Customers
+                    .AsNoTracking()
+                    .Where(c => c.Id == requestedCustomerId)
+                    .Select(c => (int?)c.WorkspaceId)
+                    .FirstOrDefaultAsync(cancellationToken);
+            }
+
+            var plan = WorkspaceRules.PlanNewInstructionOwner(workspaceId, request.CustomerId, customerWorkspaceId);
+
+            if (plan.Error is not null)
+            {
+                throw Invalid(plan.Error);
+            }
+
+            customerId = plan.CustomerId;
+        }
+        else
+        {
+            customerId = scope.RequireCustomerForWrite();
         }
 
         if (request.IsSystematic)
         {
             var existingSystematic = await context.RagInstructions
-                .AnyAsync(x => x.DocType == (int)request.DocType && x.IsSystematic && x.CustomerId == customerId, cancellationToken);
+                .AnyAsync(x => x.DocType == (int)request.DocType
+                               && x.IsSystematic
+                               && x.WorkspaceId == workspaceId
+                               && x.CustomerId == customerId, cancellationToken);
 
             if (existingSystematic)
             {
                 var docTypeDisplay = request.DocType.Value.ToDisplay();
-                throw new SiloValidationException(new List<ValidationResult>
-                {
-                    new ValidationResult($"برای نوع سند '{docTypeDisplay}' یک دستورالعمل سیستماتیک دیگر قبلاً ثبت شده است.")
-                });
+                throw Invalid($"برای نوع سند '{docTypeDisplay}' یک دستورالعمل سیستماتیک دیگر قبلاً برای همین مشتری/فضای کار ثبت شده است.");
             }
         }
 
@@ -39,6 +76,7 @@ public class CreateRagInstructionCommandHandler(AiApiContext context, ChatAgentC
         RagInstruction instruction = new()
         {
             Id = Guid.NewGuid(),
+            WorkspaceId = workspaceId,
             CustomerId = customerId,
             DocType = (int)request.DocType,
             Key = RagInstructionRules.NormalizeOptional(request.Key),
@@ -59,22 +97,13 @@ public class CreateRagInstructionCommandHandler(AiApiContext context, ChatAgentC
 
         agentCache.InvalidateInstructions(instruction.DocType);
 
-        var names = await CustomerNameLookup.LoadAsync(context, new[] { instruction.CustomerId }, cancellationToken);
+        var dto = RagInstructionMapping.ToDto(instruction);
 
-        return new()
-        {
-            Id = instruction.Id,
-            CustomerId = instruction.CustomerId,
-            CustomerName = CustomerNameLookup.NameOf(names, instruction.CustomerId),
-            DocType = (RagDocType)instruction.DocType,
-            Key = instruction.Key,
-            Category = instruction.Category,
-            Tags = instruction.Tags,
-            Content = instruction.Content,
-            IsSystematic = instruction.IsSystematic,
-            IsActive = instruction.IsActive,
-            CreateDateTime = instruction.CreateDateTime,
-            LastUpdateDateTime = instruction.LastUpdateDateTime
-        };
+        await RagInstructionMapping.FillNamesAsync(context, new[] { dto }, cancellationToken);
+
+        return dto;
     }
+
+    private static SiloValidationException Invalid(string message)
+        => new(new List<ValidationResult> { new ValidationResult(message) });
 }

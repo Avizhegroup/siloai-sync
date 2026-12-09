@@ -4,7 +4,7 @@ public class UpdateRagDocumentCommandHandler(AiApiContext context, ICustomerCont
 {
     public async Task<RagDocumentDto?> Handle(UpdateRagDocumentCommand request, CancellationToken cancellationToken)
     {
-        // Addressed by id: an admin reaches any document, a customer only its own (see DataScope).
+        // Addressed by id: an admin reaches any document, a customer only the ones of its workspace (see DataScope).
         var document = await context.RagDocuments
             .Where(caller.DataScope.AddressableDocuments())
             .FirstOrDefaultAsync(d => d.Id == request.Id, cancellationToken);
@@ -15,18 +15,18 @@ public class UpdateRagDocumentCommandHandler(AiApiContext context, ICustomerCont
         }
 
         var invalid = RagInstructionRules.ValidateMetadata(request.Key, request.Category, request.Tags)
-                      ?? RagInstructionRules.OwnerChangeError(caller.DataScope.IsAdmin, document.CustomerId, request.CustomerId);
+                      ?? RagInstructionRules.OwnerChangeError(caller.DataScope.IsAdmin, document.WorkspaceId, request.WorkspaceId);
 
         if (invalid is not null)
         {
             throw new SiloValidationException(new List<ValidationResult> { new ValidationResult(invalid) });
         }
 
-        var ownerChanged = RagInstructionRules.OwnerChanged(document.CustomerId, request.CustomerId);
+        var workspaceChanged = RagInstructionRules.OwnerChanged(document.WorkspaceId, request.WorkspaceId);
 
-        if (ownerChanged && !await context.Customers.AnyAsync(c => c.Id == request.CustomerId, cancellationToken))
+        if (workspaceChanged && !await context.Workspaces.AnyAsync(w => w.Id == request.WorkspaceId, cancellationToken))
         {
-            throw new SiloValidationException(new List<ValidationResult> { new ValidationResult("مشتری انتخاب‌شده یافت نشد.") });
+            throw new SiloValidationException(new List<ValidationResult> { new ValidationResult("فضای کار انتخاب‌شده یافت نشد.") });
         }
 
         if (request.DocType.HasValue)
@@ -40,19 +40,19 @@ public class UpdateRagDocumentCommandHandler(AiApiContext context, ICustomerCont
         document.LastUpdateDateTime = DateTime.Now;
         document.LastUpdateUserId = request.UpdaterUserId;
 
-        if (!ownerChanged)
+        if (!workspaceChanged)
         {
             await context.SaveChangesAsync(cancellationToken);
         }
         else
         {
-            // The chunks carry a copy of their document's owner (the vector search filters on it), so the
-            // document and its chunks move together or not at all.
+            // The chunks carry a copy of their document's workspace and account (the vector search
+            // filters on them), so the document and its chunks move together or not at all.
             await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
-            var newCustomerId = request.CustomerId!.Value;
+            var newWorkspaceId = request.WorkspaceId!.Value;
 
-            document.CustomerId = newCustomerId;
+            document.WorkspaceId = newWorkspaceId;
             document.RelatedAccountId = null;
 
             await context.SaveChangesAsync(cancellationToken);
@@ -60,19 +60,19 @@ public class UpdateRagDocumentCommandHandler(AiApiContext context, ICustomerCont
             await context.RagDocumentChunks
                 .Where(c => c.DocumentId == document.Id)
                 .ExecuteUpdateAsync(s => s
-                    .SetProperty(c => c.CustomerId, newCustomerId)
+                    .SetProperty(c => c.WorkspaceId, newWorkspaceId)
                     .SetProperty(c => c.RelatedAccountId, Guid.Empty), cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
         }
 
-        var names = await CustomerNameLookup.LoadAsync(context, new[] { document.CustomerId }, cancellationToken);
+        var names = await WorkspaceNameLookup.LoadAsync(context, new[] { document.WorkspaceId }, cancellationToken);
 
         return new RagDocumentDto
         {
             Id = document.Id,
-            CustomerId = document.CustomerId,
-            CustomerName = CustomerNameLookup.NameOf(names, document.CustomerId),
+            WorkspaceId = document.WorkspaceId,
+            WorkspaceName = WorkspaceNameLookup.NameOf(names, document.WorkspaceId),
             FileName = document.FileName,
             OriginalFileName = document.OriginalFileName,
             ContentType = document.ContentType,

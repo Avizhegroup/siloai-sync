@@ -34,6 +34,7 @@ public class RagDocumentsController(
     [RequestFormLimits(MultipartBodyLengthLimit = long.MaxValue)]
     public async Task<IActionResult> Upload(
         [FromForm] IFormFile file,
+        [FromForm] int? workspaceId,
         [FromForm] RagDocType? docType,
         [FromForm] string? key,
         [FromForm] string? category,
@@ -59,6 +60,7 @@ public class RagDocumentsController(
             FileContent = memory.ToArray(),
             FileName = file.FileName,
             ContentType = string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType,
+            WorkspaceId = workspaceId,
             DocType = docType,
             Key = key,
             Category = category,

@@ -12,7 +12,9 @@ namespace SiloAI.Api.Infrastructure;
 ///  - <c>X-Related-Account-Id</c> (API keys and admin): the platform's own id for its end user; the
 ///    related account is created the first time an id is seen;
 ///  - <c>X-Customer-Id</c> (admin only): the customer an admin works on behalf of. For an API key the
-///    customer always comes from the key.
+///    customer always comes from the key;
+///  - the workspace of that customer is looked up here too (never sent by the client): it decides which
+///    documents and instructions the request can see.
 /// The result is stored as claims that <see cref="CallerIdentity"/> reads. Rejections are thrown as
 /// the usual typed exceptions, which the exception middleware maps to 400/404.
 /// </summary>
@@ -42,6 +44,9 @@ public sealed class RelatedAccountResourceFilter(IRelatedAccountResolver resolve
 
         if (resolved.SelectedCustomerId is { } customerId)
             claims.Add(new Claim(RelatedAccountClaims.SelectedCustomerId, customerId.ToString()));
+
+        if (resolved.WorkspaceId is { } workspaceId)
+            claims.Add(new Claim(RelatedAccountClaims.ResolvedWorkspaceId, workspaceId.ToString()));
 
         if (resolved.RelatedAccountId is { } accountId)
             claims.Add(new Claim(RelatedAccountClaims.ResolvedRelatedAccountId, accountId.ToString()));

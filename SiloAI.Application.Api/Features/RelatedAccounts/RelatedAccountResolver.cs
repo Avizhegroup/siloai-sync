@@ -4,8 +4,11 @@ using SiloAI.Application.Shared.Features;
 using SiloAI.Domains;
 namespace SiloAI.Application.Api.Features;
 
-/// <summary>What the filter learned about a request: the customer an admin chose and the related account.</summary>
-public sealed record ResolvedScope(int? SelectedCustomerId, Guid? RelatedAccountId);
+/// <summary>
+/// What the filter learned about a request: the customer an admin chose, the related account, and the
+/// workspace of the customer the request works on (an API key's customer, or the admin's pick).
+/// </summary>
+public sealed record ResolvedScope(int? SelectedCustomerId, Guid? RelatedAccountId, int? WorkspaceId = null);
 
 public interface IRelatedAccountResolver
 {
@@ -36,12 +39,24 @@ public sealed class RelatedAccountResolver(AiApiContext context) : IRelatedAccou
             selectedCustomerId = chosen;
         }
 
+        // The workspace of the customer the request works on: it decides which knowledge is visible.
+        var dataCustomerId = key?.CustomerId ?? selectedCustomerId;
+        int? workspaceId = null;
+
+        if (dataCustomerId is { } dataCustomer)
+        {
+            workspaceId = await context.Customers.AsNoTracking()
+                .Where(c => c.Id == dataCustomer)
+                .Select(c => (int?)c.WorkspaceId)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
         if (plan.Kind == RelatedAccountResolutionKind.None)
-            return new ResolvedScope(selectedCustomerId, null);
+            return new ResolvedScope(selectedCustomerId, null, workspaceId);
 
         var accountId = await GetOrCreateAsync(plan.CustomerId!.Value, plan.ExternalId!, cancellationToken);
 
-        return new ResolvedScope(selectedCustomerId, accountId);
+        return new ResolvedScope(selectedCustomerId, accountId, workspaceId);
     }
 
     private async Task<Guid> GetOrCreateAsync(int customerId, string externalId, CancellationToken cancellationToken)

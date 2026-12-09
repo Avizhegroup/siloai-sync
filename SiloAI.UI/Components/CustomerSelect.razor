@@ -1,11 +1,11 @@
 @using Telerik.Blazor
 @using Telerik.Blazor.Components
 @* A customer dropdown that is a field of a form (bound to the form's own value), unlike DataScopePicker
-   which chooses whose data the whole panel works on. Used when editing an existing record, where the
-   admin may move it to another customer. *@
+   which chooses whose data the whole panel works on. Used where a record may be limited to one
+   customer (an instruction), optionally only the customers of one workspace. *@
 <div class="data-scope-field">
     <label class="form-label">@Label</label>
-    <TelerikDropDownList Data="@_customers"
+    <TelerikDropDownList Data="@VisibleCustomers"
                          TItem="CustomerDto"
                          TValue="int?"
                          TextField="@nameof(CustomerDto.Name)"
@@ -26,6 +26,10 @@
 @code {
     private List<CustomerDto> _customers = new();
 
+    /// <summary>Only the customers of <see cref="WorkspaceId"/> when one is given (an instruction's customer must belong to its workspace).</summary>
+    private List<CustomerDto> VisibleCustomers
+        => WorkspaceId is { } workspaceId ? _customers.Where(c => c.WorkspaceId == workspaceId).ToList() : _customers;
+
     [Inject] public AiApiClient ApiClient { get; set; } = default!;
 
     [Parameter] public int? Value { get; set; }
@@ -38,6 +42,9 @@
     [Parameter] public string DefaultText { get; set; } = "انتخاب مشتری";
 
     [Parameter] public string? Hint { get; set; }
+
+    /// <summary>When set, the dropdown lists only the customers of this workspace.</summary>
+    [Parameter] public int? WorkspaceId { get; set; }
 
     [Parameter] public bool Disabled { get; set; }
 

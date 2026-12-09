@@ -2,18 +2,17 @@ namespace SiloAI.Application.Shared.Features;
 
 /// <summary>
 /// Edits the descriptive data of a knowledge document and, for an admin, moves it to another
-/// customer. The file itself is replaced with the rebuild endpoint, not here.
+/// workspace. The file itself is replaced with the rebuild endpoint, not here.
 /// </summary>
 public class UpdateRagDocumentCommand : IRequest<RagDocumentDto?>
 {
     public Guid Id { get; set; }
 
     /// <summary>
-    /// Move the document to this customer (admin only). Null keeps the current owner. Moving drops the
-    /// related account (an account belongs to one customer), so the document becomes the new
-    /// customer's shared document.
+    /// Move the document to this workspace (admin only). Null keeps the current one. Moving drops the
+    /// related account (an account belongs to one customer, so to one workspace).
     /// </summary>
-    public int? CustomerId { get; set; }
+    public int? WorkspaceId { get; set; }
 
     /// <summary>Null keeps the current document type.</summary>
     public RagDocType? DocType { get; set; }

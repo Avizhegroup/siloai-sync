@@ -11,11 +11,11 @@ public class GetAllRagDocumentsQueryHandler(AiApiContext context, ICustomerConte
             .Select(d => MapDocument(d))
             .ToListAsync(cancellationToken);
 
-        var names = await CustomerNameLookup.LoadAsync(context, items.Select(i => i.CustomerId), cancellationToken);
+        var names = await WorkspaceNameLookup.LoadAsync(context, items.Select(i => i.WorkspaceId), cancellationToken);
 
         foreach (var item in items)
         {
-            item.CustomerName = CustomerNameLookup.NameOf(names, item.CustomerId);
+            item.WorkspaceName = WorkspaceNameLookup.NameOf(names, item.WorkspaceId);
         }
 
         return items;
@@ -24,7 +24,7 @@ public class GetAllRagDocumentsQueryHandler(AiApiContext context, ICustomerConte
     private static RagDocumentDto MapDocument(RagDocument d) => new()
     {
         Id = d.Id,
-        CustomerId = d.CustomerId,
+        WorkspaceId = d.WorkspaceId,
         FileName = d.FileName,
         OriginalFileName = d.OriginalFileName,
         ContentType = d.ContentType,

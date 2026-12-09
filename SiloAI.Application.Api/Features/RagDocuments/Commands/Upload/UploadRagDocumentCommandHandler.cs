@@ -13,9 +13,13 @@ public class UploadRagDocumentCommandHandler(
 {
     public async Task<RagUploadResponseDto> Handle(UploadRagDocumentCommand request, CancellationToken cancellationToken)
     {
-        // Every document belongs to a customer (and optionally to one of its related accounts).
+        // Every document belongs to a workspace (and optionally to one related account of its customers):
+        // a customer's key writes to its own workspace; an admin chooses one.
         var scope = caller.DataScope;
-        var ownerCustomerId = scope.RequireCustomerForWrite();
+        var workspaceId = scope.RequireWorkspaceForWrite(request.WorkspaceId);
+
+        if (!await context.Workspaces.AnyAsync(w => w.Id == workspaceId, cancellationToken))
+            throw new BadRequestException("The chosen workspace does not exist.");
 
         // Refuse before any provider call when there is no credit.
         await ledgerService.EnsureCreditAsync(caller.CustomerId, cancellationToken);
@@ -35,7 +39,7 @@ public class UploadRagDocumentCommandHandler(
             FileName = $"{Guid.NewGuid():N}{extension}",
             OriginalFileName = request.FileName,
             ContentType = string.IsNullOrWhiteSpace(request.ContentType) ? "application/octet-stream" : request.ContentType,
-            CustomerId = ownerCustomerId,
+            WorkspaceId = workspaceId,
             RelatedAccountId = scope.RelatedAccountId,
             DocType = (request.DocType ?? RagDocType.GeneralChat).ToString(),
             Key = string.IsNullOrWhiteSpace(request.Key) ? null : request.Key.Trim(),

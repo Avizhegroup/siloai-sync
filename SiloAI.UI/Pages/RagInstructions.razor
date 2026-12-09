@@ -29,20 +29,19 @@
     <div class="p-4">
         <div class="row g-3">
             <div class="col-md-4">
-                @if (EditingId is null)
-                {
-                    <DataScopePicker Embedded="true"
-                                     ShowRelatedAccount="false"
-                                     Disabled="@IsSaving"
-                                     OnChanged="OnScopeChangedAsync" />
-                }
-                else
-                {
-                    <CustomerSelect @bind-Value="_editingCustomerId"
-                                    DefaultText="مشترک (بدون مشتری)"
-                                    Hint="با تغییر مشتری، دستورالعمل به مشتری انتخاب‌شده منتقل می‌شود."
-                                    Disabled="@IsSaving" />
-                }
+                <WorkspaceSelect Value="@_workspaceId"
+                                 ValueChanged="@OnWorkspaceChanged"
+                                 AutoSelectFirst="@(EditingId is null)"
+                                 Hint="دستورالعمل برای مشتری‌های همین فضای کار اعمال می‌شود."
+                                 Disabled="@IsSaving" />
+            </div>
+            <div class="col-md-4">
+                <CustomerSelect @bind-Value="_customerId"
+                                WorkspaceId="@_workspaceId"
+                                Label="مشتری (اختیاری)"
+                                DefaultText="همه‌ی مشتریان فضای کار"
+                                Hint="اگر مشتری انتخاب شود فقط برای همان مشتری اعمال می‌شود؛ در غیر این صورت برای همه‌ی مشتریان فضای کار."
+                                Disabled="@IsSaving" />
             </div>
             <div class="col-md-4">
                 <label class="form-label">نوع سند</label>
@@ -69,7 +68,7 @@
                                 Enabled="@(!IsSaving)"
                                 Width="100%" />
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <label class="form-label">
                     دسته‌بندی <span class="text-muted fw-normal">(اختیاری)</span>
                 </label>
@@ -79,7 +78,7 @@
                                 Enabled="@(!IsSaving)"
                                 Width="100%" />
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <label class="form-label">
                     برچسب‌ها <span class="text-muted fw-normal">(اختیاری)</span>
                 </label>
@@ -205,6 +204,16 @@
                          Resizable="true"
                          Navigable="true">
                 <GridColumns>
+            <GridColumn Field="@nameof(RagInstructionDto.WorkspaceName)"
+                        Title="فضای کار"
+                        Width="170px">
+                <Template Context="context">
+                    @{
+                        var row = (RagInstructionDto)context;
+                    }
+                    <span class="fw-medium">@(string.IsNullOrWhiteSpace(row.WorkspaceName) ? $"#{row.WorkspaceId}" : row.WorkspaceName)</span>
+                </Template>
+            </GridColumn>
                     <GridColumn Field="@nameof(RagInstructionDto.CustomerId)"
                                 Title="مشتری"
                                 Width="180px">
@@ -214,7 +223,7 @@
                             }
                             @if (row.CustomerId is null)
                             {
-                                <span class="badge-neutral" title="دستورالعمل قدیمی بدون مشتری؛ برای همه‌ی مشتریانِ فاقد دستورالعمل اختصاصی اعمال می‌شود.">مشترک</span>
+                                <span class="badge-neutral" title="برای همه‌ی مشتریان این فضای کار اعمال می‌شود.">همه‌ی مشتریان فضای کار</span>
                             }
                             else
                             {

@@ -11,6 +11,8 @@ public class GetCustomerByIdQueryHandler(AiApiContext context) : IRequestHandler
             {
                 Id = c.Id,
                 Name = c.Name,
+                WorkspaceId = c.WorkspaceId,
+                WorkspaceName = c.Workspace != null ? c.Workspace.Name : null,
                 BalanceToman = c.LedgerAccount != null ? c.LedgerAccount.BalanceToman : 0m,
                 StopOnInsufficientCredit = c.StopOnInsufficientCredit,
                 Multiplier = c.Multiplier,

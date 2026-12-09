@@ -26,7 +26,7 @@ The feature is made of two cooperating pipelines:
 1. **Upload** — the client sends a file (`.txt` or `.md` by default, configurable) to
    `POST /api/rag/documents`.
 2. **Storage** — the API computes a SHA-256 hash of the file and stores document metadata
-   (`RagDocument` record) with `ProcessingStatus = Pending`.
+   (`RagDocument` record, owned by a workspace) with `ProcessingStatus = Pending`.
 3. **Text extraction** — the raw bytes are converted to plain text (extractor is chosen by
    content type/extension, e.g. Markdown or plain text extractor).
 4. **Chunking** — the extracted text is split into overlapping chunks sized in tokens
@@ -52,10 +52,12 @@ deletes the old chunks/embeddings first and re-runs the same pipeline.
    - Generates an embedding for the user's question.
    - Runs a cosine-similarity vector search (`VECTOR_DISTANCE`) against the stored chunks,
      optionally filtered by `docType` and/or `key`, returning the top `K` most similar chunks
-     (`topK`, default 5, clamped between 1 and 20).
+     (`topK`, default 5, clamped between 1 and 20). Only chunks of the caller's **workspace** are
+     searched (plus the caller related account's own), see section 7.
 3. **Load active instructions.** Any active `RagInstruction` records matching the requested
-   `docType` are appended to the system prompt, letting you customize behavior per document
-   type without code changes.
+   `docType` that apply to the caller (the workspace-wide instructions of its workspace plus the
+   ones limited to its customer, see section 7) are appended to the system prompt, letting you
+   customize behavior per document type without code changes.
 4. **Augment the prompt.** The retrieved chunks (with file name, chunk index and similarity
    score) and the user's question are merged into a single augmented message using a template.
    - When `isMainChat` is `true`, source markers/file names are omitted from the message sent
@@ -376,8 +378,8 @@ Lists all uploaded documents.
 | `id`                | guid      | Document id.                                              |
 | `fileName`          | string    | Internal stored file name (randomized).                   |
 | `originalFileName`  | string    | Name as uploaded by the client.                            |
-| `customerId`        | int?      | Owning customer; `null` = legacy shared document.          |
-| `customerName`      | string?   | Name of the owning customer (list/get endpoints).           |
+| `workspaceId`       | int       | The workspace that owns the document (every customer of the workspace can use it). |
+| `workspaceName`     | string?   | Name of the workspace (list/get endpoints).                 |
 | `contentType`       | string    | MIME type.                                                 |
 | `docType`           | enum      | Document type (see *Document types*, numbers 0–6 except `ImageGeneration` and `ImageAnalysis`, which have no documents). |
 | `key`               | string?   | Optional partition/tenant key.                              |
@@ -415,6 +417,7 @@ Uploads and indexes a new document (`multipart/form-data`).
 | Field      | Type    | Required | Description                                                     |
 |------------|---------|----------|-------------------------------------------------------------------|
 | `file`     | file    | **yes**  | The document to upload. Must not exceed the configured max size (default 25 MB) and must use a supported extension (default `.txt`, `.md`). |
+| `workspaceId` | int? | admin: yes | The workspace the document belongs to. A customer's API key always uses its own customer's workspace (omit it; a different value is refused). An admin call made through a customer (`X-Customer-Id`) defaults to that customer's workspace. |
 | `docType`  | enum?   | no       | Document type (see *Document types*). Defaults to `GeneralChat`. |
 | `key`      | string? | no       | Optional partition/tenant key used to scope retrieval later.      |
 | `category` | string? | no       | Optional free-text category.                                       |
@@ -429,18 +432,18 @@ Uploads and indexes a new document (`multipart/form-data`).
 | `processingStatus` | string  | Final status after indexing (`Completed`/`Failed`). |
 | `processingError`  | string? | Error message if indexing failed.                |
 
-**Error responses:** `400 Bad Request` if the file is missing/empty, exceeds the max size, or has an unsupported extension.
+**Error responses:** `400 Bad Request` if the file is missing/empty, exceeds the max size, has an unsupported extension, or no workspace can be determined (an admin did not send `workspaceId`).
 
 #### `PUT /api/rag/documents/{id}`
 
-Edits a document's descriptive data and, for an admin, moves it to another customer. **Body (JSON):**
-`customerId` (int, optional: omit to keep the owner), `docType` (optional: omit to keep it), `key`,
+Edits a document's descriptive data and, for an admin, moves it to another workspace. **Body (JSON):**
+`workspaceId` (int, optional: omit to keep the workspace), `docType` (optional: omit to keep it), `key`,
 `category`, `tags`. **Output:** the updated `RagDocumentDto`. The file's content is not changed here (use
-`rebuild`). Moving a document sets its new owner on the document **and on all of its chunks** in one
-transaction and drops its related account (an account belongs to one customer), so it becomes the new
-customer's shared document. `400` when a text exceeds its limit (key 200, category 150, tags 1000), the
-customer does not exist, or a non-admin asks to change the customer; `404` when the document does not
-exist or is not reachable by the caller.
+`rebuild`). Moving a document sets its new workspace on the document **and on all of its chunks** in one
+transaction and drops its related account (an account belongs to one customer, so to one workspace), so it
+becomes a shared document of the new workspace. `400` when a text exceeds its limit (key 200, category 150,
+tags 1000), the workspace does not exist, or a non-admin asks to change the workspace; `404` when the
+document does not exist or is not reachable by the caller.
 
 #### `DELETE /api/rag/documents/{id}`
 
@@ -493,27 +496,29 @@ chat pipeline would retrieve.
 
 ### 5.3 RAG Instructions
 
-Base route: `api/rag/instructions` (JWT admin, or `X-Api-Key` for a customer's own instructions). Instructions are extra system-prompt text
+Base route: `api/rag/instructions` (JWT admin, or `X-Api-Key` for the instructions limited to the key's customer). Every instruction belongs to a **workspace**, and may additionally be limited to **one customer** of it: with a customer it applies to that customer only; without one it applies to every customer of the workspace. Instructions are extra system-prompt text
 applied per document type (e.g. tone, formatting, or domain rules) and are automatically
 merged into the RAG chat system prompt for matching `docType` when `isActive` is `true`.
 
 #### `GET /api/rag/instructions`
 
-Lists all instructions.
+Lists instructions: an admin gets all of them (workspace-wide and customer-specific); a customer key gets only the ones limited to its customer.
 
 **Output:** array of `RagInstructionDto` (see fields below).
 
 #### `GET /api/rag/instructions/{id}`
 
-Gets one instruction by id. Returns `404 Not Found` (body `{ "message": ... }`) if it does not exist, or, for a customer key, belongs to another customer. An admin can open any instruction whichever customer is picked.
+Gets one instruction by id. Returns `404 Not Found` (body `{ "message": ... }`) if it does not exist or, for a customer key, is not limited to that customer. An admin can open any instruction.
 
 `RagInstructionDto` fields:
 
 | Field               | Type      | Description                                    |
 |---------------------|-----------|---------------------------------------------------|
 | `id`                | guid      | Instruction id.                                    |
-| `customerId`        | int?      | Owning customer; `null` = legacy shared instruction.|
-| `customerName`      | string?   | Name of the owning customer (list/get endpoints).    |
+| `workspaceId`       | int       | The workspace the instruction belongs to.            |
+| `workspaceName`     | string?   | Name of the workspace (list/get endpoints).          |
+| `customerId`        | int?      | The one customer it applies to; `null` = every customer of the workspace. |
+| `customerName`      | string?   | Name of that customer (`null` for a workspace-wide instruction). |
 | `docType`           | enum      | Document type this instruction applies to.         |
 | `key`               | string?   | Optional partition/tenant key.                      |
 | `category`          | string?   | Optional free-text category.                        |
@@ -531,22 +536,33 @@ Creates a new instruction.
 
 | Field      | Type    | Required | Description                              |
 |------------|---------|----------|---------------------------------------------|
+| `workspaceId` | int? | admin: yes | The instruction's workspace. A customer key always writes to its own workspace and its own customer (send nothing). |
+| `customerId` | int? | no (admin) | Limit the instruction to this customer, which must belong to the workspace. Omit for a workspace-wide instruction. |
 | `docType`  | enum?   | no       | Document type this instruction applies to.  |
 | `key`      | string? | no       | Optional partition/tenant key.               |
 | `category` | string? | no       | Optional free-text category.                  |
 | `tags`     | string? | no       | Optional free-text tags.                        |
 | `content`  | string  | **yes**  | The instruction text.                           |
+| `isSystematic` | bool | no | The message template of the document type (one per customer, or one per workspace for a workspace-wide one). |
 
 **Output:** the created `RagInstructionDto`.
 
 #### `PUT /api/rag/instructions/{id}`
 
-Updates an existing instruction. **Input:** `id` (route) + same body shape as create, plus
-`isActive`. **Output:** the updated `RagInstructionDto`, or `404 Not Found` if it doesn't exist (or is another customer's, for a customer key). `400` when the content is empty, a text exceeds its limit (key 200, category 150, tags 1000) or the instruction would become a second systematic one for its customer and document type. Blank `category`/`tags` are stored as empty. The document type of an instruction cannot be changed. Send `customerId` to move the instruction to another customer (admin only; omit it, or send the current one, to keep the owner). Moving a systematic instruction is refused when the target customer already has a systematic one for that document type.
+Updates an existing instruction. **Input:** `id` (route) + same body shape as create, plus `isActive`.
+Admin-only owner fields: `workspaceId` (move to another workspace; omit to keep), `customerId` (limit to a
+customer of the workspace; omit to keep), `workspaceWide` (`true` = apply to every customer of the workspace,
+which clears the customer). Sending both `workspaceWide: true` and a `customerId` is refused, and an
+instruction limited to a customer cannot move to another workspace unless a customer of that workspace is
+chosen or `workspaceWide` is `true`. **Output:** the updated `RagInstructionDto`, or `404 Not Found` if it
+doesn't exist (or, for a customer key, is not limited to that customer). `400` when the content is empty, a
+text exceeds its limit (key 200, category 150, tags 1000), a non-admin tries to change the owner, the
+workspace or customer does not exist or does not match, or the change would create a second systematic
+instruction for the same owner and document type.
 
 #### `DELETE /api/rag/instructions/{id}`
 
-Deletes an instruction. **Output:** `204 No Content` on success, `404 Not Found` if missing.
+Deletes an instruction. **Output:** `204 No Content` on success, `404 Not Found` (body `{ "message": ... }`) if it does not exist or, for a customer key, is not limited to that customer. An admin can delete any instruction.
 
 ### 5.4 Image generation
 
@@ -758,9 +774,18 @@ server error.
 
 ---
 
-## 7. Customer-owned data and related accounts
+## 7. Workspaces, customers and related accounts
 
-Every RAG document and every instruction belongs to a **customer** (the account that owns the API key). The customer is always taken from the API key, never from the request body or a header. Documents and instructions that existed before this change have no customer; they stay available as shared (legacy) data that every customer's chats can still use.
+### 7.0 The ownership model
+
+- A **workspace** groups customers that share knowledge. Every customer belongs to **exactly one** workspace.
+- Every **RAG document belongs to a workspace** (never directly to a customer): every customer of the workspace can use it. A document may additionally be private to one **related account** (see 7.1).
+- Every **instruction belongs to a workspace** and may additionally be limited to **one customer** of it. Limited to a customer: it applies to that customer only. Not limited: it applies to every customer of the workspace.
+- **API keys, usage records, credit and every financial calculation stay with the customer.** Workspaces never change who is billed.
+
+Which workspace a request uses is never taken from the client: it is the workspace of the customer the request works on (the API key's customer, or, for an admin, the customer chosen with `X-Customer-Id`). Admins create workspaces and choose a workspace explicitly when creating documents and instructions.
+
+**Existing data (migration `AddWorkspaces`).** A customer that owned documents got a workspace of its own (named after it, so its documents stay private to it). Every other customer, and every document or instruction that had no customer (legacy shared data), went to the workspace named **Default**. A customer-owned instruction keeps its customer and belongs to that customer's workspace. Customers with a workspace of their own no longer see the legacy shared data unless an admin moves them to the Default workspace.
 
 A platform that serves many end users can keep each user's documents private with a **related account**: the platform's own id for that user. SiloAI does not manage related accounts (no sign-up, no admin page): the platform sends its id and SiloAI creates the record the first time it sees it.
 
@@ -770,31 +795,41 @@ Send `X-Related-Account-Id: <your user id>` with any request made with your API 
 
 | Request | What it works on |
 |---|---|
-| No header | The customer's shared data: documents without a related account |
-| With the header | That account's own documents, plus the customer's shared ones when chatting |
+| No header | The workspace's shared documents (documents without a related account) |
+| With the header | That account's own documents, plus the workspace's shared ones when chatting |
 
-- Upload with the header: the document belongs to that account and is visible to that account only (never to other accounts of the customer, never to other customers).
-- Upload without it: the document is shared by all of the customer's accounts.
-- Listing, opening, rebuilding and deleting documents only reach what the same header would reach.
-- Instructions are customer-wide: they apply to all of the customer's accounts and are managed without the header.
+- Upload with the header: the document belongs to the key's workspace **and** to that account, and is visible to that account only (never to other accounts, never to other workspaces).
+- Upload without it: the document is shared by all customers of the workspace.
+- Listing, opening, rebuilding, editing and deleting documents only reach what the same header would reach (a customer key manages the documents of its workspace).
+- Instructions are never per account: they apply to the whole workspace or to one customer, and are managed without the header.
 
 ### 7.2 Where the data is used
 
-The same rules apply to every AI feature of a request: chat (with or without file attachments), voice chat, image generation, image analysis and file tasks; text-to-speech and speech-to-text retrieve no documents but are billed and attributed to the same customer and account. Retrieval (RAG) searches only: legacy shared documents, the customer's shared documents and the caller account's own documents. Conversations belong to the account that started them; another account cannot continue them (it receives the same answer as for an unknown conversation id).
+The same rules apply to every AI feature of a request: chat (with or without file attachments), voice chat, image generation, image analysis and file tasks; text-to-speech and speech-to-text retrieve no documents but are billed and attributed to the same customer and account.
 
-Instructions: a customer's own instructions replace the shared ones of the same kind (regular instructions, and the systematic message template, are replaced separately); a kind the customer has not defined falls back to the shared one.
+- **Retrieval (RAG)** searches only the documents of the caller's workspace: its shared documents plus the caller account's own. Never another workspace's documents, and never another account's. The filter is applied on the vector chunk itself (chunks carry a copy of their document's workspace and account).
+- **Instructions** that apply to a chat: the workspace-wide instructions of the caller's workspace plus the ones limited to the caller's customer. Another customer's instruction never applies, even in the same workspace. When both kinds exist for the same document type, the customer's own instructions replace the workspace-wide ones of the same kind (regular instructions, and the systematic message template, are replaced separately); a kind the customer has not defined falls back to the workspace-wide one.
+- **A chat with no customer** (an admin chat with none chosen) has no workspace: it gets **no** documents and **no** instructions.
+- Conversations belong to the account that started them; another account cannot continue them (it receives the same answer as for an unknown conversation id).
 
 ### 7.3 Billing
 
-The credit balance stays with the customer, so the platform pays for all its accounts. Usage records carry the related account so usage can be reported per account. Uploading a document is billed as an embedding charge; the upload response contains `price`, and an upload the customer cannot afford is rejected and removed.
+The credit balance stays with the customer, so the platform pays for all its accounts. Usage records carry the related account so usage can be reported per account. Uploading a document is billed as an embedding charge to the calling customer (an admin upload is not billed); the upload response contains `price`, and an upload the customer cannot afford is rejected and removed.
 
 ### 7.4 Admin panel
 
-An admin chooses the customer (and, for documents and chat, optionally a related account) at the top of the Knowledge, Instructions and Chat pages (`X-Customer-Id` and `X-Related-Account-Id`). Every new document or instruction needs a customer. With no customer chosen the admin sees all data, including legacy shared data. Deleting a customer also removes its documents, instructions and related accounts.
+- **Workspaces** (`/workspaces`, admin only, sidebar link for admins). Create, rename (name must be unique), describe and delete workspaces. A workspace that still holds customers, documents or instructions cannot be deleted. The grid shows how many customers, documents and instructions each workspace holds. API: `admin/workspaces` (JWT admin only).
+- **Customers** (`/customers`). The create and edit dialogs have a **workspace** field and the grid a workspace column. A new customer without a workspace joins the oldest one (Default). Moving a customer to another workspace also moves its customer-specific instructions and the documents private to its related accounts to the new workspace.
+- **Knowledge** (`/knowledge`). The **workspace** is a field inside the form, for a new file and for editing one; the saved files open in a modal with a workspace column. "ویرایش" fills the form: an admin can change the workspace (the file and all its chunks move; its related account is dropped) and the descriptive fields. The file content is replaced with "بازسازی". The page ignores any customer left selected on the Chat page.
+- **Instructions** (`/rag-instructions`, admin only, sidebar link for admins). The form has a **workspace** field (required) and an optional **customer** field limited to the customers of the chosen workspace ("all customers of the workspace" when empty), for new and existing instructions; the list opens in a modal with workspace and customer columns. Moving a systematic instruction is refused when the target owner already has a systematic one for that document type.
+- **Chat** (`/chat`). The admin chooses the customer (and, optionally, a related account) in a bar at the top (`X-Customer-Id`, `X-Related-Account-Id`): the chat then uses that customer's workspace.
+- Deleting a customer removes the instructions limited to it and its related accounts (with the documents private to them). Workspace documents stay.
 
 ### 7.5 Errors
 
 | HTTP | Meaning |
 |---|---|
-| 400 | Invalid `X-Related-Account-Id`, or an upload/instruction without a customer |
-| 404 | A document or conversation that does not exist for this customer/account |
+| 400 | Invalid `X-Related-Account-Id`, or an upload/instruction for which no workspace can be determined |
+| 400 | Editing a document or instruction: empty content (instructions), a text over its limit (key 200, category 150, tags 1000), a workspace or customer that does not exist (or a customer that is not in the instruction's workspace), a second systematic instruction for the same owner and document type, or a non-admin trying to change the workspace or customer |
+| 400 | Workspaces: a missing or duplicate name; deleting a workspace that still holds customers, documents or instructions |
+| 404 | A document, instruction or conversation that does not exist for this caller (body `{ "message": ... }` for documents, instructions and workspaces) |

@@ -17,31 +17,11 @@ public class GetAllRagInstructionsQueryHandler(AiApiContext context, ICustomerCo
         }
 
         var items = await query.OrderBy(x => x.CreateDateTime)
-                               .Select(x => MapInstruction(x))
+                               .Select(x => RagInstructionMapping.ToDto(x))
                                .ToListAsync(cancellationToken);
 
-        var names = await CustomerNameLookup.LoadAsync(context, items.Select(i => i.CustomerId), cancellationToken);
-
-        foreach (var item in items)
-        {
-            item.CustomerName = CustomerNameLookup.NameOf(names, item.CustomerId);
-        }
+        await RagInstructionMapping.FillNamesAsync(context, items, cancellationToken);
 
         return items;
     }
-
-    private static RagInstructionDto MapInstruction(RagInstruction x) => new()
-    {
-        Id = x.Id,
-        CustomerId = x.CustomerId,
-        DocType = (RagDocType)x.DocType,
-        Key = x.Key,
-        Category = x.Category,
-        Tags = x.Tags,
-        Content = x.Content,
-        IsSystematic = x.IsSystematic,
-        IsActive = x.IsActive,
-        CreateDateTime = x.CreateDateTime,
-        LastUpdateDateTime = x.LastUpdateDateTime
-    };
 }

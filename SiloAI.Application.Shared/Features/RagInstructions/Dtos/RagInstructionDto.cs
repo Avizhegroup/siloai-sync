@@ -4,10 +4,16 @@ public class RagInstructionDto
 {
     public Guid Id { get; set; }
 
-    /// <summary>The customer the instruction belongs to; null = a legacy shared instruction (no customer).</summary>
+    /// <summary>The workspace the instruction belongs to.</summary>
+    public int WorkspaceId { get; set; }
+
+    /// <summary>Name of <see cref="WorkspaceId"/>, filled by the list/get endpoints.</summary>
+    public string? WorkspaceName { get; set; }
+
+    /// <summary>The one customer the instruction applies to; null = every customer of the workspace.</summary>
     public int? CustomerId { get; set; }
 
-    /// <summary>Name of <see cref="CustomerId"/>, filled by the list/get endpoints (null for a legacy shared instruction).</summary>
+    /// <summary>Name of <see cref="CustomerId"/>, filled by the list/get endpoints (null = the whole workspace).</summary>
     public string? CustomerName { get; set; }
 
     public RagDocType DocType { get; set; }

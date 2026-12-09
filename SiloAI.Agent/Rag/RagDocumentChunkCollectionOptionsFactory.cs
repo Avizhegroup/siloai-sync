@@ -22,9 +22,9 @@ internal sealed class RagDocumentChunkCollectionOptionsFactory(IEmbeddingService
                     {
                         StorageName = "fld_DocumentId"
                     },
-                    new VectorStoreDataProperty(nameof(RagDocumentChunk.CustomerId), typeof(int))
+                    new VectorStoreDataProperty(nameof(RagDocumentChunk.WorkspaceId), typeof(int))
                     {
-                        StorageName = "fld_CustomerId"
+                        StorageName = "fld_WorkspaceId"
                     },
                     new VectorStoreDataProperty(nameof(RagDocumentChunk.RelatedAccountId), typeof(Guid))
                     {

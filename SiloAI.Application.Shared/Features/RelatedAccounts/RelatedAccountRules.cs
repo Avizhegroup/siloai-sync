@@ -32,6 +32,9 @@ public static class RelatedAccountClaims
     public const string SelectedCustomerId = "SelectedCustomerId";
 
     public const string ResolvedRelatedAccountId = "ResolvedRelatedAccountId";
+
+    /// <summary>The workspace of the customer this request works on (written by the related-account filter, never by the client).</summary>
+    public const string ResolvedWorkspaceId = "ResolvedWorkspaceId";
 }
 
 /// <summary>The facts about the API key of a request (null for admin / JWT callers).</summary>
@@ -149,43 +152,59 @@ public static class RelatedAccountResolutionRules
 }
 
 /// <summary>
-/// Which customer's data a request works on and whether it is an admin (who sees across customers).
-/// The queries below are the only place that decides who can see which RAG data, so the rules are
-/// the same for chat, voice chat, image generation, image analysis, file tasks and the admin pages.
+/// Whose data a request works on and whether it is an admin (who sees across workspaces). A customer
+/// belongs to one workspace (<see cref="WorkspaceId"/>), and knowledge is shared per workspace:
+/// documents belong to a workspace (optionally private to one related account of one of its
+/// customers); an instruction belongs to a workspace and optionally to one customer of it. The queries
+/// below are the only place that decides who can see which RAG data, so the rules are the same for
+/// chat, voice chat, image generation, image analysis, file tasks and the admin pages.
 /// </summary>
-public sealed record DataScope(int? CustomerId, Guid? RelatedAccountId, bool IsAdmin)
+/// <param name="CustomerId">The customer this request works on (the API key's, or the one an admin picked); null = none.</param>
+/// <param name="RelatedAccountId">The related account (end user of the customer's platform); null = none.</param>
+/// <param name="IsAdmin">An admin (JWT) rather than a customer's API key.</param>
+/// <param name="WorkspaceId">The workspace of <paramref name="CustomerId"/>; null when there is no customer.</param>
+public sealed record DataScope(int? CustomerId, Guid? RelatedAccountId, bool IsAdmin, int? WorkspaceId = null)
 {
-    /// <summary>The customer a new document / instruction is assigned to; every new row must have one.</summary>
+    /// <summary>The customer a new customer-specific row is assigned to.</summary>
     public int RequireCustomerForWrite()
         => CustomerId ?? throw new BadRequestException(
             IsAdmin
-                ? $"Choose a customer first (the {RelatedAccountHeaders.CustomerId} header): every document and instruction belongs to a customer."
+                ? $"Choose a customer first (the {RelatedAccountHeaders.CustomerId} header): this row belongs to a customer."
                 : "This API key has no customer, so it cannot create documents or instructions.");
 
     /// <summary>
-    /// Documents the caller may list, open, rebuild and delete. A customer / account sees only its own;
-    /// an admin who picked a customer sees all of that customer's documents (every account, or one
-    /// account when picked); an admin who picked nothing sees everything, legacy rows included.
+    /// The workspace a new document / instruction is written to (see
+    /// <see cref="WorkspaceRules.ResolveWriteWorkspace"/>): a customer's own; for an admin the
+    /// <paramref name="requestedWorkspaceId"/> (or the picked customer's).
     /// </summary>
-    public Expression<Func<RagDocument, bool>> ManageableDocuments()
+    public int RequireWorkspaceForWrite(int? requestedWorkspaceId = null)
     {
-        var customer = CustomerId;
-        var account = RelatedAccountId;
+        var result = WorkspaceRules.ResolveWriteWorkspace(IsAdmin, WorkspaceId, requestedWorkspaceId, RelatedAccountId.HasValue);
 
-        if (IsAdmin && customer is null)
-            return d => true;
-
-        if (IsAdmin && account is null)
-            return d => d.CustomerId == customer;
-
-        return d => d.CustomerId == customer && d.RelatedAccountId == account;
+        return result.WorkspaceId ?? throw new BadRequestException(result.Error ?? "No workspace.");
     }
 
     /// <summary>
-    /// Documents the caller may rebuild or delete <b>by id</b>. An admin reaches any document whatever
-    /// customer or account the panel has picked at that moment (the id came from a list the admin was
-    /// shown), so changing the picker can never turn an existing document into a "not found". A
-    /// customer keeps the <see cref="ManageableDocuments"/> rule.
+    /// Documents the caller may list, open, rebuild and delete. A customer sees its workspace's
+    /// documents: the shared ones, or the ones private to its account when an account is sent. An
+    /// admin sees every document.
+    /// </summary>
+    public Expression<Func<RagDocument, bool>> ManageableDocuments()
+    {
+        if (IsAdmin)
+            return d => true;
+
+        // No workspace can never equal a real id (ids start at 1): a caller without one reaches nothing.
+        var workspace = WorkspaceId ?? -1;
+        var account = RelatedAccountId;
+
+        return d => d.WorkspaceId == workspace && d.RelatedAccountId == account;
+    }
+
+    /// <summary>
+    /// Documents the caller may rebuild, edit or delete <b>by id</b>. An admin reaches any document
+    /// (the id came from a list the admin was shown); a customer keeps the
+    /// <see cref="ManageableDocuments"/> rule.
     /// </summary>
     public Expression<Func<RagDocument, bool>> AddressableDocuments()
     {
@@ -196,63 +215,48 @@ public sealed record DataScope(int? CustomerId, Guid? RelatedAccountId, bool IsA
     }
 
     /// <summary>
-    /// Documents the AI may retrieve from while answering: the customer's shared documents, the
-    /// caller account's own documents, and legacy shared documents (no customer). Never another
-    /// customer's, and never another account's.
+    /// Documents the AI may retrieve from while answering: the caller's workspace's shared
+    /// documents plus the ones private to the caller's account. Never another workspace's, and never
+    /// another account's. A caller without a customer (so without a workspace) gets none.
     /// </summary>
     public Expression<Func<RagDocument, bool>> SearchableDocuments()
     {
-        var customer = CustomerId;
+        var workspace = WorkspaceId ?? -1;
         var account = RelatedAccountId;
 
-        return d => d.CustomerId == null
-            || (d.CustomerId == customer && (d.RelatedAccountId == null || d.RelatedAccountId == account));
+        return d => d.WorkspaceId == workspace && (d.RelatedAccountId == null || d.RelatedAccountId == account);
     }
 
     /// <summary>
     /// The same visibility as <see cref="SearchableDocuments"/>, applied on the vector chunk itself
-    /// (chunks carry a copy of their document's owner; optionally also limited to a list of document ids: customer 0 = legacy shared, empty account =
-    /// shared by the customer's accounts), so isolation holds whatever other filters a search adds.
+    /// (chunks carry a copy of their document's workspace and account; an empty account = shared by
+    /// the workspace; optionally also limited to a list of document ids), so isolation holds whatever
+    /// other filters a search adds.
     /// </summary>
     public Expression<Func<RagDocumentChunk, bool>> SearchableChunks(List<Guid>? documentIds = null)
     {
-        // No customer can never equal a real id (ids start at 1), so only legacy chunks match then.
-        var customer = CustomerId ?? -1;
+        var workspace = WorkspaceId ?? -1;
         var account = RelatedAccountId ?? Guid.Empty;
         var noAccount = Guid.Empty;
 
         // Written out in both shapes (no Expression.Invoke): the vector store translates plain lambdas only.
         if (documentIds is null)
         {
-            return c => c.CustomerId == 0
-                || (c.CustomerId == customer && (c.RelatedAccountId == noAccount || c.RelatedAccountId == account));
+            return c => c.WorkspaceId == workspace
+                && (c.RelatedAccountId == noAccount || c.RelatedAccountId == account);
         }
 
-        return c => (c.CustomerId == 0
-                || (c.CustomerId == customer && (c.RelatedAccountId == noAccount || c.RelatedAccountId == account)))
+        return c => c.WorkspaceId == workspace
+            && (c.RelatedAccountId == noAccount || c.RelatedAccountId == account)
             && documentIds.Contains(c.DocumentId);
     }
 
-    /// <summary>Instructions the caller may list and edit (instructions are customer-wide, never per account).</summary>
-    public Expression<Func<RagInstruction, bool>> ManageableInstructions()
-    {
-        var customer = CustomerId;
-
-        if (IsAdmin && customer is null)
-            return i => true;
-
-        return i => i.CustomerId == customer;
-    }
-
     /// <summary>
-    /// Instructions the caller may open, update or delete <b>by id</b>. A customer reaches only its own.
-    /// An admin reaches any instruction whatever customer the panel has picked at that moment: the id
-    /// comes from a list the admin was shown (every customer's, one customer's, legacy shared rows
-    /// included), so a customer picked or changed since the list was loaded must never turn an
-    /// existing instruction into a "404 Not Found". Listing keeps the narrower
-    /// <see cref="ManageableInstructions"/> rule.
+    /// Instructions the caller may list and edit. An admin sees all of them (workspace-wide and
+    /// customer-specific); a customer's key only the ones limited to that customer (instructions are
+    /// never per related account).
     /// </summary>
-    public Expression<Func<RagInstruction, bool>> AddressableInstructions()
+    public Expression<Func<RagInstruction, bool>> ManageableInstructions()
     {
         if (IsAdmin)
             return i => true;
@@ -262,11 +266,25 @@ public sealed record DataScope(int? CustomerId, Guid? RelatedAccountId, bool IsA
         return i => i.CustomerId == customer;
     }
 
-    /// <summary>Instructions that apply to the caller's chats: the customer's own plus the legacy shared ones (the customer's win per kind).</summary>
+    /// <summary>
+    /// Instructions the caller may open, update or delete <b>by id</b>: an admin any of them (the id
+    /// came from a list the admin was shown), a customer only its own customer-specific ones.
+    /// </summary>
+    public Expression<Func<RagInstruction, bool>> AddressableInstructions()
+        => ManageableInstructions();
+
+    /// <summary>
+    /// Instructions that apply to the caller's chats: the ones of the caller's workspace that are
+    /// workspace-wide (no customer) or limited to the caller's customer. Another customer's
+    /// instruction never applies, and a caller without a workspace gets none. (When both kinds exist
+    /// for the same document type and kind, the customer's own win; that choice is made where the
+    /// instructions are selected.)
+    /// </summary>
     public Expression<Func<RagInstruction, bool>> ApplicableInstructions()
     {
+        var workspace = WorkspaceId ?? -1;
         var customer = CustomerId;
 
-        return i => i.CustomerId == null || i.CustomerId == customer;
+        return i => i.WorkspaceId == workspace && (i.CustomerId == null || i.CustomerId == customer);
     }
 }

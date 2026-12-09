@@ -15,9 +15,20 @@ public class CreateCustomerCommandHandler(AiApiContext context, ICreditLedgerSer
         if (problem is not null)
             throw new BadRequestException(problem);
 
+        // Every customer belongs to a workspace; without one given it joins the oldest (the Default one).
+        var workspace = request.WorkspaceId is { } requestedWorkspaceId
+            ? await context.Workspaces.AsNoTracking().FirstOrDefaultAsync(w => w.Id == requestedWorkspaceId, cancellationToken)
+            : await context.Workspaces.AsNoTracking().OrderBy(w => w.Id).FirstOrDefaultAsync(cancellationToken);
+
+        if (workspace is null)
+            throw new BadRequestException(request.WorkspaceId.HasValue
+                ? "فضای کار انتخاب‌شده یافت نشد."
+                : "ابتدا یک فضای کار بسازید؛ هر مشتری باید عضو یک فضای کار باشد.");
+
         var customer = new Customer
         {
             Name = request.Name.Trim(),
+            WorkspaceId = workspace.Id,
             StopOnInsufficientCredit = request.StopOnInsufficientCredit,
             Multiplier = request.Multiplier,
             CreatedAt = DateTime.Now
@@ -57,6 +68,6 @@ public class CreateCustomerCommandHandler(AiApiContext context, ICreditLedgerSer
             balance = request.InitialCreditToman;
         }
 
-        return CustomerMapping.ToDto(customer, balance);
+        return CustomerMapping.ToDto(customer, balance, workspace.Name);
     }
 }

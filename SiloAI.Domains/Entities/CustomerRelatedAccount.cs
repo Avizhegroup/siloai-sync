@@ -35,10 +35,7 @@ public static class CustomerRelatedAccountDefaults
 
     /// <summary>
     /// Chunks live in the vector table, where a nullable column is awkward to filter on, so "no
-    /// related account" is stored there as an empty Guid and "no customer" (legacy shared data) as 0.
-    /// Everywhere else both are null.
+    /// related account" is stored there as an empty Guid. Everywhere else it is null.
     /// </summary>
     public static Guid ChunkAccountKey(Guid? relatedAccountId) => relatedAccountId ?? Guid.Empty;
-
-    public static int ChunkCustomerKey(int? customerId) => customerId ?? 0;
 }

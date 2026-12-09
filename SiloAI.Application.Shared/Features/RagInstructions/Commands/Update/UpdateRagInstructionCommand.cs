@@ -4,11 +4,17 @@ public class UpdateRagInstructionCommand : IRequest<RagInstructionDto?>
 {
     public Guid Id { get; set; }
 
+    /// <summary>Move the instruction to this workspace (admin only). Null keeps the current one.</summary>
+    public int? WorkspaceId { get; set; }
+
     /// <summary>
-    /// Move the instruction to this customer (admin only). Null keeps the current owner, which is what
-    /// API-key callers and older clients send.
+    /// Limit the instruction to this customer, which must belong to the workspace (admin only). Null
+    /// keeps the current customer; see <see cref="WorkspaceWide"/> to remove it.
     /// </summary>
     public int? CustomerId { get; set; }
+
+    /// <summary>True = apply to every customer of the workspace (clears the customer). Admin only.</summary>
+    public bool WorkspaceWide { get; set; }
 
     public RagDocType? DocType { get; set; }
     public string? Key { get; set; }

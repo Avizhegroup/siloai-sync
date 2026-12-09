@@ -73,16 +73,15 @@ public class RagDocument
     public string? LastUpdateUserId { get; set; }
 
     /// <summary>
-    /// The customer that owns the document. Required for everything created from now on; null only
-    /// for documents that pre-date customer ownership, which stay shared and readable by every
-    /// customer's chats.
+    /// The workspace that owns the document: every customer of the workspace can use it. Required
+    /// (there are no customer-owned or shared-with-everyone documents any more).
     /// </summary>
-    [Column("fld_CustomerId")]
-    public int? CustomerId { get; set; }
+    [Column("fld_WorkspaceId")]
+    public int WorkspaceId { get; set; }
 
-    public Customer? Customer { get; set; }
+    public Workspace? Workspace { get; set; }
 
-    /// <summary>When set, only this related account of the customer can use the document; null = shared by the customer's accounts.</summary>
+    /// <summary>When set, only this related account (of a customer of the workspace) can use the document; null = shared by the whole workspace.</summary>
     [Column("fld_RelatedAccountId")]
     public Guid? RelatedAccountId { get; set; }
 

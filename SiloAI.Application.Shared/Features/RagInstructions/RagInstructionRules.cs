@@ -49,14 +49,14 @@ public static class RagInstructionRules
         return null;
     }
 
-    /// <summary>True when an update asks to move a record to another customer (null = keep the owner).</summary>
+    /// <summary>True when an update asks to move a record to another owner (workspace or customer id; null = keep the owner).</summary>
     public static bool OwnerChanged(int? currentCustomerId, int? requestedCustomerId)
         => requestedCustomerId.HasValue && requestedCustomerId != currentCustomerId;
 
     /// <summary>
-    /// Only an admin may move an instruction or a knowledge document to another customer, and only to a
-    /// real customer id. Returns the error message, or null when the request is allowed (including when
-    /// it does not change the owner). That the customer exists is checked against the database.
+    /// Only an admin may move an instruction or a knowledge document to another workspace or customer,
+    /// and only to a real id. Returns the error message, or null when the request is allowed (including when
+    /// it does not change the owner). That the target exists is checked against the database.
     /// </summary>
     public static string? OwnerChangeError(bool isAdmin, int? currentCustomerId, int? requestedCustomerId)
     {
@@ -64,9 +64,9 @@ public static class RagInstructionRules
             return null;
 
         if (requestedCustomerId <= 0)
-            return "مشتری انتخاب‌شده نامعتبر است.";
+            return "فضای کار یا مشتری انتخاب‌شده نامعتبر است.";
 
-        return isAdmin ? null : "فقط مدیر می‌تواند مشتری را تغییر دهد.";
+        return isAdmin ? null : "فقط مدیر می‌تواند فضای کار یا مشتری را تغییر دهد.";
     }
 
     /// <summary>

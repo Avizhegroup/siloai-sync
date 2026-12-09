@@ -6,16 +6,19 @@ using Xunit;
 namespace SiloAI.Tests;
 
 /// <summary>
-/// The /rag-instructions page and the instruction API. Updating an instruction used to answer
-/// "404 Not Found" whenever the customer the panel had picked did not match the instruction's owner;
-/// the rules that decide this are pure, so they are tested here without a database.
+/// The /rag-instructions and /knowledge pages and the instruction / document API in the workspace
+/// model. Updating an instruction used to answer "404 Not Found" whenever the scope the panel had
+/// picked did not match the record's owner; the rules that decide this are pure, so they are tested
+/// here without a database.
 /// </summary>
 public class RagInstructionTests
 {
-    private static readonly RagInstruction Legacy = new() { CustomerId = null };
-    private static readonly RagInstruction One = new() { CustomerId = 1 };
-    private static readonly RagInstruction Two = new() { CustomerId = 2 };
-    private static readonly RagInstruction[] All = [Legacy, One, Two];
+    // Workspace 1 holds customers 1 and 3; workspace 2 holds customer 2.
+    private static readonly RagInstruction W1Wide = new() { WorkspaceId = 1, CustomerId = null };
+    private static readonly RagInstruction W1ForOne = new() { WorkspaceId = 1, CustomerId = 1 };
+    private static readonly RagInstruction W1ForThree = new() { WorkspaceId = 1, CustomerId = 3 };
+    private static readonly RagInstruction W2ForTwo = new() { WorkspaceId = 2, CustomerId = 2 };
+    private static readonly RagInstruction[] All = [W1Wide, W1ForOne, W1ForThree, W2ForTwo];
 
     private static void AssertSeq<T>(IEnumerable<T> expected, IEnumerable<T> actual)
         => Assert.True(
@@ -31,87 +34,84 @@ public class RagInstructionTests
     // ---------- who may open / update / delete an instruction by id ----------
 
     [Fact]
-    public void An_admin_who_picked_a_customer_can_still_update_any_listed_instruction()
+    public void An_admin_addresses_every_instruction_whatever_the_panel_has_picked()
     {
-        // The regression: customer 1 picked, instruction of customer 2 (or a legacy one) addressed => 404.
-        var scope = new DataScope(1, null, true);
-
-        AssertSeq(All, Addressable(scope));
+        AssertSeq(All, Addressable(new DataScope(null, null, true)));
+        AssertSeq(All, Addressable(new DataScope(1, null, true, 1)));
+        AssertSeq(All, Addressable(new DataScope(2, Guid.NewGuid(), true, 2)));
     }
 
     [Fact]
-    public void An_admin_without_a_customer_addresses_every_instruction()
-        => AssertSeq(All, Addressable(new DataScope(null, null, true)));
-
-    [Fact]
-    public void An_admin_working_on_a_related_account_still_addresses_every_instruction()
-        => AssertSeq(All, Addressable(new DataScope(2, Guid.NewGuid(), true)));
-
-    [Fact]
-    public void A_customer_addresses_only_its_own_instructions_whatever_the_account()
+    public void A_customer_addresses_only_the_instructions_limited_to_it_whatever_the_account()
     {
-        AssertSeq([One], Addressable(new DataScope(1, null, false)));
-        AssertSeq([One], Addressable(new DataScope(1, Guid.NewGuid(), false)));
-        AssertSeq([Two], Addressable(new DataScope(2, null, false)));
+        AssertSeq([W1ForOne], Addressable(new DataScope(1, null, false, 1)));
+        AssertSeq([W1ForOne], Addressable(new DataScope(1, Guid.NewGuid(), false, 1)));
+        AssertSeq([W2ForTwo], Addressable(new DataScope(2, null, false, 2)));
     }
 
     [Fact]
-    public void A_customer_never_addresses_another_customers_instruction()
+    public void A_customer_never_addresses_a_sibling_customers_or_a_workspace_wide_instruction()
     {
-        Assert.DoesNotContain(Two, Addressable(new DataScope(1, null, false)));
-        Assert.DoesNotContain(One, Addressable(new DataScope(2, null, false)));
-        Assert.DoesNotContain(Legacy, Addressable(new DataScope(1, null, false)));
+        Assert.DoesNotContain(W1ForThree, Addressable(new DataScope(1, null, false, 1)));
+        Assert.DoesNotContain(W1Wide, Addressable(new DataScope(1, null, false, 1)));
+        Assert.DoesNotContain(W2ForTwo, Addressable(new DataScope(1, null, false, 1)));
     }
 
     [Fact]
-    public void Listing_stays_narrower_than_addressing_for_an_admin_with_a_customer()
+    public void Listing_and_addressing_follow_the_same_rule()
     {
-        var scope = new DataScope(1, null, true);
-
-        AssertSeq([One], Manageable(scope));
-        AssertSeq(All, Addressable(scope));
+        foreach (var scope in new[]
+        {
+            new DataScope(1, null, true, 1), new DataScope(1, null, false, 1), new DataScope(null, null, false)
+        })
+        {
+            AssertSeq(Manageable(scope), Addressable(scope));
+        }
     }
 
     // ---------- documents: rebuild / delete by id ----------
 
     private static readonly Guid AccountA = Guid.NewGuid();
-    private static readonly RagDocument DocLegacy = new() { CustomerId = null };
-    private static readonly RagDocument DocShared1 = new() { CustomerId = 1, RelatedAccountId = null };
-    private static readonly RagDocument DocAccount1 = new() { CustomerId = 1, RelatedAccountId = AccountA };
-    private static readonly RagDocument DocShared2 = new() { CustomerId = 2, RelatedAccountId = null };
-    private static readonly RagDocument[] AllDocs = [DocLegacy, DocShared1, DocAccount1, DocShared2];
+    private static readonly RagDocument DocShared1 = new() { WorkspaceId = 1, RelatedAccountId = null };
+    private static readonly RagDocument DocAccount1 = new() { WorkspaceId = 1, RelatedAccountId = AccountA };
+    private static readonly RagDocument DocShared2 = new() { WorkspaceId = 2, RelatedAccountId = null };
+    private static readonly RagDocument[] AllDocs = [DocShared1, DocAccount1, DocShared2];
 
     private static List<RagDocument> AddressableDocs(DataScope scope)
         => AllDocs.AsQueryable().Where(scope.AddressableDocuments()).ToList();
 
     [Fact]
-    public void An_admin_who_picked_a_customer_or_account_can_still_rebuild_or_delete_any_document()
+    public void An_admin_can_rebuild_or_delete_any_document_whatever_the_panel_has_picked()
     {
-        AssertSeq(AllDocs, AddressableDocs(new DataScope(2, null, true)));
-        AssertSeq(AllDocs, AddressableDocs(new DataScope(1, AccountA, true)));
+        AssertSeq(AllDocs, AddressableDocs(new DataScope(2, null, true, 2)));
+        AssertSeq(AllDocs, AddressableDocs(new DataScope(1, AccountA, true, 1)));
         AssertSeq(AllDocs, AddressableDocs(new DataScope(null, null, true)));
     }
 
     [Fact]
     public void A_customer_keeps_the_narrow_document_rule_by_id()
     {
-        AssertSeq([DocShared1], AddressableDocs(new DataScope(1, null, false)));
-        AssertSeq([DocAccount1], AddressableDocs(new DataScope(1, AccountA, false)));
-        AssertSeq([DocShared2], AddressableDocs(new DataScope(2, null, false)));
+        AssertSeq([DocShared1], AddressableDocs(new DataScope(1, null, false, 1)));
+        AssertSeq([DocAccount1], AddressableDocs(new DataScope(1, AccountA, false, 1)));
+        AssertSeq([DocShared2], AddressableDocs(new DataScope(2, null, false, 2)));
+        Assert.Empty(AddressableDocs(new DataScope(null, null, false)));
     }
 
     [Fact]
-    public void Document_and_instruction_dtos_carry_the_owner_customer_and_its_name()
+    public void Document_and_instruction_dtos_carry_their_workspace_and_its_name()
     {
-        var instruction = new RagInstructionDto { CustomerId = 5, CustomerName = "Acme" };
-        var document = new RagDocumentDto { CustomerId = 5, CustomerName = "Acme" };
+        var instruction = new RagInstructionDto { WorkspaceId = 3, WorkspaceName = "Banks", CustomerId = 5, CustomerName = "Acme" };
+        var document = new RagDocumentDto { WorkspaceId = 3, WorkspaceName = "Banks" };
 
+        Assert.Equal("Banks", instruction.WorkspaceName);
         Assert.Equal("Acme", instruction.CustomerName);
-        Assert.Equal(5, document.CustomerId);
-        Assert.Null(new RagDocumentDto().CustomerName);
+        Assert.Equal(3, document.WorkspaceId);
+        Assert.Equal("Banks", document.WorkspaceName);
+        Assert.Null(new RagDocumentDto().WorkspaceName);
+        Assert.Null(new RagInstructionDto().CustomerId);
     }
 
-    // ---------- moving an instruction or a document to another customer ----------
+    // ---------- moving an instruction or a document to another owner (workspace / customer) ----------
 
     [Fact]
     public void Not_asking_for_a_customer_keeps_the_owner_for_everyone()
@@ -160,10 +160,12 @@ public class RagInstructionTests
     }
 
     [Fact]
-    public void The_update_commands_keep_the_owner_unless_a_customer_is_sent()
+    public void The_update_commands_keep_the_owner_unless_one_is_sent()
     {
+        Assert.Null(new UpdateRagInstructionCommand().WorkspaceId);
         Assert.Null(new UpdateRagInstructionCommand().CustomerId);
-        Assert.Null(new UpdateRagDocumentCommand().CustomerId);
+        Assert.False(new UpdateRagInstructionCommand().WorkspaceWide);
+        Assert.Null(new UpdateRagDocumentCommand().WorkspaceId);
         Assert.Null(new UpdateRagDocumentCommand().DocType);
     }
 
@@ -178,7 +180,7 @@ public class RagInstructionTests
     }
 
     [Fact]
-    public void Both_pages_let_the_admin_change_the_customer_of_an_existing_record_inside_the_form()
+    public void Both_pages_choose_the_workspace_inside_the_form_for_new_and_existing_records()
     {
         var instructions = RepoFile("SiloAI.UI", "Pages", "RagInstructions.razor");
         var knowledge = RepoFile("SiloAI.UI", "Pages", "Knowledge.razor");
@@ -189,12 +191,21 @@ public class RagInstructionTests
         var knowledgePage = File.ReadAllText(knowledge);
 
         var form = instructionsPage.IndexOf("id=\"instruction-form\"", StringComparison.Ordinal);
-        var select = instructionsPage.IndexOf("<CustomerSelect", StringComparison.Ordinal);
+        var workspace = instructionsPage.IndexOf("<WorkspaceSelect", StringComparison.Ordinal);
+        var customer = instructionsPage.IndexOf("<CustomerSelect", StringComparison.Ordinal);
         var modal = instructionsPage.IndexOf("<Modal ", StringComparison.Ordinal);
 
-        Assert.True(form >= 0 && select > form && select < modal, "The instruction's customer field must be inside the form.");
+        Assert.True(form >= 0 && workspace > form && workspace < modal, "The instruction's workspace field must be inside the form.");
+        Assert.True(customer > form && customer < modal, "The instruction's optional customer field must be inside the form.");
+        Assert.Contains("WorkspaceId=\"@_workspaceId\"", instructionsPage);
+
+        var knowledgeForm = knowledgePage.IndexOf("card-ai", StringComparison.Ordinal);
+        var knowledgeWorkspace = knowledgePage.IndexOf("<WorkspaceSelect", StringComparison.Ordinal);
+        var knowledgeModal = knowledgePage.IndexOf("<Modal ", StringComparison.Ordinal);
+
+        Assert.True(knowledgeForm >= 0 && knowledgeWorkspace > knowledgeForm && knowledgeWorkspace < knowledgeModal,
+            "The document's workspace field must be inside the form.");
         Assert.Contains("StartEditAsync", knowledgePage);
-        Assert.Contains("<CustomerSelect", knowledgePage);
         Assert.Contains("UpdateAsync", knowledgePage);
     }
 
@@ -351,25 +362,7 @@ public class RagInstructionTests
     }
 
     [Fact]
-    public void The_customer_picker_is_part_of_the_instruction_form()
-    {
-        var path = RepoFile("SiloAI.UI", "Pages", "RagInstructions.razor");
-
-        if (path is null) return;
-
-        var page = File.ReadAllText(path);
-
-        var form = page.IndexOf("id=\"instruction-form\"", StringComparison.Ordinal);
-        var picker = page.IndexOf("<DataScopePicker", StringComparison.Ordinal);
-        var firstGrid = page.IndexOf("<TelerikGrid", StringComparison.Ordinal);
-
-        Assert.True(form >= 0 && picker > form, "The customer picker must be inside the form card, not above it.");
-        Assert.True(picker < firstGrid, "The picker belongs to the form, which comes before the list.");
-        Assert.Contains("Embedded=\"true\"", page);
-    }
-
-    [Fact]
-    public void The_instruction_list_is_a_modal_opened_from_the_form_and_shows_the_customer_name()
+    public void The_instruction_list_is_a_modal_opened_from_the_form_and_shows_workspace_and_customer()
     {
         var path = RepoFile("SiloAI.UI", "Pages", "RagInstructions.razor");
 
@@ -382,12 +375,14 @@ public class RagInstructionTests
 
         Assert.True(modal >= 0 && grid > modal, "The instruction grid must live inside the modal.");
         Assert.Contains("OpenInstructionsModal", page);
+        Assert.Contains("nameof(RagInstructionDto.WorkspaceName)", page);
         Assert.Contains("nameof(RagInstructionDto.CustomerId)", page);
+        Assert.Contains("Title=\"فضای کار\"", page);
         Assert.Contains("Title=\"مشتری\"", page);
     }
 
     [Fact]
-    public void The_knowledge_page_has_the_customer_picker_inside_its_form_and_a_customer_column()
+    public void The_knowledge_file_list_shows_the_workspace_and_no_customer_picker_is_left()
     {
         var path = RepoFile("SiloAI.UI", "Pages", "Knowledge.razor");
 
@@ -395,13 +390,8 @@ public class RagInstructionTests
 
         var page = File.ReadAllText(path);
 
-        var form = page.IndexOf("card-ai", StringComparison.Ordinal);
-        var picker = page.IndexOf("<DataScopePicker", StringComparison.Ordinal);
-        var modal = page.IndexOf("<Modal ", StringComparison.Ordinal);
-
-        Assert.True(form >= 0 && picker > form, "The customer picker must be inside the upload form card.");
-        Assert.True(picker < modal, "The picker belongs to the form, which comes before the file list.");
-        Assert.Contains("Embedded=\"true\"", page);
-        Assert.Contains("nameof(RagDocumentDto.CustomerName)", page);
+        Assert.Contains("nameof(RagDocumentDto.WorkspaceName)", page);
+        Assert.Contains("Title=\"فضای کار\"", page);
+        Assert.DoesNotContain("<DataScopePicker", page);
     }
 }

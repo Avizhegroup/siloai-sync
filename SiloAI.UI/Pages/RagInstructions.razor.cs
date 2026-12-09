@@ -67,21 +67,37 @@ public partial class RagInstructions
 
     private Modal? ModalInstructions;
 
-    /// <summary>The customer of the instruction being edited; the admin may move it to another one.</summary>
-    private int? _editingCustomerId;
+    /// <summary>The workspace of the instruction: where a new one is created, or the one an edited one is moved to.</summary>
+    private int? _workspaceId;
 
-    private const string SharedCustomerText = "مشترک (بدون مشتری)";
+    /// <summary>The one customer the instruction is limited to; null = every customer of the workspace.</summary>
+    private int? _customerId;
 
     protected override async Task OnInitializedAsync()
     {
+        // Instructions belong to workspaces and are chosen in the form: drop a customer / related
+        // account left over from the Chat page so it can never leak into a request through the headers.
+        ApiClient.CustomerId = null;
+        ApiClient.RelatedAccountId = null;
+
         await LoadInstructionsAsync();
     }
 
-    /// <summary>The owner's name as the API reports it; a legacy instruction has none.</summary>
+    /// <summary>The customer an instruction is limited to, as the API reports its name.</summary>
     private static string CustomerLabel(RagInstructionDto instruction)
-        => instruction.CustomerId is null
-            ? SharedCustomerText
-            : (string.IsNullOrWhiteSpace(instruction.CustomerName) ? $"#{instruction.CustomerId}" : instruction.CustomerName);
+        => string.IsNullOrWhiteSpace(instruction.CustomerName) ? $"#{instruction.CustomerId}" : instruction.CustomerName;
+
+    /// <summary>Another workspace: the chosen customer must belong to it, so the choice is cleared.</summary>
+    private void OnWorkspaceChanged(int? workspaceId)
+    {
+        if (_workspaceId == workspaceId)
+        {
+            return;
+        }
+
+        _workspaceId = workspaceId;
+        _customerId = null;
+    }
 
     private async Task OpenInstructionsModal()
     {
@@ -113,9 +129,6 @@ public partial class RagInstructions
         }
     }
 
-    /// <summary>The admin picked another customer: show that customer's instructions (what was typed stays).</summary>
-    private async Task OnScopeChangedAsync() => await LoadInstructionsAsync();
-
     private async Task OnFileSelected(InputFileChangeEventArgs args)
     {
         try
@@ -138,7 +151,9 @@ public partial class RagInstructions
     {
         EditingId = instruction.Id;
 
-        _editingCustomerId = instruction.CustomerId;
+        _workspaceId = instruction.WorkspaceId;
+
+        _customerId = instruction.CustomerId;
 
         _selectedFileName = null;
 
@@ -171,7 +186,7 @@ public partial class RagInstructions
     {
         EditingId = null;
 
-        _editingCustomerId = null;
+        _customerId = null;
 
         _selectedFileName = null;
 
@@ -188,10 +203,10 @@ public partial class RagInstructions
             return;
         }
 
-        // Instructions are customer-wide: a new one needs a customer (see DataScopePicker).
-        if (EditingId is null && ApiClient.CustomerId is null)
+        // Every instruction belongs to a workspace (and optionally to one customer of it).
+        if (_workspaceId is null)
         {
-            Notification.Show("ابتدا یک مشتری انتخاب کنید؛ هر دستورالعمل باید متعلق به یک مشتری باشد.", "warning");
+            Notification.Show("ابتدا یک فضای کار انتخاب کنید؛ هر دستورالعمل باید متعلق به یک فضای کار باشد.", "warning");
             return;
         }
 
@@ -207,6 +222,8 @@ public partial class RagInstructions
             {
                 response = await ApiClient.PostAsJsonAsync("api/rag/instructions", new CreateRagInstructionCommand
                 {
+                    WorkspaceId = _workspaceId,
+                    CustomerId = _customerId,
                     DocType = Request.DocType,
                     Key = RagInstructionRules.NormalizeOptional(Request.Key),
                     Category = RagInstructionRules.NormalizeOptional(Request.Category),
@@ -219,7 +236,9 @@ public partial class RagInstructions
             {
                 response = await ApiClient.PutAsJsonAsync($"api/rag/instructions/{EditingId}", new UpdateRagInstructionCommand
                 {
-                    CustomerId = _editingCustomerId,
+                    WorkspaceId = _workspaceId,
+                    CustomerId = _customerId,
+                    WorkspaceWide = _customerId is null,
                     DocType = Request.DocType,
                     Key = RagInstructionRules.NormalizeOptional(Request.Key),
                     Category = RagInstructionRules.NormalizeOptional(Request.Category),

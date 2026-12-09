@@ -5,6 +5,7 @@ public class AiApiContext(DbContextOptions<AiApiContext> options) : DbContext(op
     public DbSet<AiApiKey> AiApiKeys { get; set; }
     public DbSet<AiAdminUser> AiAdminUsers { get; set; }
     public DbSet<Customer> Customers { get; set; }
+    public DbSet<Workspace> Workspaces { get; set; }
     public DbSet<AiConversation> AiConversations { get; set; }
     public DbSet<RagDocument> RagDocuments { get; set; }
     public DbSet<RagDocumentChunk> RagDocumentChunks { get; set; }
@@ -22,16 +23,31 @@ public class AiApiContext(DbContextOptions<AiApiContext> options) : DbContext(op
     {
         base.OnModelCreating(modelBuilder);
 
+        modelBuilder.Entity<Workspace>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => x.Name).IsUnique().HasDatabaseName("UX_tbl_AiWorkspaces_fld_Name");
+        });
+
+        modelBuilder.Entity<Customer>(b =>
+        {
+            b.HasIndex(x => x.WorkspaceId).HasDatabaseName("IX_tbl_AiCustomers_fld_WorkspaceId");
+            b.HasOne(x => x.Workspace)
+                .WithMany(w => w.Customers)
+                .HasForeignKey(x => x.WorkspaceId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<RagDocument>(b =>
         {
             b.HasKey(x => x.Id);
             b.HasIndex(x => x.FileHash).HasDatabaseName("IX_tbl_RagDocuments_fld_FileHash");
             b.HasIndex(x => x.Category).HasDatabaseName("IX_tbl_RagDocuments_fld_Category");
             b.HasIndex(x => x.DocType).HasDatabaseName("IX_tbl_RagDocuments_fld_DocType");
-            b.HasIndex(x => new { x.CustomerId, x.RelatedAccountId }).HasDatabaseName("IX_tbl_RagDocuments_fld_CustomerId_fld_RelatedAccountId");
-            b.HasOne(x => x.Customer)
+            b.HasIndex(x => new { x.WorkspaceId, x.RelatedAccountId }).HasDatabaseName("IX_tbl_RagDocuments_fld_WorkspaceId_fld_RelatedAccountId");
+            b.HasOne(x => x.Workspace)
                 .WithMany()
-                .HasForeignKey(x => x.CustomerId)
+                .HasForeignKey(x => x.WorkspaceId)
                 .OnDelete(DeleteBehavior.Restrict);
             b.HasOne(x => x.RelatedAccount)
                 .WithMany()
@@ -57,6 +73,11 @@ public class AiApiContext(DbContextOptions<AiApiContext> options) : DbContext(op
             b.HasIndex(x => x.DocType).HasDatabaseName("IX_tbl_RagInstructions_fld_DocType");
             b.HasIndex(x => x.Category).HasDatabaseName("IX_tbl_RagInstructions_fld_Category");
             b.HasIndex(x => x.CustomerId).HasDatabaseName("IX_tbl_RagInstructions_fld_CustomerId");
+            b.HasIndex(x => x.WorkspaceId).HasDatabaseName("IX_tbl_RagInstructions_fld_WorkspaceId");
+            b.HasOne(x => x.Workspace)
+                .WithMany()
+                .HasForeignKey(x => x.WorkspaceId)
+                .OnDelete(DeleteBehavior.Restrict);
             b.HasOne(x => x.Customer)
                 .WithMany()
                 .HasForeignKey(x => x.CustomerId)

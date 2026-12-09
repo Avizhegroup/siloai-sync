@@ -355,7 +355,14 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("bit")
                         .HasColumnName("fld_StopOnInsufficientCredit");
 
+                    b.Property<int>("WorkspaceId")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_WorkspaceId");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("WorkspaceId")
+                        .HasDatabaseName("IX_tbl_AiCustomers_fld_WorkspaceId");
 
                     b.ToTable("tbl_AiCustomers");
                 });
@@ -556,10 +563,6 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("nvarchar(100)")
                         .HasColumnName("fld_CreatorUserId");
 
-                    b.Property<int?>("CustomerId")
-                        .HasColumnType("int")
-                        .HasColumnName("fld_CustomerId");
-
                     b.Property<string>("DocType")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -622,6 +625,10 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("fld_RelatedAccountId");
 
+                    b.Property<int>("WorkspaceId")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_WorkspaceId");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Category")
@@ -633,8 +640,8 @@ namespace SiloAI.Domains.Migrations
                     b.HasIndex("FileHash")
                         .HasDatabaseName("IX_tbl_RagDocuments_fld_FileHash");
 
-                    b.HasIndex("CustomerId", "RelatedAccountId")
-                        .HasDatabaseName("IX_tbl_RagDocuments_fld_CustomerId_fld_RelatedAccountId");
+                    b.HasIndex("WorkspaceId", "RelatedAccountId")
+                        .HasDatabaseName("IX_tbl_RagDocuments_fld_WorkspaceId_fld_RelatedAccountId");
 
                     b.HasIndex("RelatedAccountId");
 
@@ -669,9 +676,9 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("int")
                         .HasColumnName("fld_TokenCount");
 
-                    b.Property<int>("CustomerId")
+                    b.Property<int>("WorkspaceId")
                         .HasColumnType("int")
-                        .HasColumnName("fld_CustomerId");
+                        .HasColumnName("fld_WorkspaceId");
 
                     b.Property<Guid>("RelatedAccountId")
                         .HasColumnType("uniqueidentifier")
@@ -753,6 +760,10 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("nvarchar(1000)")
                         .HasColumnName("fld_Tags");
 
+                    b.Property<int>("WorkspaceId")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_WorkspaceId");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Category")
@@ -763,6 +774,9 @@ namespace SiloAI.Domains.Migrations
 
                     b.HasIndex("CustomerId")
                         .HasDatabaseName("IX_tbl_RagInstructions_fld_CustomerId");
+
+                    b.HasIndex("WorkspaceId")
+                        .HasDatabaseName("IX_tbl_RagInstructions_fld_WorkspaceId");
 
                     b.ToTable("tbl_RagInstructions");
                 });
@@ -858,6 +872,39 @@ namespace SiloAI.Domains.Migrations
                     b.ToTable("tbl_UsageRecords");
                 });
 
+            modelBuilder.Entity("SiloAI.Domains.Workspace", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("fld_Id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fld_CreatedAt");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("fld_Description");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("fld_Name");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("UX_tbl_AiWorkspaces_fld_Name");
+
+                    b.ToTable("tbl_AiWorkspaces");
+                });
+
             modelBuilder.Entity("SiloAI.Domains.CustomerRelatedAccount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -946,19 +993,20 @@ namespace SiloAI.Domains.Migrations
 
             modelBuilder.Entity("SiloAI.Domains.RagDocument", b =>
                 {
-                    b.HasOne("SiloAI.Domains.Customer", "Customer")
-                        .WithMany()
-                        .HasForeignKey("CustomerId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("SiloAI.Domains.CustomerRelatedAccount", "RelatedAccount")
                         .WithMany()
                         .HasForeignKey("RelatedAccountId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.Navigation("Customer");
+                    b.HasOne("SiloAI.Domains.Workspace", "Workspace")
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("RelatedAccount");
+
+                    b.Navigation("Workspace");
                 });
 
             modelBuilder.Entity("SiloAI.Domains.RagDocumentChunk", b =>
@@ -979,7 +1027,15 @@ namespace SiloAI.Domains.Migrations
                         .HasForeignKey("CustomerId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("SiloAI.Domains.Workspace", "Workspace")
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Customer");
+
+                    b.Navigation("Workspace");
                 });
 
             modelBuilder.Entity("SiloAI.Domains.UsageRecord", b =>
@@ -1004,6 +1060,17 @@ namespace SiloAI.Domains.Migrations
                     b.Navigation("Customer");
                 });
 
+            modelBuilder.Entity("SiloAI.Domains.Customer", b =>
+                {
+                    b.HasOne("SiloAI.Domains.Workspace", "Workspace")
+                        .WithMany("Customers")
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Workspace");
+                });
+
             modelBuilder.Entity("SiloAI.Domains.AiModel", b =>
                 {
                     b.Navigation("Assignments");
@@ -1026,6 +1093,11 @@ namespace SiloAI.Domains.Migrations
             modelBuilder.Entity("SiloAI.Domains.RagDocument", b =>
                 {
                     b.Navigation("Chunks");
+                });
+
+            modelBuilder.Entity("SiloAI.Domains.Workspace", b =>
+                {
+                    b.Navigation("Customers");
                 });
 #pragma warning restore 612, 618
         }

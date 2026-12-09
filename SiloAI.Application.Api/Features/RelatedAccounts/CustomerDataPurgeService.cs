@@ -5,8 +5,8 @@ using SiloAI.Domains;
 namespace SiloAI.Application.Api.Features;
 
 /// <summary>
-/// Removes the RAG data a customer owns (documents with their chunks, instructions, related
-/// accounts) in batches so locks stay short. Used when a customer is deleted. Usage and ledger rows
+/// Removes the RAG data a customer owns (the documents private to its related accounts with their
+/// chunks, the instructions limited to it, its related accounts; workspace documents stay) in batches so locks stay short. Used when a customer is deleted. Usage and ledger rows
 /// are financial records and are not touched here.
 /// </summary>
 public interface ICustomerDataPurgeService
@@ -20,10 +20,17 @@ public sealed class CustomerDataPurgeService(AiApiContext context) : ICustomerDa
 
     public async Task PurgeAsync(int customerId, CancellationToken cancellationToken)
     {
-        while (true)
+        // Documents belong to the workspace and stay; only the ones private to this customer's related
+        // accounts go with the customer (the accounts are about to be removed).
+        var accountIds = await context.CustomerRelatedAccounts
+            .Where(a => a.CustomerId == customerId)
+            .Select(a => a.Id)
+            .ToListAsync(cancellationToken);
+
+        while (accountIds.Count > 0)
         {
             var ids = await context.RagDocuments
-                .Where(d => d.CustomerId == customerId)
+                .Where(d => d.RelatedAccountId != null && accountIds.Contains(d.RelatedAccountId.Value))
                 .Select(d => d.Id)
                 .Take(BatchSize)
                 .ToListAsync(cancellationToken);
@@ -41,6 +48,7 @@ public sealed class CustomerDataPurgeService(AiApiContext context) : ICustomerDa
                 .ExecuteDeleteAsync(cancellationToken);
         }
 
+        // Instructions limited to this customer go too; the workspace-wide ones are not its own.
         await context.RagInstructions
             .Where(i => i.CustomerId == customerId)
             .ExecuteDeleteAsync(cancellationToken);

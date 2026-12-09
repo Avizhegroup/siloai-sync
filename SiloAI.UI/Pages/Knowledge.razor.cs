@@ -30,8 +30,8 @@ public partial class Knowledge
     /// <summary>The document being edited (null = the form uploads a new file).</summary>
     public RagDocumentDto? _editingDocument;
 
-    /// <summary>The customer the edited document is moved to (admin only); starts as its current one.</summary>
-    public int? _editingCustomerId;
+    /// <summary>The workspace of the document: where a new file is uploaded, or the one an edited document is moved to.</summary>
+    public int? _workspaceId;
 
     public List<RagDocTypeItem> DocTypes { get; } =
 [
@@ -65,6 +65,11 @@ public partial class Knowledge
 
     protected override async Task OnInitializedAsync()
     {
+        // Documents belong to workspaces and are chosen in the form: drop a customer / related account
+        // left over from the Chat page so it can never leak into an upload through the request headers.
+        ApiClient.CustomerId = null;
+        ApiClient.RelatedAccountId = null;
+
         await LoadDocumentsAsync();
     }
 
@@ -103,7 +108,7 @@ public partial class Knowledge
     private async Task StartEditAsync(RagDocumentDto document)
     {
         _editingDocument = document;
-        _editingCustomerId = document.CustomerId;
+        _workspaceId = document.WorkspaceId;
         _docType = document.DocType;
         _key = document.Key ?? string.Empty;
         _category = document.Category ?? string.Empty;
@@ -121,7 +126,7 @@ public partial class Knowledge
     private void CancelEdit()
     {
         _editingDocument = null;
-        _editingCustomerId = null;
+        _workspaceId = null;
         _docType = RagDocType.GeneralChat;
         _key = string.Empty;
         _category = string.Empty;
@@ -149,7 +154,7 @@ public partial class Knowledge
         {
             var response = await ApiClient.PutAsJsonAsync($"api/rag/documents/{_editingDocument.Id}", new UpdateRagDocumentCommand
             {
-                CustomerId = _editingCustomerId,
+                WorkspaceId = _workspaceId,
                 DocType = _docType,
                 Key = RagInstructionRules.NormalizeOptional(_key),
                 Category = RagInstructionRules.NormalizeOptional(_category),
@@ -190,10 +195,10 @@ public partial class Knowledge
             return;
         }
 
-        // Every document belongs to a customer: the admin picks one first (see DataScopePicker).
-        if (ApiClient.CustomerId is null)
+        // Every document belongs to a workspace: the admin picks it in the form.
+        if (_workspaceId is null)
         {
-            Notification.Show("ابتدا یک مشتری انتخاب کنید؛ هر سند باید متعلق به یک مشتری باشد.", "warning");
+            Notification.Show("ابتدا یک فضای کار انتخاب کنید؛ هر سند باید متعلق به یک فضای کار باشد.", "warning");
             return;
         }
 
@@ -212,6 +217,8 @@ public partial class Knowledge
                         : _selectedFile.ContentType);
 
         content.Add(fileContent, "file", _selectedFile.Name);
+
+        content.Add(new StringContent(_workspaceId.Value.ToString()), "workspaceId");
 
         content.Add(new StringContent(_docType.ToString()), "docType");
 

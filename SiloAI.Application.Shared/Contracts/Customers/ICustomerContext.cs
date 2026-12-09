@@ -25,11 +25,17 @@ public interface ICustomerContext
     /// </summary>
     Guid? RelatedAccountId => null;
 
+    /// <summary>
+    /// The workspace of <see cref="DataCustomerId"/> (null when there is no customer). Resolved from
+    /// the database by the related-account filter, never taken from the client.
+    /// </summary>
+    int? WorkspaceId => null;
+
     /// <summary>An admin user (JWT), as opposed to a customer's API key.</summary>
     bool IsAdmin => !CustomerId.HasValue;
 
     /// <summary>What this request may see and change in the RAG data (see <see cref="DataScope"/>).</summary>
-    DataScope DataScope => new(DataCustomerId, RelatedAccountId, IsAdmin);
+    DataScope DataScope => new(DataCustomerId, RelatedAccountId, IsAdmin, WorkspaceId);
 
     /// <summary>True when the caller is a customer (API key / customer token) rather than an admin.</summary>
     bool IsCustomer => CustomerId.HasValue;
@@ -65,7 +71,8 @@ public sealed record CallerIdentity(
     string Username,
     Guid? RelatedAccountId = null,
     int? DataCustomerId = null,
-    bool IsAdmin = true)
+    bool IsAdmin = true,
+    int? WorkspaceId = null)
 {
     public const string CustomerIdClaim = "CustomerId";
 
@@ -104,12 +111,14 @@ public sealed record CallerIdentity(
 
         var isAdmin = !customerId.HasValue && !isApiKey;
 
+        int? workspaceId = int.TryParse(Claim(RelatedAccountClaims.ResolvedWorkspaceId), out var ws) && ws > 0 ? ws : null;
+
         // A customer's conversations are owned per (customer, related account), so two users of one
         // platform never share a conversation owner.
         if (customerId.HasValue && relatedAccountId.HasValue)
             ownerId = $"customer:{customerId.Value}:acct:{relatedAccountId.Value:N}";
 
-        return new CallerIdentity(customerId, ownerId, username, relatedAccountId, dataCustomerId, isAdmin);
+        return new CallerIdentity(customerId, ownerId, username, relatedAccountId, dataCustomerId, isAdmin, workspaceId);
     }
 }
 

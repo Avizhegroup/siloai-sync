@@ -8,6 +8,7 @@ public class UpdateCustomerCommand : UpdateCustomerRequest, IRequest<CustomerDto
     {
         Id = id,
         Name = request.Name,
+        WorkspaceId = request.WorkspaceId,
         StopOnInsufficientCredit = request.StopOnInsufficientCredit,
         Multiplier = request.Multiplier
     };

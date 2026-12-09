@@ -83,7 +83,7 @@ public class RagIndexingService(
                 Id = Guid.NewGuid(),
                 DocumentId = document.Id,
                 // Copied from the document so the vector search can filter on the chunk itself.
-                CustomerId = CustomerRelatedAccountDefaults.ChunkCustomerKey(document.CustomerId),
+                WorkspaceId = document.WorkspaceId,
                 RelatedAccountId = CustomerRelatedAccountDefaults.ChunkAccountKey(document.RelatedAccountId),
                 ChunkIndex = c.Index,
                 Content = c.Content,
