@@ -38,6 +38,11 @@ public static partial class Program
 
         services.AddScoped<SiloAI.Agent.ImageGeneration.IImageGenerationAgentService, SiloAI.Agent.ImageGeneration.ImageGenerationAgentService>();
 
+        services.AddScoped<SiloAI.Agent.VideoGeneration.IVideoBackend, SiloAI.Agent.VideoGeneration.HttpVideoBackend>();
+
+        services.Configure<SiloAI.Application.Api.Services.VideoGenerationOptions>(
+            configuration.GetSection(SiloAI.Application.Api.Services.VideoGenerationOptions.SectionName));
+
         services.AddSingleton<ChatAgentCache>();
 
         services.AddScoped<AiCostCalculator>();

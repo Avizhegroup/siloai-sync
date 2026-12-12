@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SiloAI.Application.Api.Services;
 using SiloAI.Application.Shared;
 using SiloAI.Application.Shared.Features;
 using SiloAI.Domains;
@@ -6,7 +7,7 @@ namespace SiloAI.Application.Api.Features;
 
 /// <summary>
 /// Removes the RAG data a customer owns (the documents private to its related accounts with their
-/// chunks, the instructions limited to it, its related accounts; workspace documents stay) in batches so locks stay short. Used when a customer is deleted. Usage and ledger rows
+/// chunks, the instructions limited to it, its related accounts and its video jobs with their files; workspace documents stay) in batches so locks stay short. Used when a customer is deleted. Usage and ledger rows
 /// are financial records and are not touched here.
 /// </summary>
 public interface ICustomerDataPurgeService
@@ -14,7 +15,7 @@ public interface ICustomerDataPurgeService
     Task PurgeAsync(int customerId, CancellationToken cancellationToken);
 }
 
-public sealed class CustomerDataPurgeService(AiApiContext context) : ICustomerDataPurgeService
+public sealed class CustomerDataPurgeService(AiApiContext context, IVideoFileStore videoStore) : ICustomerDataPurgeService
 {
     private const int BatchSize = 500;
 
@@ -55,6 +56,23 @@ public sealed class CustomerDataPurgeService(AiApiContext context) : ICustomerDa
 
         await context.CustomerRelatedAccounts
             .Where(a => a.CustomerId == customerId)
+            .ExecuteDeleteAsync(cancellationToken);
+
+        // The customer's video jobs go with their files (inputs and finished videos).
+        var jobs = await context.VideoGenerationJobs
+            .Where(j => j.CustomerId == customerId)
+            .Select(j => new { j.Id, j.OutputFile, j.InputImageFile, j.InputVideoFile })
+            .ToListAsync(cancellationToken);
+
+        foreach (var job in jobs)
+        {
+            videoStore.Delete(job.OutputFile);
+            videoStore.Delete(job.InputImageFile);
+            videoStore.Delete(job.InputVideoFile);
+        }
+
+        await context.VideoGenerationJobs
+            .Where(j => j.CustomerId == customerId)
             .ExecuteDeleteAsync(cancellationToken);
     }
 }

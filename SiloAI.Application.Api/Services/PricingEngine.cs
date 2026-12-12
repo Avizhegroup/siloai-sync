@@ -44,7 +44,8 @@ public class PricingEngine(AiApiContext dbContext) : IPricingEngine
             .Where(x => x.Id == aiModelId)
             .Select(x => new ModelPriceList(
                 x.InputPricePerMillionTokens, x.OutputPricePerMillionTokens, x.CachedInputPricePerMillionTokens,
-                x.PricePerImageUsd, x.PricePerAudioMinuteUsd, x.PricePerMillionCharactersUsd))
+                x.PricePerImageUsd, x.PricePerAudioMinuteUsd, x.PricePerMillionCharactersUsd,
+                x.PricePerVideoSecondUsd))
             .FirstOrDefaultAsync(cancellationToken);
 
         if (modelPricing is null)

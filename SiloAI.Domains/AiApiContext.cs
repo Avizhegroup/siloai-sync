@@ -6,6 +6,7 @@ public class AiApiContext(DbContextOptions<AiApiContext> options) : DbContext(op
     public DbSet<AiAdminUser> AiAdminUsers { get; set; }
     public DbSet<Customer> Customers { get; set; }
     public DbSet<Workspace> Workspaces { get; set; }
+    public DbSet<VideoGenerationJob> VideoGenerationJobs { get; set; }
     public DbSet<AiConversation> AiConversations { get; set; }
     public DbSet<RagDocument> RagDocuments { get; set; }
     public DbSet<RagDocumentChunk> RagDocumentChunks { get; set; }
@@ -22,6 +23,12 @@ public class AiApiContext(DbContextOptions<AiApiContext> options) : DbContext(op
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<VideoGenerationJob>(b =>
+        {
+            b.HasIndex(x => x.Status).HasDatabaseName("IX_tbl_VideoGenerationJobs_fld_Status");
+            b.HasIndex(x => new { x.CustomerId, x.CreatedAt }).HasDatabaseName("IX_tbl_VideoGenerationJobs_fld_CustomerId_fld_CreatedAt");
+        });
 
         modelBuilder.Entity<Workspace>(b =>
         {

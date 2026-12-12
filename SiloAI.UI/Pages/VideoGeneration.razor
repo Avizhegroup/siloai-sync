@@ -1,0 +1,313 @@
+@page "/video-generation"
+@attribute [Authorize(Policy = UiPolicies.AdminOnly)]
+@implements IDisposable
+@using Microsoft.AspNetCore.Components.Forms
+@using Telerik.Blazor
+@using Telerik.Blazor.Components
+@using SiloAI.Shared.Tools
+
+<PageTitle>تولید ویدئو — پنل مدیریت هوش مصنوعی سیلو</PageTitle>
+
+<div class="imggen-page">
+    <div class="rag-settings">
+        <div class="rag-setting-title">
+            <div class="rag-setting-icon">
+                <i class="bi bi-camera-video"></i>
+            </div>
+            <div>
+                <div class="rag-setting-heading">تولید ویدئو</div>
+                <div class="rag-setting-description">
+                    متن درخواست و در صورت پشتیبانی مدل، تصویر یا ویدئوی مرجع به مدل داده می‌شود. ساخت ویدئو چند دقیقه طول می‌کشد؛
+                    درخواست در فهرست زیر ثبت می‌شود و پس از آماده شدن می‌توانید آن را ببینید و دانلود کنید.
+                </div>
+            </div>
+        </div>
+        @if (_options is not null)
+        {
+            <div class="rag-setting-fields">
+                <div class="rag-field">
+                    <label><i class="bi bi-cpu me-1"></i> مدل</label>
+                    <div class="fw-medium">@_options.ModelName</div>
+                </div>
+                <div class="rag-field">
+                    <label><i class="bi bi-cash-coin me-1"></i> قیمت هر ثانیه (دلار)</label>
+                    <div class="fw-medium mono" dir="ltr">@_options.PricePerVideoSecondUsd.ToString("0.####")</div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (_optionsError is not null)
+    {
+        <div class="alert alert-warning" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>@_optionsError
+        </div>
+    }
+
+    <div class="imggen-grid">
+        <div class="imggen-panel">
+            <label class="imggen-label"><i class="bi bi-chat-text me-1"></i> درخواست </label>
+            <TelerikTextArea @bind-Value="_prompt"
+                             Rows="6"
+                             Placeholder="ویدئوی مورد نظر خود را توضیح دهید: صحنه، حرکت دوربین، سبک..."
+                             Enabled="@(!_isSending && _options is not null)"
+                             Width="100%" />
+            <div class="form-text">@_prompt.Length / @VideoGenerationRules.MaxPromptLength</div>
+
+            @if (_options is not null)
+            {
+                <div class="row g-3 mt-1">
+                    <div class="col-md-6">
+                        <label class="imggen-label"><i class="bi bi-stopwatch me-1"></i> مدت (ثانیه) </label>
+                        <TelerikDropDownList Data="@_options.Durations"
+                                             TItem="int"
+                                             TValue="int"
+                                             @bind-Value="_seconds"
+                                             Enabled="@(!_isSending)"
+                                             Width="100%" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="imggen-label"><i class="bi bi-aspect-ratio me-1"></i> اندازه </label>
+                        <TelerikDropDownList Data="@_options.Sizes"
+                                             TItem="string"
+                                             TValue="string"
+                                             @bind-Value="_size"
+                                             Enabled="@(!_isSending)"
+                                             Width="100%" />
+                    </div>
+                </div>
+
+                @if (ModeOptions.Count > 1)
+                {
+                    <label class="imggen-label mt-3"><i class="bi bi-paperclip me-1"></i> ورودی مرجع (اختیاری) </label>
+                    <TelerikDropDownList Data="@ModeOptions"
+                                         TItem="ModeItem"
+                                         TValue="string"
+                                         TextField="@nameof(ModeItem.Text)"
+                                         ValueField="@nameof(ModeItem.Key)"
+                                         Value="@_mode"
+                                         ValueChanged="@((string key) => OnModeChanged(key))"
+                                         Enabled="@(!_isSending)"
+                                         Width="100%" />
+                }
+
+                @if (_mode == ModeImage)
+                {
+                    <label class="btn btn-outline-primary btn-sm px-4 mt-2 @(_isSending ? "disabled" : "")">
+                        <i class="bi bi-folder2-open me-1"></i> انتخاب تصویر
+                        <InputFile OnChange="OnImageSelected" class="d-none" accept=".png,.jpg,.jpeg,.webp" disabled="@_isSending" />
+                    </label>
+                    @if (_imageFile is not null)
+                    {
+                        <span class="ms-2 mono small" dir="ltr">@_imageFile.Name</span>
+                    }
+                    <div class="form-text">PNG، JPEG یا WebP، حداکثر @FormatMegabytes(_options.MaxImageBytes) مگابایت؛ تصویر به‌عنوان نقطه‌ی شروع/مرجع ویدئو استفاده می‌شود.</div>
+                }
+                else if (_mode == ModeVideo)
+                {
+                    <label class="btn btn-outline-primary btn-sm px-4 mt-2 @(_isSending ? "disabled" : "")">
+                        <i class="bi bi-folder2-open me-1"></i> انتخاب ویدئو
+                        <InputFile OnChange="OnVideoSelected" class="d-none" accept=".mp4,.webm,.mov" disabled="@_isSending" />
+                    </label>
+                    @if (_videoFile is not null)
+                    {
+                        <span class="ms-2 mono small" dir="ltr">@_videoFile.Name</span>
+                    }
+                    <div class="form-text">MP4، WebM یا MOV، حداکثر @FormatMegabytes(_options.MaxVideoBytes) مگابایت.</div>
+                }
+                else if (_mode == ModeRemix)
+                {
+                    <div class="mt-2">
+                        <TelerikDropDownList Data="@CompletedJobs"
+                                             TItem="VideoJobDto"
+                                             TValue="Guid?"
+                                             TextField="@nameof(VideoJobDto.Prompt)"
+                                             ValueField="@nameof(VideoJobDto.Id)"
+                                             @bind-Value="_sourceJobId"
+                                             DefaultText="یک ویدئوی ساخته‌شده را انتخاب کنید"
+                                             Enabled="@(!_isSending)"
+                                             Width="100%" />
+                    </div>
+                    <div class="form-text">متن درخواست، تغییری است که روی ویدئوی انتخاب‌شده اعمال می‌شود.</div>
+                }
+
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-4">
+                    <div class="text-muted small">
+                        هزینه‌ی تقریبی هر ویدئو:
+                        <span class="mono" dir="ltr">@EstimatedCostUsd.ToString("0.####")</span> دلار
+                        <span class="d-block">برای حساب مدیر، هزینه‌ای از اعتبار مشتری کسر نمی‌شود.</span>
+                    </div>
+                    <button type="button"
+                            class="btn btn-primary px-4"
+                            @onclick="SubmitAsync"
+                            disabled="@(_isSending || _options is null)">
+                        <i class="bi bi-camera-video me-1"></i>
+                        <span>ساخت ویدئو</span>
+                    </button>
+                </div>
+            }
+        </div>
+
+        <div class="imggen-panel">
+            <label class="imggen-label"><i class="bi bi-play-btn me-1"></i> نتیجه </label>
+            <div class="vidgen-stage @(_playingId is null ? "vidgen-stage-empty" : "")">
+                <video id="vidgen-player" class="vidgen-video @(_playingId is null ? "d-none" : "")" controls playsinline></video>
+                @if (_playingId is null)
+                {
+                    <div class="imggen-empty">
+                        <i class="bi bi-camera-video"></i>
+                        <div>ویدئوی ساخته‌شده اینجا نمایش داده می‌شود.</div>
+                    </div>
+                }
+            </div>
+            @if (PlayingJob is { } playing)
+            {
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+                    <div class="small text-muted">
+                        <span class="mono" dir="ltr">@playing.Seconds s · @playing.Size</span>
+                        @if (playing.OutputBytes is { } bytes)
+                        {
+                            <span class="mono ms-2" dir="ltr">@FormatMegabytes(bytes) MB</span>
+                        }
+                    </div>
+                    <button type="button"
+                            class="btn btn-outline-primary btn-sm"
+                            @onclick="() => DownloadAsync(playing)"
+                            disabled="@_isBusy">
+                        <i class="bi bi-download me-1"></i>
+                        دانلود ویدئو
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="card-ai mt-4">
+        <div class="card-ai-header">
+            <span>
+                <i class="bi bi-collection-play me-2"></i>
+                ویدئوهای ساخته‌شده
+                <span class="text-muted small ms-2">@_jobs.Count مورد</span>
+            </span>
+            <button type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    @onclick="LoadJobsAsync"
+                    disabled="@_isLoading">
+                <i class="bi bi-arrow-clockwise me-1"></i>
+                بارگذاری مجدد
+            </button>
+        </div>
+        <TelerikGrid Data="@_jobs"
+                     TItem="VideoJobDto"
+                     Class="grid-flush"
+                     Pageable="true"
+                     PageSize="10"
+                     Sortable="true"
+                     Resizable="true">
+            <GridColumns>
+                <GridColumn Field="@nameof(VideoJobDto.Prompt)" Title="درخواست" Width="300px">
+                    <Template Context="context">
+                        @{
+                            var row = (VideoJobDto)context;
+                        }
+                        <span title="@row.Prompt">@Shorten(row.Prompt, 80)</span>
+                        @if (row.SourceJobId is not null)
+                        {
+                            <span class="badge-neutral ms-1">ساخت مجدد</span>
+                        }
+                    </Template>
+                </GridColumn>
+                <GridColumn Field="@nameof(VideoJobDto.Status)" Title="وضعیت" Width="190px">
+                    <Template Context="context">
+                        @{
+                            var row = (VideoJobDto)context;
+                        }
+                        @switch (row.Status)
+                        {
+                            case VideoJobStatus.Queued:
+                                <span class="badge-neutral">در صف</span>
+                                break;
+                            case VideoJobStatus.InProgress:
+                                <span class="badge-accent">در حال ساخت @row.Progress%</span>
+                                break;
+                            case VideoJobStatus.Completed:
+                                <span class="badge-active">آماده</span>
+                                break;
+                            default:
+                                <span class="badge-revoked" title="@row.Error">ناموفق</span>
+                                break;
+                        }
+                    </Template>
+                </GridColumn>
+                <GridColumn Field="@nameof(VideoJobDto.Seconds)" Title="مدت / اندازه" Width="150px">
+                    <Template Context="context">
+                        @{
+                            var row = (VideoJobDto)context;
+                        }
+                        <span class="mono text-muted" dir="ltr">@row.Seconds s · @row.Size</span>
+                    </Template>
+                </GridColumn>
+                <GridColumn Field="@nameof(VideoJobDto.CreatedAt)" Title="تاریخ" Width="180px">
+                    <Template Context="context">
+                        @{
+                            var row = (VideoJobDto)context;
+                        }
+                        <span class="mono text-muted">@DateTimeTools.GetUnixPersianTime(row.CreatedAt).ToNormalPersianDateTime()</span>
+                    </Template>
+                </GridColumn>
+                <GridColumn Title="عملیات" Width="280px">
+                    <Template Context="context">
+                        @{
+                            var row = (VideoJobDto)context;
+                        }
+                        <div class="text-end">
+                            @if (row.HasVideo)
+                            {
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-primary me-1"
+                                        @onclick="() => PlayAsync(row)"
+                                        disabled="@_isBusy">
+                                    <i class="bi bi-play-fill me-1"></i>
+                                    نمایش
+                                </button>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-secondary me-1"
+                                        @onclick="() => DownloadAsync(row)"
+                                        disabled="@_isBusy">
+                                    <i class="bi bi-download me-1"></i>
+                                    دانلود
+                                </button>
+                            }
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-danger"
+                                    @onclick="() => DeleteAsync(row)"
+                                    disabled="@_isBusy">
+                                <i class="bi bi-trash me-1"></i>
+                                حذف
+                            </button>
+                        </div>
+                    </Template>
+                </GridColumn>
+            </GridColumns>
+            <NoDataTemplate>
+                <div class="text-center text-muted py-4">
+                    <i class="bi bi-camera-video me-2"></i>هنوز ویدئویی ساخته نشده است.
+                </div>
+            </NoDataTemplate>
+        </TelerikGrid>
+        @if (_jobs.Any(j => j.Status == VideoJobStatus.Failed && !string.IsNullOrWhiteSpace(j.Error)))
+        {
+            <div class="p-3 small text-muted border-top">
+                برای دیدن علت شکست یک درخواست، نشانگر ماوس را روی «ناموفق» ببرید.
+            </div>
+        }
+    </div>
+</div>
+
+@if (_isSending || _isLoading)
+{
+    <TelerikLoaderContainer LoaderPosition="@LoaderPosition.End"
+                            LoaderType="LoaderType.InfiniteSpinner"
+                            Text="@(_isSending ? "در حال ارسال درخواست..." : TextResources.APP_StringKeys_Loading)">
+    </TelerikLoaderContainer>
+}

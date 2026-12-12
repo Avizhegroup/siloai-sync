@@ -14,7 +14,15 @@ public enum AiModelKind
     SpeechToText = 4,
 
     /// <summary>Text-to-speech model with its own list of <see cref="AiModel.Voices"/> — assignable to <see cref="UsageFeature.TextToSpeech"/>.</summary>
-    TextToSpeech = 5
+    TextToSpeech = 5,
+
+    /// <summary>
+    /// Video-generation model (text prompt, optionally a reference image and/or a source video, in; a
+    /// video out) — assignable to <see cref="UsageFeature.VideoGeneration"/>. The model entry says which
+    /// inputs it accepts (<see cref="AiModel.SupportsImageInput"/>, <see cref="AiModel.SupportsVideoInput"/>),
+    /// which durations and sizes it offers and what a generated second costs.
+    /// </summary>
+    VideoGeneration = 6
 }
 
 /// <summary>
@@ -70,6 +78,14 @@ public class AiModel
     [Column("fld_SupportsVoiceOutput")]
     public bool SupportsVoiceOutput { get; set; }
 
+    /// <summary>Video-generation models: accepts a source video (to remix / continue) besides the prompt.</summary>
+    [Column("fld_SupportsVideoInput")]
+    public bool SupportsVideoInput { get; set; }
+
+    /// <summary>Video-generation models: produces a video (always true for the video kind).</summary>
+    [Column("fld_SupportsVideoOutput")]
+    public bool SupportsVideoOutput { get; set; }
+
     // --- Rag-model specific (null / false for Kind == Normal) ---
 
     /// <summary>
@@ -121,6 +137,20 @@ public class AiModel
     /// <summary>Text-to-speech models: USD price per 1,000,000 input characters synthesized.</summary>
     [Column("fld_PricePerMillionCharactersUsd", TypeName = "decimal(18,8)")]
     public decimal PricePerMillionCharactersUsd { get; set; }
+
+    /// <summary>Video-generation models: USD price per generated second of video.</summary>
+    [Column("fld_PricePerVideoSecondUsd", TypeName = "decimal(18,8)")]
+    public decimal PricePerVideoSecondUsd { get; set; }
+
+    /// <summary>Video-generation models: the durations (seconds) the model offers, comma separated, e.g. "4,8,12". Null = the standard list.</summary>
+    [Column("fld_VideoDurations")]
+    [StringLength(100)]
+    public string? VideoDurations { get; set; }
+
+    /// <summary>Video-generation models: the output sizes the model offers, comma separated, e.g. "1280x720,720x1280". Null = the standard list.</summary>
+    [Column("fld_VideoSizes")]
+    [StringLength(200)]
+    public string? VideoSizes { get; set; }
 
     /// <summary>Soft toggle — retire a model without breaking historical UsageRecords that reference it by name.</summary>
     [Column("fld_IsActive")]

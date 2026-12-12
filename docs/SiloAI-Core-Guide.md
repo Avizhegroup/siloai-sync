@@ -28,6 +28,7 @@ lets an **admin** operate it. It was created for the Silo WMS (warehouse managem
 | **Image OCR** | Reads cards / plates from images | `api/image/ocr` |
 | **Image generation** | Instructions + text + images in → generated image out (no RAG) | `api/image-generation` |
 | **Image analysis** | Instructions + optional text + images in → text out (no RAG) | `api/image-analysis` |
+| **Video generation** | Text prompt (+ reference image / video / remix, as the model entry allows) in → video out; asynchronous jobs, play and download | `api/video-generation*` |
 | **Speech** | Speech-to-text and text-to-speech (admin panel; voice chat for customers) | `api/speech/*`, `api/rag/chat/voice` |
 | **Billing** | Every model call is priced and debited from the customer's credit through an append-only ledger | `admin/financial/*` |
 | **Admin panel** | Blazor Server UI to manage workspaces, customers, API keys, models, pricing, knowledge, instructions | the `SiloAI.UI` project |
@@ -109,7 +110,7 @@ Rules (these are the product requirements; tests enforce them):
 | `CustomerRelatedAccount` | `tbl_CustomerRelatedAccounts` | `(CustomerId, ExternalId)` unique; created lazily the first time a platform sends `X-Related-Account-Id` |
 | `AiApiKey` | `tbl_AiApiKeys` | `KeyValue` = **hash** of the secret (the secret is shown once), `IsRevoked`, `ExpiresAt`, `CustomerId` |
 | `AiAdminUser` | `tbl_AiAdminUsers` | admin login accounts |
-| `AiModel` | `tbl_AiModels` | `Identifier`, `Kind` (`Rag`=1 embedding, `Normal`=2, `ImageGeneration`=3, `SpeechToText`=4, `TextToSpeech`=5), per-million token prices, capability flags, `EmbeddingDimensions`, `IsDefaultRagModel`, voices |
+| `AiModel` | `tbl_AiModels` | `Identifier`, `Kind` (`Rag`=1 embedding, `Normal`=2, `ImageGeneration`=3, `SpeechToText`=4, `TextToSpeech`=5, `VideoGeneration`=6), per-million token prices, per-image / per-audio-minute / per-character / **per-video-second** prices, capability flags (a video model declares `SupportsImageInput`, `SupportsVideoInput`, `VideoDurations`, `VideoSizes`), `EmbeddingDimensions`, `IsDefaultRagModel`, voices |
 | `CustomerModelAssignment` | `tbl_CustomerModelAssignments` | which model serves a `UsageFeature`; `CustomerId = null` is the global default, a value overrides it for that customer |
 | `RagDocument` | `tbl_RagDocuments` | file metadata, hash, `DocType` (string), `Key/Category/Tags`, `ProcessingStatus`, `ChunkCount`, `WorkspaceId`, optional `RelatedAccountId` |
 | `RagDocumentChunk` | `tbl_RagDocumentChunks` | chunk text + **vector** (SQL Server `VECTOR`, mapped through `Microsoft.Extensions.VectorData`), `DocumentId`, copies of `WorkspaceId` and `RelatedAccountId` (empty Guid = shared) so the vector search filters on the chunk itself |
@@ -118,12 +119,13 @@ Rules (these are the product requirements; tests enforce them):
 | `AiConversation` | `tbl_AiConversations` | legacy per-turn log (ask, answer, credit usage) |
 | `LedgerAccount` | `tbl_LedgerAccounts` | one per customer, `BalanceToman` cached aggregate, `RowVersion` |
 | `LedgerTransaction` | `tbl_LedgerTransactions` | **append-only** movements (`TopUp`, `Usage`, `Refund`, `Adjustment`), unique idempotency key |
-| `UsageRecord` | `tbl_UsageRecords` | technical detail of one AI call (tokens, USD cost, FX used, charge), related account |
+| `UsageRecord` | `tbl_UsageRecords` | technical detail of one AI call (tokens, images, audio seconds, characters, **video seconds**, USD cost, FX used, charge), related account |
+| `VideoGenerationJob` | `tbl_VideoGenerationJobs` | one video request: prompt, model, seconds, size, status (`Queued=1`, `InProgress=2`, `Completed=3`, `Failed=4`), progress, provider video id, stored output file, cost; `CustomerId` null = an admin's unbilled job (see `docs/Video-Generation.md`) |
 | `FxRateSetting` | `tbl_FxRateSettings` | historical Toman-per-USD rates |
 
 Enums: `RagDocType` = `GeneralChat, Report, ImageOCR, PageAgent, Support, ImageGeneration, ImageAnalysis`;
 `UsageFeature` = `SupportChat=1, Report=2, PageAgent=3, Ocr=4, ImageGeneration=5, ImageAnalysis=6,
-SpeechToText=7, TextToSpeech=8, Embedding=9`. **Never reorder or renumber enum members** (they are stored).
+SpeechToText=7, TextToSpeech=8, Embedding=9, VideoGeneration=10`. **Never reorder or renumber enum members** (they are stored).
 
 ### 3.3 Migrations
 
@@ -136,6 +138,10 @@ named **Default**. `Down` restores the customer columns where it can (from the r
 workspace with a single customer). History before it: InitialCreate → RAG knowledge base → DocType/Key →
 financial ledger → model management → customer related accounts (which replaced an earlier
 customer-workspace design) → this one.
+
+A later migration, `20261209120000_AddVideoGeneration`, added video generation: the model columns
+(`fld_SupportsVideoInput`, `fld_SupportsVideoOutput`, `fld_PricePerVideoSecondUsd`, `fld_VideoDurations`,
+`fld_VideoSizes`), `tbl_UsageRecords.fld_VideoSeconds` and `tbl_VideoGenerationJobs`.
 
 When you change an entity you **must** update: the entity, `AiApiContext` (fluent config), the model
 snapshot, add a migration pair (`.cs` + `.Designer.cs`), and the tests that guard the migration.
@@ -234,7 +240,7 @@ instructions for image tasks (one key per analysis job).
 
 ## 8. Money: pricing, credit and the ledger
 
-(Full detail in `docs/Financial-Ledger.md`.)
+(Full detail in `docs/Financial-Ledger.md`.) A call can bill tokens, images, audio minutes, characters or **video seconds** (`TokenUsageInput.VideoSeconds` × the model's `PricePerVideoSecondUsd`).
 
 - **Append-only ledger.** No field is the source of truth alone: every movement inserts an immutable
   `LedgerTransaction`; `LedgerAccount.BalanceToman` is a cached aggregate and must always equal the sum.
@@ -271,6 +277,7 @@ instructions for image tasks (one key per analysis job).
 | Instructions | `api/rag/instructions` (`GET`, `GET {id}`, `POST`, `PUT {id}`, `DELETE {id}`) | JWT or API key |
 | Image | `api/image/ocr` | API key only |
 | Image generation / analysis | `api/image-generation`, `api/image-analysis` | JWT or API key |
+| Video generation | `api/video-generation` (`options`, `POST`, `GET`, `GET {id}`, `GET {id}/content`, `DELETE {id}`) | JWT or API key |
 | Speech | `api/speech/{transcribe,synthesize}` | admin JWT (customers use voice chat) |
 
 Every response of a model-using endpoint carries `price` (`toman`, `usd`, exchange rate) when billed to a
@@ -293,6 +300,7 @@ Pages: `/` home, `/dashboard`, `/chat` (customer picker in a bar: `DataScopePick
 (workspace field in the form, saved files in a modal, edit + move), `/rag-instructions` (admin only:
 workspace + optional customer in the form, list in a modal), `/workspaces` (admin only: CRUD),
 `/customers` (workspace field), `/api-keys`, `/ai-models`, `/financial`, `/image-generation`,
+`/video-generation` (admin only: prompt, model-driven options, jobs, player, download),
 `/image-analysis`, `/speech`, account pages.
 
 Reusable components: `DataScopePicker` (panel-wide customer/account choice, Chat page),
@@ -325,6 +333,10 @@ if admin-only, Telerik components, `.card-ai` structure, notification + dialog c
    names), and the model snapshot must equal the Designer body (a test checks it).
 9. **A chat without a customer gets no documents and no instructions.**
 10. **Admin pages are admin-only twice:** the page attribute and the sidebar `AuthorizeView`.
+11. **A video is billed once, when it is stored** (idempotency key `videogen:{jobId}`); a failed or expired
+    job costs nothing, an admin's own jobs are never billed, and a customer can never see another
+    customer's job or video.
+12. **Run one API instance** while the video worker polls (the worker is in-process).
 
 ---
 
@@ -362,6 +374,7 @@ project: handler logic that needs EF is kept thin and delegates decisions to pur
 | Customer handlers | `SiloAI.Application.Api/Features/Customer/*` |
 | Indexing / search / chat | `SiloAI.Agent/Rag/*`, `SiloAI.Agent/Chat/*` |
 | Pricing and ledger | `SiloAI.Application.Api/Services/*` |
+| Video generation | `docs/Video-Generation.md`; `SiloAI.Application.Api/Services/Video*.cs`, `Features/VideoGeneration/*`, `SiloAI.Agent/VideoGeneration/*` |
 | Entities, context, migrations | `SiloAI.Domains/*` |
 | Design system | `DESIGN.md`, `SiloAI.UI/wwwroot/styles/*` |
 | Tests | `SiloAI.Tests/*` |

@@ -40,6 +40,10 @@ public class UsageRecord
     [Column("fld_AudioSeconds", TypeName = "decimal(18,3)")]
     public decimal AudioSeconds { get; set; }
 
+    /// <summary>Seconds of video generated (video-generation billing).</summary>
+    [Column("fld_VideoSeconds", TypeName = "decimal(18,3)")]
+    public decimal VideoSeconds { get; set; }
+
     /// <summary>Characters synthesized (text-to-speech billing).</summary>
     [Column("fld_Characters")]
     public int Characters { get; set; }

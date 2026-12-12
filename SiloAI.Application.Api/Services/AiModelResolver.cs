@@ -66,5 +66,9 @@ public class AiModelResolver(AiApiContext dbContext) : IAiModelResolver
         model.InputPricePerMillionTokens,
         model.OutputPricePerMillionTokens,
         model.CachedInputPricePerMillionTokens,
-        model.Voices);
+        model.Voices,
+        model.SupportsVideoInput,
+        model.VideoDurations,
+        model.VideoSizes,
+        model.PricePerVideoSecondUsd);
 }

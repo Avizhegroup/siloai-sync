@@ -64,6 +64,17 @@ public class AiApiClient(IHttpClientFactory factory, ProtectedLocalStorage stora
         return await client.PostAsJsonAsync(requestUri, value);
     }
 
+    /// <summary>
+    /// A raw GET (headers first, body streamed): for downloads such as a finished video, whose body
+    /// must not be buffered or parsed as JSON.
+    /// </summary>
+    public async Task<HttpResponseMessage> GetAsync(string requestUri)
+    {
+        var client = await GetHttpClientAsync();
+
+        return await client.GetAsync(requestUri, HttpCompletionOption.ResponseHeadersRead);
+    }
+
     public async Task<HttpResponseMessage> DeleteAsync(string requestUri)
     {
         var client = await GetHttpClientAsync();

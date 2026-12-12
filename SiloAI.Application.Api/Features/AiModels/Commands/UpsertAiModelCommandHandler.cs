@@ -11,7 +11,8 @@ public class UpsertAiModelCommandHandler(AiApiContext context) : IRequestHandler
 
         if (input.InputPricePerMillionTokens < 0 || input.OutputPricePerMillionTokens < 0
             || input.CachedInputPricePerMillionTokens < 0 || input.PricePerImageUsd < 0
-            || input.PricePerAudioMinuteUsd < 0 || input.PricePerMillionCharactersUsd < 0)
+            || input.PricePerAudioMinuteUsd < 0 || input.PricePerMillionCharactersUsd < 0
+            || input.PricePerVideoSecondUsd < 0)
             throw new InvalidOperationException("Prices cannot be negative.");
 
         string? voices = null;
@@ -23,6 +24,22 @@ public class UpsertAiModelCommandHandler(AiApiContext context) : IRequestHandler
 
             voices = AiModelVoices.Normalize(input.Voices)
                 ?? throw new InvalidOperationException("A text-to-speech model requires at least one voice.");
+        }
+
+        // Video models: the durations and sizes they offer must be well formed.
+        string? videoDurations = null;
+        string? videoSizes = null;
+
+        if (input.Kind == AiModelKind.VideoGeneration)
+        {
+            var optionsError = VideoGenerationRules.ValidateDurations(input.VideoDurations)
+                               ?? VideoGenerationRules.ValidateSizes(input.VideoSizes);
+
+            if (optionsError is not null)
+                throw new InvalidOperationException(optionsError);
+
+            videoDurations = VideoGenerationRules.NormalizeDurations(input.VideoDurations);
+            videoSizes = VideoGenerationRules.NormalizeSizes(input.VideoSizes);
         }
 
         var duplicateIdentifier = await context.AiModels
@@ -63,6 +80,8 @@ public class UpsertAiModelCommandHandler(AiApiContext context) : IRequestHandler
             model.SupportsFileOutput = input.SupportsFileOutput;
             model.SupportsVoiceInput = input.SupportsVoiceInput;
             model.SupportsVoiceOutput = input.SupportsVoiceOutput;
+            model.SupportsVideoInput = false;
+            model.SupportsVideoOutput = false;
             model.EmbeddingDimensions = null;
             model.IsDefaultRagModel = false;
         }
@@ -76,6 +95,14 @@ public class UpsertAiModelCommandHandler(AiApiContext context) : IRequestHandler
             model.SupportsFileOutput = false;
             model.SupportsVoiceInput = false;
             model.SupportsVoiceOutput = false;
+
+            // A video model declares which inputs it accepts: a reference image, a source video. It always
+            // takes a prompt and always produces a video.
+            var isVideo = input.Kind == AiModelKind.VideoGeneration;
+            model.SupportsTextInput = isVideo;
+            model.SupportsImageInput = isVideo && input.SupportsImageInput;
+            model.SupportsVideoInput = isVideo && input.SupportsVideoInput;
+            model.SupportsVideoOutput = isVideo;
             model.EmbeddingDimensions = input.Kind == AiModelKind.Rag ? input.EmbeddingDimensions : null;
             // IsDefaultRagModel is intentionally left untouched here — toggled only via
             // SetDefaultRagModelCommand, which also enforces the single-default invariant.
@@ -83,12 +110,15 @@ public class UpsertAiModelCommandHandler(AiApiContext context) : IRequestHandler
 
         // Voices are a text-to-speech-only property; every other kind stores null.
         model.Voices = voices;
+        model.VideoDurations = videoDurations;
+        model.VideoSizes = videoSizes;
         model.InputPricePerMillionTokens = input.InputPricePerMillionTokens;
         model.OutputPricePerMillionTokens = input.OutputPricePerMillionTokens;
         model.CachedInputPricePerMillionTokens = input.CachedInputPricePerMillionTokens;
         model.PricePerImageUsd = input.PricePerImageUsd;
         model.PricePerAudioMinuteUsd = input.PricePerAudioMinuteUsd;
         model.PricePerMillionCharactersUsd = input.PricePerMillionCharactersUsd;
+        model.PricePerVideoSecondUsd = input.PricePerVideoSecondUsd;
         model.IsActive = input.IsActive;
         model.UpdatedAt = now;
 
@@ -111,6 +141,8 @@ public class UpsertAiModelCommandHandler(AiApiContext context) : IRequestHandler
         SupportsFileOutput = m.SupportsFileOutput,
         SupportsVoiceInput = m.SupportsVoiceInput,
         SupportsVoiceOutput = m.SupportsVoiceOutput,
+        SupportsVideoInput = m.SupportsVideoInput,
+        SupportsVideoOutput = m.SupportsVideoOutput,
         EmbeddingDimensions = m.EmbeddingDimensions,
         IsDefaultRagModel = m.IsDefaultRagModel,
         Voices = m.Voices,
@@ -120,6 +152,9 @@ public class UpsertAiModelCommandHandler(AiApiContext context) : IRequestHandler
         PricePerImageUsd = m.PricePerImageUsd,
         PricePerAudioMinuteUsd = m.PricePerAudioMinuteUsd,
         PricePerMillionCharactersUsd = m.PricePerMillionCharactersUsd,
+        PricePerVideoSecondUsd = m.PricePerVideoSecondUsd,
+        VideoDurations = m.VideoDurations,
+        VideoSizes = m.VideoSizes,
         IsActive = m.IsActive,
         CreatedAt = m.CreatedAt,
         UpdatedAt = m.UpdatedAt

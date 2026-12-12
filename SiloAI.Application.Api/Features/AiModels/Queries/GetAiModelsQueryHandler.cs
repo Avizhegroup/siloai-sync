@@ -21,6 +21,8 @@ public class GetAiModelsQueryHandler(AiApiContext context) : IRequestHandler<Get
                 SupportsFileOutput = m.SupportsFileOutput,
                 SupportsVoiceInput = m.SupportsVoiceInput,
                 SupportsVoiceOutput = m.SupportsVoiceOutput,
+                SupportsVideoInput = m.SupportsVideoInput,
+                SupportsVideoOutput = m.SupportsVideoOutput,
                 EmbeddingDimensions = m.EmbeddingDimensions,
                 IsDefaultRagModel = m.IsDefaultRagModel,
                 Voices = m.Voices,
@@ -30,6 +32,9 @@ public class GetAiModelsQueryHandler(AiApiContext context) : IRequestHandler<Get
                 PricePerImageUsd = m.PricePerImageUsd,
                 PricePerAudioMinuteUsd = m.PricePerAudioMinuteUsd,
                 PricePerMillionCharactersUsd = m.PricePerMillionCharactersUsd,
+                PricePerVideoSecondUsd = m.PricePerVideoSecondUsd,
+                VideoDurations = m.VideoDurations,
+                VideoSizes = m.VideoSizes,
                 IsActive = m.IsActive,
                 CreatedAt = m.CreatedAt,
                 UpdatedAt = m.UpdatedAt

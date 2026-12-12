@@ -18,5 +18,6 @@ public enum UsageFeature
     ImageAnalysis = 6,
     SpeechToText = 7,
     TextToSpeech = 8,
-    Embedding = 9
+    Embedding = 9,
+    VideoGeneration = 10
 }

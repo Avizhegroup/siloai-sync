@@ -270,6 +270,10 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("decimal(18,8)")
                         .HasColumnName("fld_PricePerMillionCharactersUsd");
 
+                    b.Property<decimal>("PricePerVideoSecondUsd")
+                        .HasColumnType("decimal(18,8)")
+                        .HasColumnName("fld_PricePerVideoSecondUsd");
+
                     b.Property<bool>("SupportsFileInput")
                         .HasColumnType("bit")
                         .HasColumnName("fld_SupportsFileInput");
@@ -294,6 +298,14 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("bit")
                         .HasColumnName("fld_SupportsTextOutput");
 
+                    b.Property<bool>("SupportsVideoInput")
+                        .HasColumnType("bit")
+                        .HasColumnName("fld_SupportsVideoInput");
+
+                    b.Property<bool>("SupportsVideoOutput")
+                        .HasColumnType("bit")
+                        .HasColumnName("fld_SupportsVideoOutput");
+
                     b.Property<bool>("SupportsVoiceInput")
                         .HasColumnType("bit")
                         .HasColumnName("fld_SupportsVoiceInput");
@@ -305,6 +317,16 @@ namespace SiloAI.Domains.Migrations
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("fld_UpdatedAt");
+
+                    b.Property<string>("VideoDurations")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("fld_VideoDurations");
+
+                    b.Property<string>("VideoSizes")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("fld_VideoSizes");
 
                     b.Property<string>("Voices")
                         .HasMaxLength(1000)
@@ -858,6 +880,10 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("fld_RelatedAccountId");
 
+                    b.Property<decimal>("VideoSeconds")
+                        .HasColumnType("decimal(18,3)")
+                        .HasColumnName("fld_VideoSeconds");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedAt")
@@ -870,6 +896,152 @@ namespace SiloAI.Domains.Migrations
                         .HasDatabaseName("IX_tbl_UsageRecords_fld_RelatedAccountId_fld_CreatedAt");
 
                     b.ToTable("tbl_UsageRecords");
+                });
+
+            modelBuilder.Entity("SiloAI.Domains.VideoGenerationJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("fld_Id");
+
+                    b.Property<decimal?>("ActualSeconds")
+                        .HasColumnType("decimal(18,3)")
+                        .HasColumnName("fld_ActualSeconds");
+
+                    b.Property<Guid>("AiModelId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("fld_AiModelId");
+
+                    b.Property<decimal?>("ChargeToman")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("fld_ChargeToman");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fld_CompletedAt");
+
+                    b.Property<decimal?>("CostUsd")
+                        .HasColumnType("decimal(18,8)")
+                        .HasColumnName("fld_CostUsd");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fld_CreatedAt");
+
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_CustomerId");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("fld_Error");
+
+                    b.Property<string>("InputImageContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("fld_InputImageContentType");
+
+                    b.Property<string>("InputImageFile")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("fld_InputImageFile");
+
+                    b.Property<string>("InputVideoContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("fld_InputVideoContentType");
+
+                    b.Property<string>("InputVideoFile")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("fld_InputVideoFile");
+
+                    b.Property<string>("ModelIdentifier")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("fld_ModelIdentifier");
+
+                    b.Property<long?>("OutputBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("fld_OutputBytes");
+
+                    b.Property<string>("OutputContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("fld_OutputContentType");
+
+                    b.Property<string>("OutputFile")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("fld_OutputFile");
+
+                    b.Property<string>("OwnerKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("fld_OwnerKey");
+
+                    b.Property<int>("PollFailures")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_PollFailures");
+
+                    b.Property<int>("Progress")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_Progress");
+
+                    b.Property<string>("Prompt")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("fld_Prompt");
+
+                    b.Property<string>("ProviderVideoId")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("fld_ProviderVideoId");
+
+                    b.Property<Guid?>("RequestId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("fld_RequestId");
+
+                    b.Property<int>("Seconds")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_Seconds");
+
+                    b.Property<string>("Size")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("fld_Size");
+
+                    b.Property<Guid?>("SourceJobId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("fld_SourceJobId");
+
+                    b.Property<string>("SourceProviderVideoId")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("fld_SourceProviderVideoId");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_Status");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fld_UpdatedAt");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("IX_tbl_VideoGenerationJobs_fld_Status");
+
+                    b.HasIndex("CustomerId", "CreatedAt")
+                        .HasDatabaseName("IX_tbl_VideoGenerationJobs_fld_CustomerId_fld_CreatedAt");
+
+                    b.ToTable("tbl_VideoGenerationJobs");
                 });
 
             modelBuilder.Entity("SiloAI.Domains.Workspace", b =>

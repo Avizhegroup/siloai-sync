@@ -7,7 +7,8 @@ public record TokenUsageInput(
     long OutputTokens,
     int ImageCount = 0,
     decimal AudioSeconds = 0m,
-    long Characters = 0);
+    long Characters = 0,
+    decimal VideoSeconds = 0m);
 
 /// <summary>The price list of one model, as entered on the AI Models page (all USD).</summary>
 public record ModelPriceList(
@@ -16,12 +17,13 @@ public record ModelPriceList(
     decimal CachedInputPerMillionTokens,
     decimal PerImage = 0m,
     decimal PerAudioMinute = 0m,
-    decimal PerMillionCharacters = 0m);
+    decimal PerMillionCharacters = 0m,
+    decimal PerVideoSecond = 0m);
 
 /// <summary>
 /// Pure cost arithmetic (no I/O) so every AI endpoint is priced by the same formula:
 /// normal input (input − cached) + cached input + output tokens + per-image + per-audio-minute +
-/// per-character. A bucket whose price is zero contributes zero.
+/// per-character + per-video-second. A bucket whose price is zero contributes zero.
 /// </summary>
 public static class UsageCostCalculator
 {
@@ -38,7 +40,8 @@ public static class UsageCostCalculator
              + output / 1_000_000m * prices.OutputPerMillionTokens
              + Math.Max(0, usage.ImageCount) * prices.PerImage
              + Math.Max(0m, usage.AudioSeconds) / 60m * prices.PerAudioMinute
-             + Math.Max(0, usage.Characters) / 1_000_000m * prices.PerMillionCharacters;
+             + Math.Max(0, usage.Characters) / 1_000_000m * prices.PerMillionCharacters
+             + Math.Max(0m, usage.VideoSeconds) * prices.PerVideoSecond;
     }
 }
 

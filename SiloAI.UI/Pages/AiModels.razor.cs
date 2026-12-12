@@ -45,6 +45,11 @@ public partial class AiModels
     {
         Text = "مدل متن به گفتار (TTS)",
         Value = AiModelKind.TextToSpeech
+    },
+    new()
+    {
+        Text = "مدل تولید ویدئو",
+        Value = AiModelKind.VideoGeneration
     }
     ];
 
@@ -89,6 +94,10 @@ public partial class AiModels
             SupportsFileOutput = model.SupportsFileOutput,
             SupportsVoiceInput = model.SupportsVoiceInput,
             SupportsVoiceOutput = model.SupportsVoiceOutput,
+            SupportsVideoInput = model.SupportsVideoInput,
+            PricePerVideoSecondUsd = model.PricePerVideoSecondUsd,
+            VideoDurations = model.VideoDurations,
+            VideoSizes = model.VideoSizes,
             EmbeddingDimensions = model.EmbeddingDimensions,
             Voices = model.Voices,
             InputPricePerMillionTokens = model.InputPricePerMillionTokens,
@@ -132,6 +141,18 @@ public partial class AiModels
             if (AiModelVoices.Parse(_form.Voices).Count == 0)
             {
                 Notification.Show("برای مدل متن به گفتار حداقل یک صدا الزامی است.", "error");
+                return;
+            }
+        }
+
+        if (_form.Kind == AiModelKind.VideoGeneration)
+        {
+            var videoError = VideoGenerationRules.ValidateDurations(_form.VideoDurations)
+                             ?? VideoGenerationRules.ValidateSizes(_form.VideoSizes);
+
+            if (videoError is not null)
+            {
+                Notification.Show(videoError, "error");
                 return;
             }
         }
@@ -253,6 +274,19 @@ public partial class AiModels
 
             Notification.Show("بازگشت به پیش‌فرض انجام شد.", "success");
      
+    }
+
+    /// <summary>What a video model accepts and offers, in one line for the grid.</summary>
+    private static string VideoSummary(AiModelDto m)
+    {
+        var inputs = new List<string> { "متن" };
+
+        if (m.SupportsImageInput) inputs.Add("تصویر");
+        if (m.SupportsVideoInput) inputs.Add("ویدئو");
+
+        var durations = string.Join("، ", VideoGenerationRules.ParseDurations(m.VideoDurations));
+
+        return $"ورودی: {string.Join("، ", inputs)} | مدت: {durations} ثانیه";
     }
 
     private static string CapabilitiesSummary(AiModelDto m)
