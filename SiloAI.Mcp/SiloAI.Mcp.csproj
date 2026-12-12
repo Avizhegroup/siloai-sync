@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <UserSecretsId>770df883-9bff-4a73-89a1-779b892ad87d</UserSecretsId>
+        <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+
+        <!-- Set up the MCP server to be a self-contained application that does not rely on a shared framework -->
+        <SelfContained>true</SelfContained>
+        <PublishSelfContained>true</PublishSelfContained>
+
+        <!-- Set up the MCP server to be a single file executable -->
+        <PublishSingleFile>true</PublishSingleFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.1.0" />
+    </ItemGroup>
+
+</Project>

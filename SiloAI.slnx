@@ -30,6 +30,9 @@
   <Folder Name="/src/Presentation/Api/">
     <Project Path="SiloAI.Api/SiloAI.Api.csproj" />
   </Folder>
+  <Folder Name="/src/Presentation/MCP/">
+    <Project Path="SiloAI.Mcp/SiloAI.Mcp.csproj" Id="2f0456c9-0a8b-41fb-8276-6760c0979c3f" />
+  </Folder>
   <Folder Name="/src/Presentation/UI/">
     <Project Path="SiloAI.UI/SiloAI.UI.csproj" />
   </Folder>
