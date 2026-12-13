@@ -1,4 +1,4 @@
-using SiloAI.Agent.ImageGeneration;
+﻿using SiloAI.Agent.ImageGeneration;
 using SiloAI.Agent.VideoGeneration;
 using SiloAI.Application.Api.Services;
 using SiloAI.Application.Shared.Contracts.AiModels;
@@ -29,13 +29,14 @@ public class GetVideoOptionsQueryHandler(IAiModelResolver modelResolver, AiApiCo
         return new VideoOptionsDto
         {
             ModelName = name ?? model.Identifier,
-            Durations = [.. VideoGenerationRules.ParseDurations(model.VideoDurations)],
-            Sizes = [.. sizes],
-            SupportsImageInput = model.SupportsImageInput,
-            SupportsVideoInput = model.SupportsVideoInput,
+            UsesProviderDefaults = backend.UsesProviderDefaults,
+            Durations = backend.UsesProviderDefaults ? [] : [.. VideoGenerationRules.ParseDurations(model.VideoDurations)],
+            Sizes = backend.UsesProviderDefaults ? [] : [.. sizes],
+            SupportsImageInput = !backend.UsesProviderDefaults && model.SupportsImageInput,
+            SupportsVideoInput = !backend.UsesProviderDefaults && model.SupportsVideoInput,
             SupportsVideoUpload = model.SupportsVideoInput && backend.AcceptsUploadedVideo,
-            PricePerVideoSecondUsd = model.PricePerVideoSecondUsd,
-            SizePrices = sizes.ToDictionary(
+            PricePerVideoSecondUsd = backend.UsesProviderDefaults ? 0 : model.PricePerVideoSecondUsd,
+            SizePrices = backend.UsesProviderDefaults ? new() : sizes.ToDictionary(
                 size => size,
                 size => VideoGenerationRules.PriceFor(model.VideoPrices, size, model.PricePerVideoSecondUsd)),
             MaxImageBytes = VideoGenerationRules.MaxImageBytes,
@@ -65,6 +66,9 @@ public class SubmitVideoJobCommandHandler(
             if (existing is not null)
                 return VideoJobMapping.ToDto(existing);
         }
+
+        if (backend.UsesProviderDefaults && (!caller.IsAdmin || request.CustomerId is not null))
+            throw new BadRequestException("تولید ویدئو با این سرویس در حال حاضر فقط برای مدیر و بدون کسر از اعتبار مشتری فعال است.");
 
         var model = await modelResolver.ResolveAsync(request.CustomerId, UsageFeature.VideoGeneration, cancellationToken);
 
@@ -99,7 +103,7 @@ public class SubmitVideoJobCommandHandler(
             hasImage, hasVideo, request.SourceJobId.HasValue,
             model.SupportsImageInput, model.SupportsVideoInput,
             VideoGenerationRules.ParseDurations(model.VideoDurations),
-            VideoGenerationRules.ParseSizes(model.VideoSizes)));
+            VideoGenerationRules.ParseSizes(model.VideoSizes), backend.UsesProviderDefaults));
 
         if (invalid is not null)
             throw new BadRequestException(invalid);

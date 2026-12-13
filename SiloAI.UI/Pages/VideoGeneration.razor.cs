@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Components.Forms;
+﻿using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
 using SiloAI.Application.Shared;
 using System.Globalization;
@@ -93,6 +93,8 @@ public partial class VideoGeneration
             {
                 _seconds = _options.Durations.Contains(_seconds) ? _seconds : _options.Durations.FirstOrDefault();
                 _size = _options.Sizes.Contains(_size) ? _size : _options.Sizes.FirstOrDefault() ?? string.Empty;
+                if (_options.UsesProviderDefaults)
+                    OnModeChanged(ModeNone);
             }
         }
         catch (HttpRequestException ex)
@@ -142,7 +144,7 @@ public partial class VideoGeneration
         var invalid = VideoGenerationRules.ValidateRequest(new VideoRequestFacts(
             _prompt, _seconds, _size, hasImage, hasVideo, isRemix,
             _options.SupportsImageInput, _options.SupportsVideoInput,
-            _options.Durations, _options.Sizes));
+            _options.Durations, _options.Sizes, _options.UsesProviderDefaults));
 
         if (invalid is null && _mode == ModeImage && !hasImage)
             invalid = "تصویر مرجع را انتخاب کنید یا «بدون ورودی مرجع» را برگزینید.";

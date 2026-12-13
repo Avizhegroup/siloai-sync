@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.Options;
 using SiloAI.Agent.Rag;
 using System.Globalization;
 using System.Net.Http.Headers;
@@ -35,6 +35,8 @@ public class VideoBackendOptions
 
     public bool IsMultipart => string.Equals(RequestFormat, "Multipart", StringComparison.OrdinalIgnoreCase);
 
+    public bool IsLiara => string.Equals(RequestFormat, "Liara", StringComparison.OrdinalIgnoreCase);
+
     public bool ReferenceAsString => string.Equals(ReferenceImageStyle, "String", StringComparison.OrdinalIgnoreCase);
 }
 
@@ -49,6 +51,9 @@ public interface IVideoBackend
     /// request can carry a reference image (as a data URL) and a remix, but not a video file.
     /// </summary>
     bool AcceptsUploadedVideo { get; }
+
+    /// <summary>True when the provider only accepts a prompt and returns the finished video synchronously.</summary>
+    bool UsesProviderDefaults { get; }
 
     /// <summary>Starts a video from a prompt (+ optional reference image or source video).</summary>
     Task<VideoBackendJob> CreateAsync(
@@ -81,14 +86,39 @@ public sealed class HttpVideoBackend(
 
     public bool AcceptsUploadedVideo => _video.IsMultipart;
 
-    // Downloads of a finished video can be large; the call has no fixed short timeout.
-    private static readonly HttpClient SharedHttp = new() { Timeout = TimeSpan.FromMinutes(15) };
+    public bool UsesProviderDefaults => _video.IsLiara;
+
+    private const string LiaraPrefix = "liara:";
+    private static readonly HttpClient SharedHttp = new(new HttpClientHandler { AllowAutoRedirect = false })
+    {
+        Timeout = TimeSpan.FromMinutes(15)
+    };
 
     private readonly HttpClient _http = http ?? SharedHttp;
 
     public async Task<VideoBackendJob> CreateAsync(
         string model, string prompt, int seconds, string size, VideoInputFile? reference, CancellationToken cancellationToken)
     {
+        if (_video.IsLiara)
+        {
+            if (reference is not null || seconds != 0 || !string.IsNullOrEmpty(size))
+                throw new InvalidOperationException("Liara video generation accepts only a model and prompt; duration, size and reference inputs are not supported.");
+
+            using var request = CreateRequest(HttpMethod.Post, "videos");
+            request.Content = new StringContent(new JsonObject { ["model"] = model, ["prompt"] = prompt }.ToJsonString(), Encoding.UTF8, "application/json");
+            var result = JsonNode.Parse(await SendAsync(request, cancellationToken));
+            var path = result?["liara_video_url"]?.GetValue<string>();
+            if (string.IsNullOrWhiteSpace(path))
+                throw new InvalidOperationException("Liara returned no video download URL.");
+
+            var uri = ResolveLiaraUri(path);
+            var id = LiaraPrefix + uri.PathAndQuery;
+            if (id.Length > 200)
+                throw new InvalidOperationException("Liara returned a video URL too long to store.");
+
+            return new VideoBackendJob(id, "completed", 100, null, null);
+        }
+
         if (_video.IsMultipart)
             return await CreateMultipartAsync(model, prompt, seconds, size, reference, cancellationToken);
 
@@ -184,6 +214,12 @@ public sealed class HttpVideoBackend(
 
     public async Task<VideoBackendJob> GetAsync(string providerVideoId, CancellationToken cancellationToken)
     {
+        if (providerVideoId.StartsWith(LiaraPrefix, StringComparison.Ordinal))
+        {
+            ResolveLiaraUri(providerVideoId[LiaraPrefix.Length..]);
+            return new VideoBackendJob(providerVideoId, "completed", 100, null, null);
+        }
+
         using var request = CreateRequest(HttpMethod.Get, $"videos/{Uri.EscapeDataString(providerVideoId)}");
 
         return ParseJob(await SendAsync(request, cancellationToken));
@@ -191,7 +227,9 @@ public sealed class HttpVideoBackend(
 
     public async Task DownloadAsync(string providerVideoId, Stream destination, CancellationToken cancellationToken)
     {
-        using var request = CreateRequest(HttpMethod.Get, $"videos/{Uri.EscapeDataString(providerVideoId)}/content");
+        using var request = providerVideoId.StartsWith(LiaraPrefix, StringComparison.Ordinal)
+            ? CreateLiaraDownloadRequest(providerVideoId[LiaraPrefix.Length..])
+            : CreateRequest(HttpMethod.Get, $"videos/{Uri.EscapeDataString(providerVideoId)}/content");
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 
         if (!response.IsSuccessStatusCode)
@@ -202,6 +240,24 @@ public sealed class HttpVideoBackend(
 
         await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
         await source.CopyToAsync(destination, cancellationToken);
+    }
+
+    private Uri ResolveLiaraUri(string path)
+    {
+        var endpoint = new Uri(options.Value.Endpoint);
+        var origin = new Uri(endpoint.GetLeftPart(UriPartial.Authority));
+        if (!Uri.TryCreate(origin, path, out var uri) || uri.Scheme != origin.Scheme ||
+            uri.Host != origin.Host || uri.Port != origin.Port || !string.IsNullOrEmpty(uri.UserInfo) ||
+            !string.IsNullOrEmpty(uri.Fragment))
+            throw new InvalidOperationException("Liara returned an invalid or cross-origin video URL.");
+        return uri;
+    }
+
+    private HttpRequestMessage CreateLiaraDownloadRequest(string path)
+    {
+        var request = CreateRequest(HttpMethod.Get, "videos");
+        request.RequestUri = ResolveLiaraUri(path);
+        return request;
     }
 
     private HttpRequestMessage CreateRequest(HttpMethod method, string path)

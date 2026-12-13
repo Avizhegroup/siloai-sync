@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.Options;
 using SiloAI.Agent.Rag;
 using SiloAI.Agent.VideoGeneration;
 using SiloAI.Application.Api.Services;
@@ -521,11 +521,86 @@ public class VideoGenerationTests
     {
         var handler = new SequenceHandler((HttpStatusCode.BadRequest, """{"error":"bad size"}"""));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => new HttpVideoBackend(
+        await Assert.ThrowsAsync<VideoProviderException>(() => new HttpVideoBackend(
             Options.Create(new OpenAIOptions { ApiKey = "k", Endpoint = "https://gw.example/v1" }), new HttpClient(handler))
             .CreateAsync("m", "p", 8, "1x1", null, default));
 
         Assert.Equal(1, handler.Bodies.Count);
+    }
+
+    [Fact]
+    public async Task Liara_sends_only_model_and_prompt_and_downloads_the_returned_path()
+    {
+        var create = new RecordingHandler(HttpStatusCode.OK, """{"liara_video_url":"/api/videos/result.mp4?token=abc","usage":{"total_cost_toman":42}}""");
+        var backend = Backend(create, new VideoBackendOptions { RequestFormat = "Liara" });
+        var job = await backend.CreateAsync("grok", "a cat", 0, "", null, default);
+        var body = System.Text.Json.Nodes.JsonNode.Parse(create.LastBody!)!.AsObject();
+        Assert.Equal(new[] { "model", "prompt" }, body.Select(p => p.Key).ToArray());
+        Assert.Equal("grok", body["model"]!.GetValue<string>());
+        Assert.Equal("a cat", body["prompt"]!.GetValue<string>());
+        Assert.Equal("completed", job.Status);
+        Assert.Null(job.Seconds);
+        Assert.True(backend.UsesProviderDefaults);
+        Assert.False(backend.AcceptsUploadedVideo);
+
+        var download = new RecordingHandler(HttpStatusCode.OK, "", [1, 2, 3]);
+        using var destination = new MemoryStream();
+        var downloader = Backend(download, new VideoBackendOptions { RequestFormat = "Liara" });
+        Assert.Equal("completed", (await downloader.GetAsync(job.Id, default)).Status);
+        await downloader.DownloadAsync(job.Id, destination, default);
+        Assert.Equal("https://gw.example/api/videos/result.mp4?token=abc", download.LastRequest!.RequestUri!.ToString());
+        Assert.Equal("secret", download.LastRequest.Headers.Authorization!.Parameter);
+        Assert.Equal(new byte[] { 1, 2, 3 }, destination.ToArray());
+    }
+
+    [Theory]
+    [InlineData("https://evil.example/video.mp4")]
+    [InlineData("//evil.example/video.mp4")]
+    [InlineData("https://user@gw.example/video.mp4")]
+    public async Task Liara_rejects_download_urls_outside_the_gateway_origin(string path)
+    {
+        var json = new System.Text.Json.Nodes.JsonObject { ["liara_video_url"] = path }.ToJsonString();
+        var handler = new RecordingHandler(HttpStatusCode.OK, json);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Backend(handler, new VideoBackendOptions { RequestFormat = "Liara" })
+            .CreateAsync("m", "p", 0, "", null, default));
+    }
+
+    [Fact]
+    public async Task Liara_does_not_retry_rejected_or_incomplete_responses()
+    {
+        var rejected = new SequenceHandler((HttpStatusCode.BadRequest, """{"message":"\"seconds\" is not allowed"}"""));
+        var backend = new HttpVideoBackend(
+            Options.Create(new OpenAIOptions { ApiKey = "k", Endpoint = "https://gw.example/v1" }),
+            new HttpClient(rejected), Options.Create(new VideoBackendOptions { RequestFormat = "Liara" }));
+        await Assert.ThrowsAsync<VideoProviderException>(() => backend.CreateAsync("m", "p", 0, "", null, default));
+        Assert.Single(rejected.Bodies);
+
+        var missing = new RecordingHandler(HttpStatusCode.OK, """{"usage":{"total_cost_toman":42}}""");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Backend(missing, new VideoBackendOptions { RequestFormat = "Liara" })
+            .CreateAsync("m", "p", 0, "", null, default));
+    }
+
+    [Fact]
+    public async Task Liara_rejects_unsupported_inputs_before_the_request()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.OK, "{}");
+        var backend = Backend(handler, new VideoBackendOptions { RequestFormat = "Liara" });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => backend.CreateAsync("m", "p", 4, "", null, default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => backend.CreateAsync("m", "p", 0, "1280x720", null, default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => backend.CreateAsync("m", "p", 0, "", new VideoInputFile([1], "image/png", "x.png"), default));
+        Assert.Null(handler.LastRequest);
+    }
+
+    [Fact]
+    public void Provider_defaults_accept_only_prompt_and_no_user_selected_options()
+    {
+        var facts = new VideoRequestFacts("cat", 0, "", false, false, false, true, true, Durations, Sizes, true);
+        Assert.Null(VideoGenerationRules.ValidateRequest(facts));
+        Assert.NotNull(VideoGenerationRules.ValidateRequest(facts with { Seconds = 4 }));
+        Assert.NotNull(VideoGenerationRules.ValidateRequest(facts with { Size = "1280x720" }));
+        Assert.NotNull(VideoGenerationRules.ValidateRequest(facts with { HasImage = true }));
+        Assert.NotNull(VideoGenerationRules.ValidateRequest(facts with { IsRemix = true }));
+        Assert.NotNull(VideoGenerationRules.ValidateRequest(facts with { Prompt = " " }));
     }
 
     [Fact]
@@ -573,7 +648,7 @@ public class VideoGenerationTests
     {
         var failing = new RecordingHandler(HttpStatusCode.BadRequest, """{"error":{"message":"bad size"}}""");
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => Backend(failing).CreateAsync("m", "p", 4, "1x1", null, default));
+        var ex = await Assert.ThrowsAsync<VideoProviderException>(() => Backend(failing).CreateAsync("m", "p", 4, "1x1", null, default));
         Assert.Contains("400", ex.Message);
         Assert.Contains("bad size", ex.Message);
 

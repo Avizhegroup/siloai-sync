@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace SiloAI.Application.Shared.Features;
@@ -17,7 +17,8 @@ public sealed record VideoRequestFacts(
     bool ModelSupportsImageInput,
     bool ModelSupportsVideoInput,
     IReadOnlyList<int> AllowedDurations,
-    IReadOnlyList<string> AllowedSizes);
+    IReadOnlyList<string> AllowedSizes,
+    bool UsesProviderDefaults = false);
 
 /// <summary>
 /// Pure rules of video generation (no I/O), so every branch is unit tested; the handlers and the
@@ -253,6 +254,11 @@ public static partial class VideoGenerationRules
 
         if (f.Prompt.Trim().Length > MaxPromptLength)
             return $"طول متن درخواست نباید بیشتر از {MaxPromptLength} نویسه باشد.";
+
+        if (f.UsesProviderDefaults)
+            return f.Seconds != 0 || !string.IsNullOrEmpty(f.Size) || f.HasImage || f.HasVideo || f.IsRemix
+                ? "این سرویس فقط متن درخواست را می‌پذیرد؛ مدت، اندازه و ورودی مرجع قابل انتخاب نیستند."
+                : null;
 
         if (!f.AllowedDurations.Contains(f.Seconds))
             return $"مدت {f.Seconds} ثانیه برای این مدل مجاز نیست؛ مدت‌های مجاز: {string.Join("، ", f.AllowedDurations)}.";

@@ -17,7 +17,7 @@
             <div>
                 <div class="rag-setting-heading">تولید ویدئو</div>
                 <div class="rag-setting-description">
-                    متن درخواست و در صورت پشتیبانی مدل، تصویر یا ویدئوی مرجع به مدل داده می‌شود. ساخت ویدئو چند دقیقه طول می‌کشد؛
+                    متن درخواست به مدل داده می‌شود. ساخت ویدئو چند دقیقه طول می‌کشد؛
                     درخواست در فهرست زیر ثبت می‌شود و پس از آماده شدن می‌توانید آن را ببینید و دانلود کنید.
                 </div>
             </div>
@@ -29,15 +29,18 @@
                     <label><i class="bi bi-cpu me-1"></i> مدل</label>
                     <div class="fw-medium">@_options.ModelName</div>
                 </div>
-                <div class="rag-field">
-                    <label><i class="bi bi-cash-coin me-1"></i> قیمت هر ثانیه (دلار)</label>
-                    <div class="fw-medium mono" dir="ltr">
-                        @foreach (var item in _options.SizePrices)
-                        {
-                            <span class="me-3">@item.Key: @item.Value.ToString("0.####")</span>
-                        }
+                @if (!_options.UsesProviderDefaults)
+                {
+                    <div class="rag-field">
+                        <label><i class="bi bi-cash-coin me-1"></i> قیمت هر ثانیه (دلار)</label>
+                        <div class="fw-medium mono" dir="ltr">
+                            @foreach (var item in _options.SizePrices)
+                            {
+                                <span class="me-3">@item.Key: @item.Value.ToString("0.####")</span>
+                            }
+                        </div>
                     </div>
-                </div>
+                }
             </div>
         }
     </div>
@@ -61,26 +64,33 @@
 
             @if (_options is not null)
             {
-                <div class="row g-3 mt-1">
-                    <div class="col-md-6">
-                        <label class="imggen-label"><i class="bi bi-stopwatch me-1"></i> مدت (ثانیه) </label>
-                        <TelerikDropDownList Data="@_options.Durations"
-                                             TItem="int"
-                                             TValue="int"
-                                             @bind-Value="_seconds"
-                                             Enabled="@(!_isSending)"
-                                             Width="100%" />
+                @if (_options.UsesProviderDefaults)
+                {
+                    <div class="form-text mt-3">مدت و اندازه توسط سرویس تعیین می‌شوند و هزینه در حساب سرویس اعمال می‌شود؛ برآورد هزینه در دسترس نیست.</div>
+                }
+                else
+                {
+                    <div class="row g-3 mt-1">
+                        <div class="col-md-6">
+                            <label class="imggen-label"><i class="bi bi-stopwatch me-1"></i> مدت (ثانیه) </label>
+                            <TelerikDropDownList Data="@_options.Durations"
+                                                 TItem="int"
+                                                 TValue="int"
+                                                 @bind-Value="_seconds"
+                                                 Enabled="@(!_isSending)"
+                                                 Width="100%" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="imggen-label"><i class="bi bi-aspect-ratio me-1"></i> اندازه </label>
+                            <TelerikDropDownList Data="@_options.Sizes"
+                                                 TItem="string"
+                                                 TValue="string"
+                                                 @bind-Value="_size"
+                                                 Enabled="@(!_isSending)"
+                                                 Width="100%" />
+                        </div>
                     </div>
-                    <div class="col-md-6">
-                        <label class="imggen-label"><i class="bi bi-aspect-ratio me-1"></i> اندازه </label>
-                        <TelerikDropDownList Data="@_options.Sizes"
-                                             TItem="string"
-                                             TValue="string"
-                                             @bind-Value="_size"
-                                             Enabled="@(!_isSending)"
-                                             Width="100%" />
-                    </div>
-                </div>
+                }
 
                 @if (ModeOptions.Count > 1)
                 {
@@ -138,8 +148,11 @@
 
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-4">
                     <div class="text-muted small">
-                        هزینه‌ی تقریبی هر ویدئو (@_size، @_seconds ثانیه):
-                        <span class="mono" dir="ltr">@EstimatedCostUsd.ToString("0.####")</span> دلار
+                        @if (!_options.UsesProviderDefaults)
+                        {
+                            <span>هزینه‌ی تقریبی هر ویدئو (@_size، @_seconds ثانیه):</span>
+                            <span class="mono" dir="ltr">@EstimatedCostUsd.ToString("0.####")</span><span> دلار</span>
+                        }
                         <span class="d-block">برای حساب مدیر، هزینه‌ای از اعتبار مشتری کسر نمی‌شود.</span>
                     </div>
                     <button type="button"
@@ -169,7 +182,10 @@
             {
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
                     <div class="small text-muted">
-                        <span class="mono" dir="ltr">@playing.Seconds s · @playing.Size</span>
+                        @if (playing.Seconds > 0)
+                        {
+                            <span class="mono" dir="ltr">@playing.Seconds s · @playing.Size</span>
+                        }
                         @if (playing.OutputBytes is { } bytes)
                         {
                             <span class="mono ms-2" dir="ltr">@FormatMegabytes(bytes) MB</span>
@@ -233,7 +249,7 @@
                                 <span class="badge-neutral">در صف</span>
                                 break;
                             case VideoJobStatus.InProgress:
-                                <span class="badge-accent">در حال ساخت @row.Progress%</span>
+                                <span class="badge-accent">در حال ساخت @(row.Seconds > 0 ? $"{row.Progress}%" : "")</span>
                                 break;
                             case VideoJobStatus.Completed:
                                 <span class="badge-active">آماده</span>
@@ -249,7 +265,14 @@
                         @{
                             var row = (VideoJobDto)context;
                         }
-                        <span class="mono text-muted" dir="ltr">@row.Seconds s · @row.Size</span>
+                        @if (row.Seconds > 0)
+                        {
+                            <span class="mono text-muted" dir="ltr">@row.Seconds s · @row.Size</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">پیش‌فرض سرویس</span>
+                        }
                     </Template>
                 </GridColumn>
                 <GridColumn Field="@nameof(VideoJobDto.CreatedAt)" Title="تاریخ" Width="180px">

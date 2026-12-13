@@ -1,4 +1,4 @@
-using SiloAI.Application.Shared.Contracts.Customers;
+﻿using SiloAI.Application.Shared.Contracts.Customers;
 
 namespace SiloAI.Application.Shared.Features;
 
@@ -44,6 +44,7 @@ public class VideoOptionsDto
     public string ModelName { get; set; } = string.Empty;
     public List<int> Durations { get; set; } = [];
     public List<string> Sizes { get; set; } = [];
+    public bool UsesProviderDefaults { get; set; }
     public bool SupportsImageInput { get; set; }
     public bool SupportsVideoInput { get; set; }
 

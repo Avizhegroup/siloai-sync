@@ -5,6 +5,9 @@ video** or an **earlier video to remix**; the AI model renders a video; the user
 it**. It works from the admin panel (`/video-generation`) and from the API (`api/video-generation`, JWT or
 API key). Billing, API keys and the ledger stay with the customer, exactly like every other AI feature.
 
+**Liara mode is an exception:** only admin prompt-only requests are supported, and the provider chooses the
+output settings. Customer submissions and per-second estimates are disabled. See section 6.
+
 ## 1. Why it is a job
 
 Rendering a video takes minutes, far longer than a web request (a reverse proxy cuts requests after ~100 s).
@@ -98,13 +101,26 @@ server and hands it to the browser as a stream (`siloUi.playVideo`, `siloUi.down
   "StoragePath": "",          // empty = <app>/App_Data/videos; use a persistent volume in containers
   "PollIntervalSeconds": 5,
   "BatchSize": 20,
-  "RequestFormat": "Json",          // or "Multipart"
+  "RequestFormat": "Liara",         // or "Json" / "Multipart" for OpenAI-style gateways
   "SecondsAsNumber": false,
   "ReferenceImageStyle": "ImageUrlObject"   // or "String"
 }
 ```
 
-The provider is the same OpenAI-compatible gateway as the images (`OpenAI:Endpoint`, `OpenAI:ApiKey`).
+For Liara, the configured request format sends only `model` and `prompt` to `POST videos` and waits for
+`liara_video_url`. The path is persisted and downloaded with the API key, only from the configured gateway
+origin, with redirects disabled. Duration, size, reference inputs and remix are not supported in this mode;
+the provider chooses the output settings. The UI shows no cost estimate or fabricated duration. Customer
+submissions are disabled because provider-default duration and resolution cannot be safely billed by the
+per-second pricing rules. Admin jobs do not charge customer credit, but Liara can charge the provider account.
+
+The synchronous call can take up to 15 minutes. Its submission is marked in progress before sending; if the
+process stops or the result is lost before its URL is saved, the job fails without automatically resending,
+because Liara may already have charged for it. Check the provider account before retrying. Once the URL is
+saved, download can be retried after a restart. During a synchronous call the single worker waits before
+processing other jobs.
+
+For `Json` and `Multipart` formats, the provider is an OpenAI-style gateway (`OpenAI:Endpoint`, `OpenAI:ApiKey`).
 `HttpVideoBackend` calls `POST {endpoint}/videos` (a **JSON** body: `model`, `prompt`, `seconds`, `size`
 and optionally `input_reference`), `POST videos/{id}/remix` (`prompt`), `GET videos/{id}` (`status`,
 `progress`, `seconds`, `error`) and `GET videos/{id}/content`. The create request is JSON because the
@@ -117,7 +133,7 @@ Options (all in the `VideoGeneration` section, all optional):
 
 | Option | Default | Meaning |
 |---|---|---|
-| `RequestFormat` | `Json` | `Multipart` sends the OpenAI multipart form instead (then an uploaded reference video is possible) |
+| `RequestFormat` | `Json` (the supplied appsettings selects `Liara`) | `Liara` uses the synchronous prompt-only API; `Multipart` sends the OpenAI multipart form (then an uploaded reference video is possible) |
 | `SecondsAsNumber` | `false` | send `seconds` as a number (`8`) instead of the OpenAI string (`"8"`); if the gateway rejects the type, the other one is tried once automatically |
 | `ReferenceImageStyle` | `ImageUrlObject` | `String` writes `"input_reference": "data:..."` instead of the `{ "image_url": ... }` object |
 

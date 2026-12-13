@@ -1,4 +1,4 @@
-using SiloAI.Agent.VideoGeneration;
+﻿using SiloAI.Agent.VideoGeneration;
 using SiloAI.Application.Shared.Contracts.Financial;
 
 namespace SiloAI.Application.Api.Services;
@@ -37,19 +37,47 @@ public class VideoJobProcessor(
             }
             else if (job.Status == VideoJobStatus.Queued)
             {
-                await SendAsync(job, cancellationToken);
+                if (backend.UsesProviderDefaults)
+                {
+                    if (job.CustomerId is not null || job.Seconds != 0 || !string.IsNullOrEmpty(job.Size) ||
+                        job.SourceProviderVideoId is not null || job.InputImageFile is not null || job.InputVideoFile is not null)
+                    {
+                        Fail(job, "این درخواست با تنظیمات فعلی سرویس ویدئو سازگار نیست؛ درخواست جدیدی ثبت کنید.");
+                    }
+                    else
+                    {
+                        job.Status = VideoJobStatus.InProgress;
+                        job.UpdatedAt = DateTime.Now;
+                        await context.SaveChangesAsync(cancellationToken);
+                        await SendAsync(job, cancellationToken);
+                    }
+                }
+                else if (job.Seconds == 0 || string.IsNullOrEmpty(job.Size))
+                {
+                    Fail(job, "این درخواست با تنظیمات فعلی سرویس ویدئو سازگار نیست؛ درخواست جدیدی ثبت کنید.");
+                }
+                else
+                {
+                    await SendAsync(job, cancellationToken);
+                }
+            }
+            else if (job.ProviderVideoId is null && backend.UsesProviderDefaults)
+            {
+                Fail(job, "نتیجهٔ درخواست ویدئو دریافت نشد؛ ممکن است سرویس آن را ساخته و هزینه دریافت کرده باشد. پیش از تلاش مجدد هزینه را بررسی کنید.");
             }
             else
             {
                 await CheckAsync(job, cancellationToken);
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             job.PollFailures++;
             job.Error = Truncate(ex.Message, 900);
 
-            if (VideoGenerationRules.ShouldGiveUp(job.PollFailures))
+            if (backend.UsesProviderDefaults && job.Status == VideoJobStatus.InProgress && job.ProviderVideoId is null)
+                Fail(job, job.Error + " ممکن است سرویس درخواست را پردازش و هزینه دریافت کرده باشد؛ پیش از تلاش مجدد بررسی کنید.");
+            else if (VideoGenerationRules.ShouldGiveUp(job.PollFailures))
                 Fail(job, job.Error);
         }
 
@@ -149,7 +177,7 @@ public class VideoJobProcessor(
                 return;
             }
         }
-        else
+        else if (reportedSeconds is > 0 || job.Seconds > 0)
         {
             job.ActualSeconds ??= VideoGenerationRules.BilledSeconds(reportedSeconds, job.Seconds);
         }
