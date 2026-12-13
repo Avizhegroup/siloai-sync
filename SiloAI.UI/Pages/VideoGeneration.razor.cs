@@ -58,17 +58,21 @@ public partial class VideoGeneration
             if (_options?.SupportsImageInput == true)
                 modes.Add(new ModeItem(ModeImage, "تصویر مرجع"));
 
-            if (_options?.SupportsVideoInput == true)
-            {
+            if (_options?.SupportsVideoUpload == true)
                 modes.Add(new ModeItem(ModeVideo, "ویدئوی مرجع"));
+
+            if (_options?.SupportsVideoInput == true)
                 modes.Add(new ModeItem(ModeRemix, "ساخت مجدد از یک ویدئوی ساخته‌شده"));
-            }
 
             return modes;
         }
     }
 
-    private decimal EstimatedCostUsd => (_options?.PricePerVideoSecondUsd ?? 0m) * Math.Max(0, _seconds);
+    /// <summary>The price per second of the chosen size (its own resolution price, else the model's default).</summary>
+    private decimal PricePerSecondUsd
+        => _options is not null && _options.SizePrices.TryGetValue(_size, out var price) ? price : _options?.PricePerVideoSecondUsd ?? 0m;
+
+    private decimal EstimatedCostUsd => PricePerSecondUsd * Math.Max(0, _seconds);
 
     protected override async Task OnInitializedAsync()
     {

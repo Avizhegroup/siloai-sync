@@ -138,9 +138,22 @@ public class AiModel
     [Column("fld_PricePerMillionCharactersUsd", TypeName = "decimal(18,8)")]
     public decimal PricePerMillionCharactersUsd { get; set; }
 
-    /// <summary>Video-generation models: USD price per generated second of video.</summary>
+    /// <summary>
+    /// Video-generation models: the default USD price per generated second, used for every size that
+    /// has no entry in <see cref="VideoPrices"/>.
+    /// </summary>
     [Column("fld_PricePerVideoSecondUsd", TypeName = "decimal(18,8)")]
     public decimal PricePerVideoSecondUsd { get; set; }
+
+    /// <summary>
+    /// Video-generation models: USD price per generated second for each resolution, e.g.
+    /// "480p=0.02,1080p=0.14". A key is a resolution ("720p" = the shorter side of the size) or an
+    /// exact size ("1792x1024"); an exact size wins. Null = every size costs
+    /// <see cref="PricePerVideoSecondUsd"/>.
+    /// </summary>
+    [Column("fld_VideoPrices")]
+    [StringLength(500)]
+    public string? VideoPrices { get; set; }
 
     /// <summary>Video-generation models: the durations (seconds) the model offers, comma separated, e.g. "4,8,12". Null = the standard list.</summary>
     [Column("fld_VideoDurations")]

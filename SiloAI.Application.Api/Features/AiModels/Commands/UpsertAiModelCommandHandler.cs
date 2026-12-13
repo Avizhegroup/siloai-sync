@@ -29,17 +29,20 @@ public class UpsertAiModelCommandHandler(AiApiContext context) : IRequestHandler
         // Video models: the durations and sizes they offer must be well formed.
         string? videoDurations = null;
         string? videoSizes = null;
+        string? videoPrices = null;
 
         if (input.Kind == AiModelKind.VideoGeneration)
         {
             var optionsError = VideoGenerationRules.ValidateDurations(input.VideoDurations)
-                               ?? VideoGenerationRules.ValidateSizes(input.VideoSizes);
+                               ?? VideoGenerationRules.ValidateSizes(input.VideoSizes)
+                               ?? VideoGenerationRules.ValidatePrices(input.VideoPrices);
 
             if (optionsError is not null)
                 throw new InvalidOperationException(optionsError);
 
             videoDurations = VideoGenerationRules.NormalizeDurations(input.VideoDurations);
             videoSizes = VideoGenerationRules.NormalizeSizes(input.VideoSizes);
+            videoPrices = VideoGenerationRules.NormalizePrices(input.VideoPrices);
         }
 
         var duplicateIdentifier = await context.AiModels
@@ -112,6 +115,7 @@ public class UpsertAiModelCommandHandler(AiApiContext context) : IRequestHandler
         model.Voices = voices;
         model.VideoDurations = videoDurations;
         model.VideoSizes = videoSizes;
+        model.VideoPrices = videoPrices;
         model.InputPricePerMillionTokens = input.InputPricePerMillionTokens;
         model.OutputPricePerMillionTokens = input.OutputPricePerMillionTokens;
         model.CachedInputPricePerMillionTokens = input.CachedInputPricePerMillionTokens;
@@ -154,6 +158,7 @@ public class UpsertAiModelCommandHandler(AiApiContext context) : IRequestHandler
         PricePerMillionCharactersUsd = m.PricePerMillionCharactersUsd,
         PricePerVideoSecondUsd = m.PricePerVideoSecondUsd,
         VideoDurations = m.VideoDurations,
+        VideoPrices = m.VideoPrices,
         VideoSizes = m.VideoSizes,
         IsActive = m.IsActive,
         CreatedAt = m.CreatedAt,

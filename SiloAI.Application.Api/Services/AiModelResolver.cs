@@ -70,5 +70,6 @@ public class AiModelResolver(AiApiContext dbContext) : IAiModelResolver
         model.SupportsVideoInput,
         model.VideoDurations,
         model.VideoSizes,
-        model.PricePerVideoSecondUsd);
+        model.PricePerVideoSecondUsd,
+        model.VideoPrices);
 }

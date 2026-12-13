@@ -110,7 +110,7 @@ Rules (these are the product requirements; tests enforce them):
 | `CustomerRelatedAccount` | `tbl_CustomerRelatedAccounts` | `(CustomerId, ExternalId)` unique; created lazily the first time a platform sends `X-Related-Account-Id` |
 | `AiApiKey` | `tbl_AiApiKeys` | `KeyValue` = **hash** of the secret (the secret is shown once), `IsRevoked`, `ExpiresAt`, `CustomerId` |
 | `AiAdminUser` | `tbl_AiAdminUsers` | admin login accounts |
-| `AiModel` | `tbl_AiModels` | `Identifier`, `Kind` (`Rag`=1 embedding, `Normal`=2, `ImageGeneration`=3, `SpeechToText`=4, `TextToSpeech`=5, `VideoGeneration`=6), per-million token prices, per-image / per-audio-minute / per-character / **per-video-second** prices, capability flags (a video model declares `SupportsImageInput`, `SupportsVideoInput`, `VideoDurations`, `VideoSizes`), `EmbeddingDimensions`, `IsDefaultRagModel`, voices |
+| `AiModel` | `tbl_AiModels` | `Identifier`, `Kind` (`Rag`=1 embedding, `Normal`=2, `ImageGeneration`=3, `SpeechToText`=4, `TextToSpeech`=5, `VideoGeneration`=6), per-million token prices, per-image / per-audio-minute / per-character prices and, for video, a default per-second price plus **a price per resolution** (`VideoPrices`), capability flags (a video model declares `SupportsImageInput`, `SupportsVideoInput`, `VideoDurations`, `VideoSizes`), `EmbeddingDimensions`, `IsDefaultRagModel`, voices |
 | `CustomerModelAssignment` | `tbl_CustomerModelAssignments` | which model serves a `UsageFeature`; `CustomerId = null` is the global default, a value overrides it for that customer |
 | `RagDocument` | `tbl_RagDocuments` | file metadata, hash, `DocType` (string), `Key/Category/Tags`, `ProcessingStatus`, `ChunkCount`, `WorkspaceId`, optional `RelatedAccountId` |
 | `RagDocumentChunk` | `tbl_RagDocumentChunks` | chunk text + **vector** (SQL Server `VECTOR`, mapped through `Microsoft.Extensions.VectorData`), `DocumentId`, copies of `WorkspaceId` and `RelatedAccountId` (empty Guid = shared) so the vector search filters on the chunk itself |
@@ -142,6 +142,8 @@ customer-workspace design) → this one.
 A later migration, `20261209120000_AddVideoGeneration`, added video generation: the model columns
 (`fld_SupportsVideoInput`, `fld_SupportsVideoOutput`, `fld_PricePerVideoSecondUsd`, `fld_VideoDurations`,
 `fld_VideoSizes`), `tbl_UsageRecords.fld_VideoSeconds` and `tbl_VideoGenerationJobs`.
+`20261210100000_AddVideoResolutionPrices` then added `tbl_AiModels.fld_VideoPrices` (the price per second
+of each resolution, e.g. `480p=0.02,1080p=0.14`).
 
 When you change an entity you **must** update: the entity, `AiApiContext` (fluent config), the model
 snapshot, add a migration pair (`.cs` + `.Designer.cs`), and the tests that guard the migration.
@@ -240,7 +242,7 @@ instructions for image tasks (one key per analysis job).
 
 ## 8. Money: pricing, credit and the ledger
 
-(Full detail in `docs/Financial-Ledger.md`.) A call can bill tokens, images, audio minutes, characters or **video seconds** (`TokenUsageInput.VideoSeconds` × the model's `PricePerVideoSecondUsd`).
+(Full detail in `docs/Financial-Ledger.md`.) A call can bill tokens, images, audio minutes, characters or **video seconds** (`TokenUsageInput.VideoSeconds` × the price of the job's resolution, from the model's `VideoPrices`, else its `PricePerVideoSecondUsd`).
 
 - **Append-only ledger.** No field is the source of truth alone: every movement inserts an immutable
   `LedgerTransaction`; `LedgerAccount.BalanceToman` is a cached aggregate and must always equal the sum.

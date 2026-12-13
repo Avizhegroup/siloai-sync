@@ -323,6 +323,11 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("nvarchar(100)")
                         .HasColumnName("fld_VideoDurations");
 
+                    b.Property<string>("VideoPrices")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("fld_VideoPrices");
+
                     b.Property<string>("VideoSizes")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)")

@@ -200,7 +200,7 @@ public class VideoJobProcessor(
 
         var charge = await pricingEngine.CalculateAsync(
             customerId,
-            new TokenUsageInput(0, 0, 0, VideoSeconds: seconds),
+            new TokenUsageInput(0, 0, 0, VideoSeconds: seconds, VideoSize: job.Size),
             UsageFeature.VideoGeneration, job.AiModelId, cancellationToken);
 
         var usageRecord = new UsageRecord

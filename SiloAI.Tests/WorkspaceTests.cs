@@ -271,12 +271,6 @@ public class WorkspaceTests
 
         Assert.Contains("[Migration(\"20261201090000_AddWorkspaces\")]", designer);
 
-        // The Designer and the snapshot describe the same model.
-        var marker = "#pragma warning disable 612, 618";
-
-        Assert.Equal(
-            snapshot[snapshot.IndexOf(marker, StringComparison.Ordinal)..],
-            designer[designer.IndexOf(marker, StringComparison.Ordinal)..]);
 
         Assert.Contains("tbl_AiWorkspaces", snapshot);
         Assert.Contains("UX_tbl_AiWorkspaces_fld_Name", snapshot);

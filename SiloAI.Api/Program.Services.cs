@@ -43,6 +43,9 @@ public static partial class Program
         services.Configure<SiloAI.Application.Api.Services.VideoGenerationOptions>(
             configuration.GetSection(SiloAI.Application.Api.Services.VideoGenerationOptions.SectionName));
 
+        services.Configure<SiloAI.Agent.VideoGeneration.VideoBackendOptions>(
+            configuration.GetSection(SiloAI.Application.Api.Services.VideoGenerationOptions.SectionName));
+
         services.AddSingleton<ChatAgentCache>();
 
         services.AddScoped<AiCostCalculator>();

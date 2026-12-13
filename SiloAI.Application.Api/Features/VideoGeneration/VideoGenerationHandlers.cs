@@ -1,11 +1,12 @@
 using SiloAI.Agent.ImageGeneration;
+using SiloAI.Agent.VideoGeneration;
 using SiloAI.Application.Api.Services;
 using SiloAI.Application.Shared.Contracts.AiModels;
 
 namespace SiloAI.Application.Api.Features;
 
 /// <summary>What the model assigned to video generation accepts and offers (so the page shows only valid choices).</summary>
-public class GetVideoOptionsQueryHandler(IAiModelResolver modelResolver, AiApiContext context)
+public class GetVideoOptionsQueryHandler(IAiModelResolver modelResolver, AiApiContext context, IVideoBackend backend)
     : IRequestHandler<GetVideoOptionsQuery, VideoOptionsDto>
 {
     public async Task<VideoOptionsDto> Handle(GetVideoOptionsQuery request, CancellationToken cancellationToken)
@@ -23,14 +24,20 @@ public class GetVideoOptionsQueryHandler(IAiModelResolver modelResolver, AiApiCo
             .Select(m => m.Name)
             .FirstOrDefaultAsync(cancellationToken);
 
+        var sizes = VideoGenerationRules.ParseSizes(model.VideoSizes);
+
         return new VideoOptionsDto
         {
             ModelName = name ?? model.Identifier,
             Durations = [.. VideoGenerationRules.ParseDurations(model.VideoDurations)],
-            Sizes = [.. VideoGenerationRules.ParseSizes(model.VideoSizes)],
+            Sizes = [.. sizes],
             SupportsImageInput = model.SupportsImageInput,
             SupportsVideoInput = model.SupportsVideoInput,
+            SupportsVideoUpload = model.SupportsVideoInput && backend.AcceptsUploadedVideo,
             PricePerVideoSecondUsd = model.PricePerVideoSecondUsd,
+            SizePrices = sizes.ToDictionary(
+                size => size,
+                size => VideoGenerationRules.PriceFor(model.VideoPrices, size, model.PricePerVideoSecondUsd)),
             MaxImageBytes = VideoGenerationRules.MaxImageBytes,
             MaxVideoBytes = VideoGenerationRules.MaxVideoBytes
         };
@@ -43,7 +50,8 @@ public class SubmitVideoJobCommandHandler(
     IAiModelResolver modelResolver,
     ICreditLedgerService ledgerService,
     IVideoFileStore store,
-    ICustomerContext caller) : IRequestHandler<SubmitVideoJobCommand, VideoJobDto>
+    ICustomerContext caller,
+    IVideoBackend backend) : IRequestHandler<SubmitVideoJobCommand, VideoJobDto>
 {
     public async Task<VideoJobDto> Handle(SubmitVideoJobCommand request, CancellationToken cancellationToken)
     {
@@ -95,6 +103,11 @@ public class SubmitVideoJobCommandHandler(
 
         if (invalid is not null)
             throw new BadRequestException(invalid);
+
+        // The provider request may not be able to carry a video file (a JSON request cannot): say so
+        // now instead of failing the job later. Remixing an earlier video is always possible.
+        if (hasVideo && !backend.AcceptsUploadedVideo)
+            throw new BadRequestException("این سرویس ارسال فایل ویدئوی مرجع را پشتیبانی نمی‌کند؛ از «ساخت مجدد از ویدئوی قبلی» استفاده کنید.");
 
         string? imageType = null;
         string? videoType = null;

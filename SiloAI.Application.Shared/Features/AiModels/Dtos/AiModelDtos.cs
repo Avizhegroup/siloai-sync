@@ -50,6 +50,9 @@ public class AiModelDto
     /// <summary>Video-generation models: the durations (seconds) offered, comma separated (null = the standard list).</summary>
     public string? VideoDurations { get; set; }
 
+    /// <summary>Video-generation models: the price per second of each resolution, e.g. "480p=0.02,1080p=0.14" (null = the default price for all).</summary>
+    public string? VideoPrices { get; set; }
+
     /// <summary>Video-generation models: the sizes offered, comma separated, e.g. "1280x720" (null = the standard list).</summary>
     public string? VideoSizes { get; set; }
 
@@ -109,6 +112,9 @@ public class UpsertAiModelRequest
 
     /// <summary>Video-generation models only: the durations (seconds) offered, comma separated, e.g. "4,8,12".</summary>
     public string? VideoDurations { get; set; }
+
+    /// <summary>Video-generation models only: USD per second for each resolution, e.g. "480p=0.02,1080p=0.14"; sizes without an entry cost <see cref="PricePerVideoSecondUsd"/>.</summary>
+    public string? VideoPrices { get; set; }
 
     /// <summary>Video-generation models only: the sizes offered, comma separated, e.g. "1280x720,720x1280".</summary>
     public string? VideoSizes { get; set; }

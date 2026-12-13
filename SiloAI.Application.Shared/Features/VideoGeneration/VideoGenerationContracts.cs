@@ -46,7 +46,15 @@ public class VideoOptionsDto
     public List<string> Sizes { get; set; } = [];
     public bool SupportsImageInput { get; set; }
     public bool SupportsVideoInput { get; set; }
+
+    /// <summary>True when the provider call can carry an uploaded source video (not just a remix).</summary>
+    public bool SupportsVideoUpload { get; set; }
+
+    /// <summary>The model's default price per generated second (USD), for sizes without their own price.</summary>
     public decimal PricePerVideoSecondUsd { get; set; }
+
+    /// <summary>The price per generated second (USD) of each size the model offers.</summary>
+    public Dictionary<string, decimal> SizePrices { get; set; } = new();
     public long MaxImageBytes { get; set; }
     public long MaxVideoBytes { get; set; }
 }

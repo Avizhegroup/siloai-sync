@@ -18,12 +18,38 @@ public sealed record VideoBackendJob(string Id, string Status, double? Progress,
 /// <summary>An input file (reference image or source video) sent with a video request.</summary>
 public sealed record VideoInputFile(byte[] Data, string ContentType, string FileName);
 
+/// <summary>How the create request is encoded (section <c>VideoGeneration</c> of appsettings).</summary>
+public class VideoBackendOptions
+{
+    /// <summary>"Json" (default; what gateways parse) or "Multipart" (the OpenAI multipart form).</summary>
+    public string RequestFormat { get; set; } = "Json";
+
+    /// <summary>Send <c>seconds</c> as a JSON number instead of the OpenAI string (e.g. "8").</summary>
+    public bool SecondsAsNumber { get; set; }
+
+    /// <summary>
+    /// How a reference image is written in a JSON request: "ImageUrlObject" (default,
+    /// <c>"input_reference": { "image_url": "data:..." }</c>) or "String" (<c>"input_reference": "data:..."</c>).
+    /// </summary>
+    public string ReferenceImageStyle { get; set; } = "ImageUrlObject";
+
+    public bool IsMultipart => string.Equals(RequestFormat, "Multipart", StringComparison.OrdinalIgnoreCase);
+
+    public bool ReferenceAsString => string.Equals(ReferenceImageStyle, "String", StringComparison.OrdinalIgnoreCase);
+}
+
 /// <summary>
 /// The provider side of video generation. Rendering is asynchronous at the provider too: create (or
 /// remix) returns a job id; the job is polled; the finished video is downloaded.
 /// </summary>
 public interface IVideoBackend
 {
+    /// <summary>
+    /// True when the provider call can carry an uploaded source video (a multipart request). A JSON
+    /// request can carry a reference image (as a data URL) and a remix, but not a video file.
+    /// </summary>
+    bool AcceptsUploadedVideo { get; }
+
     /// <summary>Starts a video from a prompt (+ optional reference image or source video).</summary>
     Task<VideoBackendJob> CreateAsync(
         string model, string prompt, int seconds, string size, VideoInputFile? reference, CancellationToken cancellationToken);
@@ -40,17 +66,87 @@ public interface IVideoBackend
 
 /// <summary>
 /// Calls the gateway's OpenAI-style video endpoints directly (the same gateway and key as the image
-/// backend): <c>POST videos</c> (multipart: model, prompt, seconds, size, input_reference),
-/// <c>POST videos/{id}/remix</c>, <c>GET videos/{id}</c> and <c>GET videos/{id}/content</c>.
+/// backend): <c>POST videos</c> (a JSON body: model, prompt, seconds, size and optionally
+/// input_reference; or, when configured, the multipart form), <c>POST videos/{id}/remix</c>,
+/// <c>GET videos/{id}</c> and <c>GET videos/{id}/content</c>.
+/// The gateway does not parse a multipart create request ("value must be of type object"), hence JSON
+/// by default.
 /// </summary>
-public sealed class HttpVideoBackend(IOptions<OpenAIOptions> options, HttpClient? http = null) : IVideoBackend
+public sealed class HttpVideoBackend(
+    IOptions<OpenAIOptions> options,
+    HttpClient? http = null,
+    IOptions<VideoBackendOptions>? videoOptions = null) : IVideoBackend
 {
+    private readonly VideoBackendOptions _video = videoOptions?.Value ?? new VideoBackendOptions();
+
+    public bool AcceptsUploadedVideo => _video.IsMultipart;
+
     // Downloads of a finished video can be large; the call has no fixed short timeout.
     private static readonly HttpClient SharedHttp = new() { Timeout = TimeSpan.FromMinutes(15) };
 
     private readonly HttpClient _http = http ?? SharedHttp;
 
     public async Task<VideoBackendJob> CreateAsync(
+        string model, string prompt, int seconds, string size, VideoInputFile? reference, CancellationToken cancellationToken)
+    {
+        if (_video.IsMultipart)
+            return await CreateMultipartAsync(model, prompt, seconds, size, reference, cancellationToken);
+
+        if (reference is not null && reference.ContentType.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                "This video service takes the request as JSON, which cannot carry an uploaded video; use a reference image or remix an earlier video.");
+        }
+
+        try
+        {
+            return await CreateJsonAsync(model, prompt, seconds, size, reference, _video.SecondsAsNumber, cancellationToken);
+        }
+        catch (VideoProviderException ex) when (ex.StatusCode == 400 && MentionsSeconds(ex.Body))
+        {
+            // The gateway disagrees about the type of "seconds" (string vs number): try the other one once.
+            return await CreateJsonAsync(model, prompt, seconds, size, reference, !_video.SecondsAsNumber, cancellationToken);
+        }
+    }
+
+    private async Task<VideoBackendJob> CreateJsonAsync(
+        string model, string prompt, int seconds, string size, VideoInputFile? reference, bool secondsAsNumber, CancellationToken cancellationToken)
+    {
+        var body = BuildCreateBody(model, prompt, seconds, size, reference, secondsAsNumber, _video.ReferenceAsString);
+
+        using var request = CreateRequest(HttpMethod.Post, "videos");
+        request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+
+        return ParseJob(await SendAsync(request, cancellationToken));
+    }
+
+    /// <summary>The JSON body of a create request (public so the exact shape can be tested).</summary>
+    public static JsonObject BuildCreateBody(
+        string model, string prompt, int seconds, string size, VideoInputFile? reference, bool secondsAsNumber, bool referenceAsString)
+    {
+        var body = new JsonObject
+        {
+            ["model"] = model,
+            ["prompt"] = prompt,
+            ["seconds"] = secondsAsNumber
+                ? JsonValue.Create(seconds)
+                : JsonValue.Create(seconds.ToString(CultureInfo.InvariantCulture)),
+            ["size"] = size
+        };
+
+        if (reference is not null)
+        {
+            var dataUrl = $"data:{reference.ContentType};base64,{Convert.ToBase64String(reference.Data)}";
+
+            body["input_reference"] = referenceAsString
+                ? JsonValue.Create(dataUrl)
+                : new JsonObject { ["image_url"] = dataUrl };
+        }
+
+        return body;
+    }
+
+    private async Task<VideoBackendJob> CreateMultipartAsync(
         string model, string prompt, int seconds, string size, VideoInputFile? reference, CancellationToken cancellationToken)
     {
         using var form = new MultipartFormDataContent
@@ -73,6 +169,9 @@ public sealed class HttpVideoBackend(IOptions<OpenAIOptions> options, HttpClient
 
         return ParseJob(await SendAsync(request, cancellationToken));
     }
+
+    private static bool MentionsSeconds(string? body)
+        => body is not null && body.Contains("seconds", StringComparison.OrdinalIgnoreCase);
 
     public async Task<VideoBackendJob> RemixAsync(
         string sourceProviderVideoId, string prompt, CancellationToken cancellationToken)
@@ -123,8 +222,7 @@ public sealed class HttpVideoBackend(IOptions<OpenAIOptions> options, HttpClient
         var json = await response.Content.ReadAsStringAsync(cancellationToken);
 
         if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException(
-                $"Video model call failed ({(int)response.StatusCode}): {Truncate(json, 500)}");
+            throw new VideoProviderException((int)response.StatusCode, json);
 
         return json;
     }
@@ -185,4 +283,15 @@ public sealed class HttpVideoBackend(IOptions<OpenAIOptions> options, HttpClient
     }
 
     private static string Truncate(string s, int n) => s.Length <= n ? s : s[..n] + "…";
+}
+
+/// <summary>A failed provider call (keeps the status code and body so the caller can react).</summary>
+public sealed class VideoProviderException(int statusCode, string body)
+    : InvalidOperationException($"Video model call failed ({statusCode}): {Truncate(body)}")
+{
+    public int StatusCode { get; } = statusCode;
+
+    public string Body { get; } = body;
+
+    private static string Truncate(string s) => s.Length <= 500 ? s : s[..500] + "…";
 }

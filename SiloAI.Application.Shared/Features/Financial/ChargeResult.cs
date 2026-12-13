@@ -8,7 +8,8 @@ public record TokenUsageInput(
     int ImageCount = 0,
     decimal AudioSeconds = 0m,
     long Characters = 0,
-    decimal VideoSeconds = 0m);
+    decimal VideoSeconds = 0m,
+    string? VideoSize = null);
 
 /// <summary>The price list of one model, as entered on the AI Models page (all USD).</summary>
 public record ModelPriceList(

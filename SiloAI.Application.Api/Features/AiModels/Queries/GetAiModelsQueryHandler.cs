@@ -34,6 +34,7 @@ public class GetAiModelsQueryHandler(AiApiContext context) : IRequestHandler<Get
                 PricePerMillionCharactersUsd = m.PricePerMillionCharactersUsd,
                 PricePerVideoSecondUsd = m.PricePerVideoSecondUsd,
                 VideoDurations = m.VideoDurations,
+                VideoPrices = m.VideoPrices,
                 VideoSizes = m.VideoSizes,
                 IsActive = m.IsActive,
                 CreatedAt = m.CreatedAt,

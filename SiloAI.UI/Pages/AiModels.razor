@@ -209,6 +209,14 @@
                             <input class="form-control mono" dir="ltr" placeholder="1280x720,720x1280" @bind="_form.VideoSizes" />
                             <div class="form-text">به شکل عرضxارتفاع؛ خالی = 1280x720، 720x1280، 1792x1024 و 1024x1792.</div>
                         </div>
+                        <div class="col-12">
+                            <label class="form-label small">قیمت هر ثانیه به تفکیک وضوح (دلار)</label>
+                            <input class="form-control mono" dir="ltr" placeholder="480p=0.02,720p=0.08,1080p=0.14" @bind="_form.VideoPrices" />
+                            <div class="form-text">
+                                هر وضوح قیمت خودش را دارد؛ وضوح برابر ضلع کوچک‌تر اندازه است (1280x720 و 720x1280 هر دو 720p). به‌جای وضوح می‌توان اندازه‌ی دقیق نوشت (مثلاً 1792x1024=0.2).
+                                اندازه‌ای که قیمتی برایش نوشته نشده با «هر ثانیه ویدئو (دلار)» بالا حساب می‌شود.
+                            </div>
+                        </div>
                     </div>
                 }
                 else if (_form.Kind == AiModelKind.SpeechToText)
@@ -265,7 +273,7 @@
                         <input type="number" step="0.0001" min="0" class="form-control" @bind="_form.PricePerMillionCharactersUsd" />
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label small">هر ثانیه ویدئو (دلار)</label>
+                        <label class="form-label small">هر ثانیه ویدئو - قیمت پیش‌فرض (دلار)</label>
                         <input type="number" step="0.0001" min="0" class="form-control" @bind="_form.PricePerVideoSecondUsd" />
                     </div>
                     <div class="col-md-3 d-flex align-items-end">

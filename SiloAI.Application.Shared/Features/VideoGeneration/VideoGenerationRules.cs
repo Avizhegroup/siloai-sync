@@ -1,6 +1,10 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace SiloAI.Application.Shared.Features;
+
+/// <summary>One resolution (or exact size) of a video model and its price per generated second.</summary>
+public sealed record VideoPriceEntry(string Key, decimal PricePerSecondUsd);
 
 /// <summary>What a submit request carries, as the rules see it (no files, no database).</summary>
 public sealed record VideoRequestFacts(
@@ -43,6 +47,9 @@ public static partial class VideoGenerationRules
 
     [GeneratedRegex(@"^\d{3,4}x\d{3,4}$")]
     private static partial Regex SizePattern();
+
+    [GeneratedRegex(@"^\d{3,4}p$")]
+    private static partial Regex ResolutionPattern();
 
     // ---------- the options a model entry offers ----------
 
@@ -114,6 +121,123 @@ public static partial class VideoGenerationRules
     /// <summary>The canonical stored form ("1280x720,720x1280"), or null for the standard list.</summary>
     public static string? NormalizeSizes(string? raw)
         => string.IsNullOrWhiteSpace(raw) ? null : string.Join(",", ParseSizes(raw));
+
+    // ---------- a price per resolution ----------
+
+    /// <summary>
+    /// The resolution label of a size: the shorter side followed by "p" ("1280x720" and "720x1280" are
+    /// both "720p"; "1920x1080" is "1080p"). Null when the text is not a size.
+    /// </summary>
+    public static string? ResolutionLabel(string? size)
+    {
+        var normalized = size?.Trim().ToLowerInvariant();
+
+        if (normalized is null || !SizePattern().IsMatch(normalized))
+            return null;
+
+        var parts = normalized.Split('x');
+
+        return Math.Min(int.Parse(parts[0], CultureInfo.InvariantCulture), int.Parse(parts[1], CultureInfo.InvariantCulture))
+            .ToString(CultureInfo.InvariantCulture) + "p";
+    }
+
+    private static string NormalizePriceKey(string key) => key.Trim().ToLowerInvariant();
+
+    /// <summary>
+    /// The prices of a model entry ("480p=0.02, 1080p=0.14"): each key is a resolution ("480p") or an
+    /// exact size ("1792x1024"). Entries that do not parse are skipped (validation reports them).
+    /// </summary>
+    public static IReadOnlyList<VideoPriceEntry> ParsePrices(string? raw)
+    {
+        var entries = new List<VideoPriceEntry>();
+
+        foreach (var part in (raw ?? string.Empty).Split([',', ';', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = part.Split('=', 2);
+
+            if (pair.Length != 2)
+                continue;
+
+            var key = NormalizePriceKey(pair[0]);
+
+            if (!IsPriceKey(key)
+                || !decimal.TryParse(pair[1].Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var price)
+                || price < 0
+                || entries.Any(e => e.Key == key))
+            {
+                continue;
+            }
+
+            entries.Add(new VideoPriceEntry(key, price));
+        }
+
+        return entries;
+    }
+
+    private static bool IsPriceKey(string key) => ResolutionPattern().IsMatch(key) || SizePattern().IsMatch(key);
+
+    /// <summary>A problem with the prices an admin typed (null when empty or fine).</summary>
+    public static string? ValidatePrices(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+
+        var seen = new HashSet<string>();
+
+        foreach (var part in raw.Split([',', ';', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = part.Split('=', 2);
+
+            if (pair.Length != 2)
+                return $"قیمت «{part.Trim()}» نامعتبر است؛ به شکل وضوح=قیمت وارد کنید (مثلاً 480p=0.02,1080p=0.14).";
+
+            var key = NormalizePriceKey(pair[0]);
+
+            if (!IsPriceKey(key))
+                return $"وضوح «{pair[0].Trim()}» نامعتبر است؛ مثلاً 480p، 720p، 1080p یا یک اندازه مانند 1792x1024.";
+
+            if (!decimal.TryParse(pair[1].Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var price) || price < 0)
+                return $"قیمت «{pair[1].Trim()}» برای {key} نامعتبر است؛ عددی نامنفی (دلار به ازای هر ثانیه) وارد کنید.";
+
+            if (!seen.Add(key))
+                return $"وضوح {key} بیش از یک بار آمده است.";
+        }
+
+        return null;
+    }
+
+    /// <summary>The canonical stored form ("480p=0.02,1080p=0.14", sorted by resolution), or null for none.</summary>
+    public static string? NormalizePrices(string? raw)
+    {
+        var entries = ParsePrices(raw);
+
+        return entries.Count == 0
+            ? null
+            : string.Join(",", entries
+                .OrderBy(e => ResolutionLabel(e.Key) is { } label ? int.Parse(label[..^1], CultureInfo.InvariantCulture) : int.Parse(e.Key[..^1], CultureInfo.InvariantCulture))
+                .ThenBy(e => e.Key, StringComparer.Ordinal)
+                .Select(e => $"{e.Key}={e.PricePerSecondUsd.ToString("0.########", CultureInfo.InvariantCulture)}"));
+    }
+
+    /// <summary>
+    /// The USD per generated second for a size: an entry for the exact size, else for its resolution
+    /// ("1280x720" → "720p"), else the model's default price.
+    /// </summary>
+    public static decimal PriceFor(string? prices, string? size, decimal defaultPricePerSecondUsd)
+    {
+        var entries = ParsePrices(prices);
+        var normalizedSize = size?.Trim().ToLowerInvariant();
+
+        if (normalizedSize is not null && entries.FirstOrDefault(e => e.Key == normalizedSize) is { } exact)
+            return exact.PricePerSecondUsd;
+
+        var label = ResolutionLabel(size);
+
+        if (label is not null && entries.FirstOrDefault(e => e.Key == label) is { } byResolution)
+            return byResolution.PricePerSecondUsd;
+
+        return defaultPricePerSecondUsd;
+    }
 
     // ---------- a submit request ----------
 

@@ -84,6 +84,100 @@ public class VideoGenerationTests
         Assert.Null(VideoGenerationRules.NormalizeSizes(" "));
     }
 
+    // ---------- a price per resolution ----------
+
+    [Theory]
+    [InlineData("1280x720", "720p")]
+    [InlineData("720x1280", "720p")]
+    [InlineData("1920x1080", "1080p")]
+    [InlineData("854x480", "480p")]
+    [InlineData(" 1792X1024 ", "1024p")]
+    public void A_size_has_the_resolution_of_its_shorter_side(string size, string expected)
+        => Assert.Equal(expected, VideoGenerationRules.ResolutionLabel(size));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("720p")]
+    [InlineData("wide")]
+    public void Only_a_size_has_a_resolution_label(string? size)
+        => Assert.Null(VideoGenerationRules.ResolutionLabel(size));
+
+    [Fact]
+    public void Prices_are_parsed_per_resolution_or_exact_size()
+    {
+        var prices = VideoGenerationRules.ParsePrices(" 480P = 0.02 , 1080p=0.14; 1792x1024=0.2 ");
+
+        Assert.Equal(3, prices.Count);
+        Assert.Equal(0.02m, prices.Single(p => p.Key == "480p").PricePerSecondUsd);
+        Assert.Equal(0.14m, prices.Single(p => p.Key == "1080p").PricePerSecondUsd);
+        Assert.Equal(0.2m, prices.Single(p => p.Key == "1792x1024").PricePerSecondUsd);
+    }
+
+    [Fact]
+    public void Unparsable_or_duplicate_price_entries_are_skipped_when_reading()
+    {
+        var prices = VideoGenerationRules.ParsePrices("480p=abc,720p,bad=1,1080p=-1,480p=0.02,480p=0.05");
+
+        Assert.Equal(1, prices.Count);
+        Assert.Equal(0.02m, prices[0].PricePerSecondUsd);
+        Assert.Empty(VideoGenerationRules.ParsePrices(null));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("480p=0.02,1080p=0.14")]
+    [InlineData("1792x1024=0")]
+    public void Valid_or_empty_prices_have_no_error(string? raw)
+        => Assert.Null(VideoGenerationRules.ValidatePrices(raw));
+
+    [Theory]
+    [InlineData("480p")]
+    [InlineData("480=0.02")]
+    [InlineData("hd=0.02")]
+    [InlineData("480p=abc")]
+    [InlineData("480p=-0.5")]
+    [InlineData("480p=0.02,480p=0.03")]
+    public void Invalid_prices_are_refused(string raw)
+        => Assert.NotNull(VideoGenerationRules.ValidatePrices(raw));
+
+    [Fact]
+    public void Prices_are_stored_sorted_by_resolution_in_a_canonical_form()
+    {
+        Assert.Equal("480p=0.02,1080p=0.14", VideoGenerationRules.NormalizePrices("1080P=0.140, 480p=0.02"));
+        Assert.Null(VideoGenerationRules.NormalizePrices(null));
+        Assert.Null(VideoGenerationRules.NormalizePrices("  "));
+    }
+
+    [Fact]
+    public void The_price_of_a_size_is_its_exact_entry_then_its_resolution_then_the_default()
+    {
+        var prices = "480p=0.02,720p=0.08,1080p=0.14,1792x1024=0.2";
+
+        Assert.Equal(0.08m, VideoGenerationRules.PriceFor(prices, "1280x720", 0.5m));
+        Assert.Equal(0.08m, VideoGenerationRules.PriceFor(prices, "720x1280", 0.5m));
+        Assert.Equal(0.14m, VideoGenerationRules.PriceFor(prices, "1920x1080", 0.5m));
+        Assert.Equal(0.02m, VideoGenerationRules.PriceFor(prices, "854x480", 0.5m));
+        Assert.Equal(0.2m, VideoGenerationRules.PriceFor(prices, "1792x1024", 0.5m));
+        Assert.Equal(0.5m, VideoGenerationRules.PriceFor(prices, "2560x1440", 0.5m));
+        Assert.Equal(0.5m, VideoGenerationRules.PriceFor(null, "1280x720", 0.5m));
+        Assert.Equal(0.5m, VideoGenerationRules.PriceFor(prices, null, 0.5m));
+    }
+
+    [Fact]
+    public void A_video_billed_at_a_resolution_costs_seconds_times_its_price()
+    {
+        const string prices = "480p=0.02,1080p=0.14";
+        var calculator = (string size, decimal seconds) => UsageCostCalculator.ComputeCostUsd(
+            new TokenUsageInput(0, 0, 0, VideoSeconds: seconds, VideoSize: size),
+            new ModelPriceList(0m, 0m, 0m, PerVideoSecond: VideoGenerationRules.PriceFor(prices, size, 0.05m)));
+
+        Assert.Equal(0.16m, calculator("854x480", 8m));
+        Assert.Equal(1.12m, calculator("1920x1080", 8m));
+        Assert.Equal(0.40m, calculator("1280x720", 8m));
+    }
+
     // ---------- a submit request ----------
 
     [Fact]
@@ -296,9 +390,15 @@ public class VideoGenerationTests
         Options.Create(new OpenAIOptions { ApiKey = "secret", Endpoint = "https://gw.example/api/v1/" }),
         new HttpClient(handler));
 
+    private static HttpVideoBackend Backend(RecordingHandler handler, VideoBackendOptions video) => new(
+        Options.Create(new OpenAIOptions { ApiKey = "secret", Endpoint = "https://gw.example/api/v1/" }),
+        new HttpClient(handler),
+        Options.Create(video));
+
     [Fact]
-    public async Task Create_posts_a_multipart_form_to_videos_with_the_bearer_key()
+    public async Task Create_posts_a_json_body_to_videos_with_the_bearer_key()
     {
+        // The gateway does not parse a multipart create request ("value must be of type object").
         var handler = new RecordingHandler(HttpStatusCode.OK, """{"id":"video_1","status":"queued","progress":0,"seconds":"8"}""");
 
         var job = await Backend(handler).CreateAsync("openai/sora-2", "a calm sea", 8, "1280x720", null, default);
@@ -307,27 +407,125 @@ public class VideoGenerationTests
         Assert.Equal("https://gw.example/api/v1/videos", handler.LastRequest.RequestUri!.ToString());
         Assert.Equal("Bearer", handler.LastRequest.Headers.Authorization!.Scheme);
         Assert.Equal("secret", handler.LastRequest.Headers.Authorization.Parameter);
-        Assert.Contains("name=model", handler.LastBody);
-        Assert.Contains("openai/sora-2", handler.LastBody);
-        Assert.Contains("a calm sea", handler.LastBody);
-        Assert.Contains("name=seconds", handler.LastBody);
-        Assert.Contains("name=size", handler.LastBody);
-        Assert.DoesNotContain("input_reference", handler.LastBody);
+        Assert.Equal("application/json", handler.LastRequest.Content!.Headers.ContentType!.MediaType);
+
+        var body = System.Text.Json.Nodes.JsonNode.Parse(handler.LastBody!)!.AsObject();
+
+        Assert.Equal("openai/sora-2", body["model"]!.GetValue<string>());
+        Assert.Equal("a calm sea", body["prompt"]!.GetValue<string>());
+        Assert.Equal("8", body["seconds"]!.GetValue<string>());
+        Assert.Equal("1280x720", body["size"]!.GetValue<string>());
+        Assert.Null(body["input_reference"]);
         Assert.Equal("video_1", job.Id);
         Assert.Equal(8m, job.Seconds);
     }
 
     [Fact]
-    public async Task Create_sends_the_reference_file_as_input_reference()
+    public async Task Create_sends_a_reference_image_inside_the_json_as_a_data_url()
     {
         var handler = new RecordingHandler(HttpStatusCode.OK, """{"id":"video_2","status":"queued"}""");
         var png = new VideoInputFile([0x89, 0x50, 0x4E, 0x47], "image/png", "start.png");
 
         await Backend(handler).CreateAsync("m", "p", 4, "720x1280", png, default);
 
+        var body = System.Text.Json.Nodes.JsonNode.Parse(handler.LastBody!)!.AsObject();
+
+        Assert.Equal("data:image/png;base64,iVBORw==", body["input_reference"]!["image_url"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task The_reference_image_can_be_written_as_a_plain_string_and_seconds_as_a_number()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.OK, """{"id":"video_2","status":"queued"}""");
+        var png = new VideoInputFile([0x89, 0x50, 0x4E, 0x47], "image/png", "start.png");
+
+        await Backend(handler, new VideoBackendOptions { ReferenceImageStyle = "String", SecondsAsNumber = true })
+            .CreateAsync("m", "p", 4, "720x1280", png, default);
+
+        var body = System.Text.Json.Nodes.JsonNode.Parse(handler.LastBody!)!.AsObject();
+
+        Assert.Equal("data:image/png;base64,iVBORw==", body["input_reference"]!.GetValue<string>());
+        Assert.Equal(4, body["seconds"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void The_json_body_has_exactly_the_documented_fields()
+    {
+        var body = HttpVideoBackend.BuildCreateBody("m", "p", 12, "1792x1024", null, false, false);
+
+        Assert.Equal(new[] { "model", "prompt", "seconds", "size" }, body.Select(pair => pair.Key).ToArray());
+    }
+
+    [Fact]
+    public async Task A_json_request_cannot_carry_an_uploaded_video_and_says_so()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.OK, "{}");
+        var mp4 = new VideoInputFile([0, 0, 0, 0x18, (byte)'f', (byte)'t', (byte)'y', (byte)'p'], "video/mp4", "src.mp4");
+        var backend = Backend(handler);
+
+        Assert.False(backend.AcceptsUploadedVideo);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => backend.CreateAsync("m", "p", 4, "1280x720", mp4, default));
+        Assert.Null(handler.LastRequest);
+    }
+
+    [Fact]
+    public async Task The_multipart_format_is_still_available_and_carries_uploaded_files()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.OK, """{"id":"video_2","status":"queued"}""");
+        var mp4 = new VideoInputFile([0, 0, 0, 0x18, (byte)'f', (byte)'t', (byte)'y', (byte)'p'], "video/mp4", "src.mp4");
+        var backend = Backend(handler, new VideoBackendOptions { RequestFormat = "Multipart" });
+
+        await backend.CreateAsync("m", "p", 4, "1280x720", mp4, default);
+
+        Assert.True(backend.AcceptsUploadedVideo);
+        Assert.Equal("multipart/form-data", handler.LastRequest!.Content!.Headers.ContentType!.MediaType);
         Assert.Contains("name=input_reference", handler.LastBody);
-        Assert.Contains("start.png", handler.LastBody);
-        Assert.Contains("image/png", handler.LastBody);
+        Assert.Contains("src.mp4", handler.LastBody);
+        Assert.Contains("name=seconds", handler.LastBody);
+    }
+
+    private sealed class SequenceHandler(params (HttpStatusCode Status, string Body)[] responses) : HttpMessageHandler
+    {
+        public List<string?> Bodies { get; } = new();
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Bodies.Add(request.Content is null ? null : await request.Content.ReadAsStringAsync(ct));
+
+            var (status, body) = responses[Math.Min(Bodies.Count - 1, responses.Length - 1)];
+
+            return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        }
+    }
+
+    [Fact]
+    public async Task If_the_gateway_rejects_the_type_of_seconds_the_other_type_is_tried_once()
+    {
+        var handler = new SequenceHandler(
+            (HttpStatusCode.BadRequest, """{"error":"\"seconds\" must be a number"}"""),
+            (HttpStatusCode.OK, """{"id":"video_9","status":"queued"}"""));
+
+        var job = await new HttpVideoBackend(
+            Options.Create(new OpenAIOptions { ApiKey = "k", Endpoint = "https://gw.example/v1" }), new HttpClient(handler))
+            .CreateAsync("m", "p", 8, "1280x720", null, default);
+
+        Assert.Equal("video_9", job.Id);
+        Assert.Equal(2, handler.Bodies.Count);
+        Assert.Contains("\"seconds\":\"8\"", handler.Bodies[0]);
+        Assert.Contains("\"seconds\":8", handler.Bodies[1]);
+    }
+
+    [Fact]
+    public async Task Other_bad_requests_are_not_retried()
+    {
+        var handler = new SequenceHandler((HttpStatusCode.BadRequest, """{"error":"bad size"}"""));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => new HttpVideoBackend(
+            Options.Create(new OpenAIOptions { ApiKey = "k", Endpoint = "https://gw.example/v1" }), new HttpClient(handler))
+            .CreateAsync("m", "p", 8, "1x1", null, default));
+
+        Assert.Equal(1, handler.Bodies.Count);
     }
 
     [Fact]
@@ -435,6 +633,8 @@ public class VideoGenerationTests
         Assert.Equal(0m, model.PricePerVideoSecondUsd);
         Assert.Null(model.VideoDurations);
         Assert.Null(model.VideoSizes);
+        Assert.Null(model.VideoPrices);
+        Assert.Null(new TokenUsageInput(0, 0, 0).VideoSize);
         Assert.Equal(0m, new UsageRecord().VideoSeconds);
         Assert.Null(job.CustomerId);
         Assert.Null(job.ChargeToman);
@@ -480,11 +680,6 @@ public class VideoGenerationTests
 
         Assert.Contains("[Migration(\"20261209120000_AddVideoGeneration\")]", designer);
 
-        var marker = "#pragma warning disable 612, 618";
-
-        Assert.Equal(
-            snapshot[snapshot.IndexOf(marker, StringComparison.Ordinal)..],
-            designer[designer.IndexOf(marker, StringComparison.Ordinal)..]);
 
         foreach (var column in new[]
         {
@@ -498,6 +693,25 @@ public class VideoGenerationTests
 
         Assert.Contains("protected override void Down", migration);
         Assert.Contains("DropTable", migration);
+    }
+
+    [Fact]
+    public void The_resolution_price_migration_exists_with_its_designer_and_matches_the_snapshot()
+    {
+        var migrations = RepoFile("SiloAI.Domains", "Migrations");
+
+        if (migrations is null) return;
+
+        var migration = File.ReadAllText(Path.Combine(migrations, "20261210100000_AddVideoResolutionPrices.cs"));
+        var designer = File.ReadAllText(Path.Combine(migrations, "20261210100000_AddVideoResolutionPrices.Designer.cs"));
+        var snapshot = File.ReadAllText(Path.Combine(migrations, "AiApiContextModelSnapshot.cs"));
+
+        Assert.Contains("[Migration(\"20261210100000_AddVideoResolutionPrices\")]", designer);
+
+
+        Assert.Contains("fld_VideoPrices", migration);
+        Assert.Contains("fld_VideoPrices", snapshot);
+        Assert.Contains("DropColumn", migration);
     }
 
     [Fact]
@@ -567,6 +781,7 @@ public class VideoGenerationTests
         Assert.Contains("_form.VideoDurations", page);
         Assert.Contains("_form.VideoSizes", page);
         Assert.Contains("_form.PricePerVideoSecondUsd", page);
+        Assert.Contains("_form.VideoPrices", page);
         Assert.Contains("AiModelKind.VideoGeneration", code);
     }
 

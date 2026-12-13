@@ -40,7 +40,8 @@ feature). The entry declares:
 | Accepts video input (`SupportsVideoInput`) | a reference video (MP4/WebM/MOV, ≤ 100 MB) or **remix of an earlier video** may be sent |
 | Durations (`VideoDurations`) | seconds the model offers, e.g. `4,8,12` (empty = 4, 8, 12) |
 | Sizes (`VideoSizes`) | e.g. `1280x720,720x1280` (empty = 1280x720, 720x1280, 1792x1024, 1024x1792) |
-| Price per video second (`PricePerVideoSecondUsd`) | USD per generated second |
+| Price per second, **per resolution** (`VideoPrices`) | e.g. `480p=0.02,1080p=0.14` (USD per generated second). A key is a resolution (the shorter side of the size + `p`: `1280x720` and `720x1280` are both `720p`) or an exact size (`1792x1024=0.2`, which wins) |
+| Default price per second (`PricePerVideoSecondUsd`) | USD per second for every size that has no entry in the table above |
 
 The prompt is always required and the output is always a video. A request outside the entry is refused
 with `400` (`VideoGenerationRules.ValidateRequest`): a duration or size the model does not offer, an input
@@ -50,9 +51,12 @@ The page shows only the choices the assigned model allows (`GET api/video-genera
 ## 3. Billing
 
 `chargeToman` comes from the normal pricing engine with `VideoSeconds` as one more bucket:
-`costUsd += seconds × PricePerVideoSecondUsd`, then × FX × the customer multiplier (see
-`docs/Financial-Ledger.md`). The billed seconds are what the provider reports it produced, else the
-requested duration.
+`costUsd += seconds × (the price of the job's resolution)`, then × FX × the customer multiplier (see
+`docs/Financial-Ledger.md`). The price of a job is looked up from its size: an entry for the exact size,
+else for its resolution (`1920x1080` → `1080p`), else the model's default price per second. With
+`480p=0.02,1080p=0.14` an 8-second video costs 0.16 USD at 480p and 1.12 USD at 1080p. The billed seconds
+are what the provider reports it produced, else the requested duration. The page shows the price of every
+size and an estimate for the chosen size and duration.
 
 - **Before rendering** the credit is checked (`EnsureCreditAsync`; honours *stop on insufficient credit*).
 - **After rendering**, when the video is stored, the customer is charged once and the job records
@@ -81,7 +85,8 @@ Job `status`: `1` Queued, `2` InProgress, `3` Completed, `4` Failed.
 ## 5. The admin page
 
 `/video-generation` (admin only, in the sidebar for admins): prompt, duration, size, optional reference
-(image / video / remix of a finished video, only the ones the model allows), an estimated cost, the player,
+(image / video / remix of a finished video, only the ones the model and the provider request allow), the
+price of each size and an estimated cost for the chosen size, the player,
 a download button and the grid of jobs with status and progress. While any job is unfinished the page
 checks every 4 seconds. Because the API needs the admin's token, the page fetches the video through the UI
 server and hands it to the browser as a stream (`siloUi.playVideo`, `siloUi.downloadFile`).
@@ -92,15 +97,32 @@ server and hands it to the browser as a stream (`siloUi.playVideo`, `siloUi.down
 "VideoGeneration": {
   "StoragePath": "",          // empty = <app>/App_Data/videos; use a persistent volume in containers
   "PollIntervalSeconds": 5,
-  "BatchSize": 20
+  "BatchSize": 20,
+  "RequestFormat": "Json",          // or "Multipart"
+  "SecondsAsNumber": false,
+  "ReferenceImageStyle": "ImageUrlObject"   // or "String"
 }
 ```
 
 The provider is the same OpenAI-compatible gateway as the images (`OpenAI:Endpoint`, `OpenAI:ApiKey`).
-`HttpVideoBackend` calls `POST {endpoint}/videos` (multipart: `model`, `prompt`, `seconds`, `size`,
-`input_reference`), `POST videos/{id}/remix` (`prompt`), `GET videos/{id}` (`status`, `progress`,
-`seconds`, `error`) and `GET videos/{id}/content`. A gateway with other field names needs only
-`HttpVideoBackend` changed (the `IVideoBackend` interface isolates it). Files are stored as
+`HttpVideoBackend` calls `POST {endpoint}/videos` (a **JSON** body: `model`, `prompt`, `seconds`, `size`
+and optionally `input_reference`), `POST videos/{id}/remix` (`prompt`), `GET videos/{id}` (`status`,
+`progress`, `seconds`, `error`) and `GET videos/{id}/content`. The create request is JSON because the
+gateway does not parse a multipart create request (it answered
+`"value" must be of type object`). In the JSON request a reference **image** is sent inside the body as a
+data URL (`"input_reference": { "image_url": "data:image/png;base64,..." }`); an uploaded reference
+**video** cannot travel in JSON, so the page then offers only *remix of an earlier video*.
+
+Options (all in the `VideoGeneration` section, all optional):
+
+| Option | Default | Meaning |
+|---|---|---|
+| `RequestFormat` | `Json` | `Multipart` sends the OpenAI multipart form instead (then an uploaded reference video is possible) |
+| `SecondsAsNumber` | `false` | send `seconds` as a number (`8`) instead of the OpenAI string (`"8"`); if the gateway rejects the type, the other one is tried once automatically |
+| `ReferenceImageStyle` | `ImageUrlObject` | `String` writes `"input_reference": "data:..."` instead of the `{ "image_url": ... }` object |
+
+A gateway with other field names needs only `HttpVideoBackend` changed (the `IVideoBackend` interface
+isolates it). Files are stored as
 `{jobId}.mp4` (finished video) and `{jobId}.in-image.*` / `.in-video.*` (inputs, removed once sent). A
 deleted customer's jobs and files are purged with it.
 
@@ -116,5 +138,5 @@ deleted customer's jobs and files are purged with it.
 | Handlers | `SiloAI.Application.Api/Features/VideoGeneration/*` |
 | Controller | `SiloAI.Api/Controllers/VideoGenerationController.cs` |
 | Page | `SiloAI.UI/Pages/VideoGeneration.razor(.cs)`, helpers in `wwwroot/js/silo-ui.js` |
-| Migration | `SiloAI.Domains/Migrations/20261209120000_AddVideoGeneration*` |
+| Migrations | `SiloAI.Domains/Migrations/20261209120000_AddVideoGeneration*`, `20261210100000_AddVideoResolutionPrices*` (the per-resolution price column) |
 | Tests | `SiloAI.Tests/VideoGenerationTests.cs` (+ enum and cost tests) |

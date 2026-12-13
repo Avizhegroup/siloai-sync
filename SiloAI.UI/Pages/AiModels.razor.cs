@@ -97,6 +97,7 @@ public partial class AiModels
             SupportsVideoInput = model.SupportsVideoInput,
             PricePerVideoSecondUsd = model.PricePerVideoSecondUsd,
             VideoDurations = model.VideoDurations,
+            VideoPrices = model.VideoPrices,
             VideoSizes = model.VideoSizes,
             EmbeddingDimensions = model.EmbeddingDimensions,
             Voices = model.Voices,
@@ -148,7 +149,8 @@ public partial class AiModels
         if (_form.Kind == AiModelKind.VideoGeneration)
         {
             var videoError = VideoGenerationRules.ValidateDurations(_form.VideoDurations)
-                             ?? VideoGenerationRules.ValidateSizes(_form.VideoSizes);
+                             ?? VideoGenerationRules.ValidateSizes(_form.VideoSizes)
+                             ?? VideoGenerationRules.ValidatePrices(_form.VideoPrices);
 
             if (videoError is not null)
             {
@@ -286,7 +288,12 @@ public partial class AiModels
 
         var durations = string.Join("، ", VideoGenerationRules.ParseDurations(m.VideoDurations));
 
-        return $"ورودی: {string.Join("، ", inputs)} | مدت: {durations} ثانیه";
+        var prices = VideoGenerationRules.ParsePrices(m.VideoPrices);
+        var priceText = prices.Count == 0
+            ? string.Empty
+            : " | " + string.Join("، ", prices.Select(p => $"{p.Key}: {p.PricePerSecondUsd.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)}"));
+
+        return $"ورودی: {string.Join("، ", inputs)} | مدت: {durations} ثانیه{priceText}";
     }
 
     private static string CapabilitiesSummary(AiModelDto m)

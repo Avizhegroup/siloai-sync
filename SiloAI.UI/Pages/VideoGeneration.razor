@@ -31,7 +31,12 @@
                 </div>
                 <div class="rag-field">
                     <label><i class="bi bi-cash-coin me-1"></i> قیمت هر ثانیه (دلار)</label>
-                    <div class="fw-medium mono" dir="ltr">@_options.PricePerVideoSecondUsd.ToString("0.####")</div>
+                    <div class="fw-medium mono" dir="ltr">
+                        @foreach (var item in _options.SizePrices)
+                        {
+                            <span class="me-3">@item.Key: @item.Value.ToString("0.####")</span>
+                        }
+                    </div>
                 </div>
             </div>
         }
@@ -133,7 +138,7 @@
 
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-4">
                     <div class="text-muted small">
-                        هزینه‌ی تقریبی هر ویدئو:
+                        هزینه‌ی تقریبی هر ویدئو (@_size، @_seconds ثانیه):
                         <span class="mono" dir="ltr">@EstimatedCostUsd.ToString("0.####")</span> دلار
                         <span class="d-block">برای حساب مدیر، هزینه‌ای از اعتبار مشتری کسر نمی‌شود.</span>
                     </div>
