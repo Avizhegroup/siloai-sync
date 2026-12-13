@@ -8,6 +8,7 @@
   <Folder Name="/Solution Items/Docs/">
     <File Path="docs/blazor-refactor.md" />
     <File Path="docs/RAG-Chat-Guide.md" />
+    <File Path="docs/MCP-Integration-Guide.md" />
   </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/Core/" />

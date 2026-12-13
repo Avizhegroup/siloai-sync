@@ -14,10 +14,18 @@
 
         <!-- Set up the MCP server to be a single file executable -->
         <PublishSingleFile>true</PublishSingleFile>
+        <!-- IIS in-process hosting cannot load a single-file executable. -->
+        <AspNetCoreHostingModel>OutOfProcess</AspNetCoreHostingModel>
     </PropertyGroup>
 
     <ItemGroup>
         <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.1.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- Reuses the RAG contracts (RagSearchRequest, RagSearchHitDto, RagDocumentDetailsDto, RagDocType)
+             so the MCP tools speak exactly the same shapes as the SiloAI API. -->
+        <ProjectReference Include="..\SiloAI.Application.Shared\SiloAI.Application.Shared.csproj" />
     </ItemGroup>
 
 </Project>

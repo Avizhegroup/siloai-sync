@@ -15,6 +15,29 @@ By default, the template is configured to build for:
 
 If you require more platforms to be supported, update the list of runtime identifiers in the project's `<RuntimeIdentifiers />` element.
 
+## SiloAI knowledge-base tools
+
+This server exposes the SiloAI RAG knowledge base to any MCP client
+(Claude, ChatGPT, GitHub Copilot, ...):
+
+| Tool | What it does |
+|------|--------------|
+| `search_knowledge_base` | Semantic search over the caller's documents. Returns passages with file name, similarity and `documentId`. |
+| `read_knowledge_document` | Reads one document chunk by chunk (paged) for more context around a search hit. |
+
+The tools do not touch the database: they forward to `SiloAI.Api` (`POST api/rag/documents/search`,
+`GET api/rag/documents/{id}`) with the caller's own API key, so workspace / related-account isolation, API-key
+validation and billing rules are exactly those of the API.
+
+**Configuration** (`appsettings.json`, section `SiloApi`): `BaseUrl` (default `http://localhost:5300/`), `TimeoutSeconds`,
+and optionally `DefaultApiKey` / `DefaultRelatedAccountId` (use user-secrets or environment variables, see the guide).
+Production uses `https://mcp-av.pineai.ir/` and forwards to `https://ai-api.pineai.ir/`.
+
+**Credentials** are read from each MCP request: `X-Api-Key: <key>` or `Authorization: Bearer <key>`, plus the optional
+`X-Related-Account-Id`.
+
+Full client setup (Claude, ChatGPT, Copilot) is in [`docs/MCP-Integration-Guide.md`](../docs/MCP-Integration-Guide.md).
+
 ## Developing locally
 
 To test this MCP server from source code (locally), you can configure your IDE to connect to the server using localhost.
@@ -37,7 +60,7 @@ Refer to the VS Code or Visual Studio documentation for more information on conf
 
 ## Testing the MCP Server
 
-Once configured, you can ask Copilot Chat for a random number, for example, `Give me 3 random numbers`. It should prompt you to use the `get_random_number` tool on the `SiloAI.Mcp` MCP server and show you the results.
+Once configured with a valid SiloAI API key, you can ask Copilot Chat to search the knowledge base and use the `search_knowledge_base` tool on the `SiloAI.Mcp` MCP server.
 
 ## Known issues
 

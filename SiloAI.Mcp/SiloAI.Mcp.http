@@ -2,16 +2,21 @@
 
 @HostAddress = https://localhost:5277
 
+# Search the SiloAI knowledge base (needs a valid SiloAI API key)
+@ApiKey = <your-silo-api-key>
+
 POST {{HostAddress}}/
 Accept: application/json, text/event-stream
 Content-Type: application/json
 MCP-Protocol-Version: 2025-11-25
+X-Api-Key: {{ApiKey}}
 
 {
     "jsonrpc": "2.0",
-    "id": 1,
+    "id": 2,
     "method": "tools/call",
     "params": {
-        "name": "get_random_number"
+        "name": "search_knowledge_base",
+        "arguments": { "query": "how do I register production serials?", "resultCount": 5 }
     }
 }
