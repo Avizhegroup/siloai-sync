@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.VectorData;
+using SiloAI.Application.Shared.Contracts.Customers;
 using SiloAI.Application.Shared.Contracts.Rag;
 using SiloAI.Application.Shared.Features;
 using SiloAI.Domains;
@@ -12,7 +13,8 @@ public class RagSearchService(
     AiApiContext context,
     IEmbeddingService embeddings,
     VectorStoreCollection<Guid, RagDocumentChunk> chunkCollection,
-    IOptions<RagOptions> ragOptions) : IRagSearchService
+    IOptions<RagOptions> ragOptions,
+    ICustomerContext caller) : IRagSearchService
 {
     private static readonly char[] WordSeparators =
         [' ', '\t', '\n', '\r', '،', '.', ',', '؟', '?', '!', ':', ';'];
@@ -36,18 +38,24 @@ public class RagSearchService(
         var queryVector = await embeddings.GenerateEmbeddingAsync(query, cancellationToken);
         var queryWords = SplitWords(query);
 
-        Expression<Func<RagDocumentChunk, bool>>? filter = null;
+        // Data isolation: the customer and related account come from the authenticated caller (never
+        // from the request) and are part of EVERY search, applied on the chunk itself — so another
+        // customer's (or another related account's) chunk can never be returned, whatever the DocType /
+        // Key filter below ends up being. Legacy shared documents (no customer) stay visible to all.
+        var scope = caller.DataScope;
+
+        Expression<Func<RagDocumentChunk, bool>> filter = scope.SearchableChunks();
 
         if (docType.HasValue || !string.IsNullOrWhiteSpace(key))
         {
-            var documentIdsFiltered = await BuildDocumentFilterAsync(docType, key, cancellationToken);
+            var documentIdsFiltered = await BuildDocumentFilterAsync(scope, docType, key, cancellationToken);
 
             if (documentIdsFiltered.Count == 0)
             {
                 return [];
             }
 
-            filter = c => documentIdsFiltered.Contains(c.DocumentId);
+            filter = scope.SearchableChunks(documentIdsFiltered);
         }
 
         var searchOptions = new VectorSearchOptions<RagDocumentChunk>
@@ -76,6 +84,7 @@ public class RagSearchService(
         var documentIds = chunkResults.Select(r => r.Chunk.DocumentId).Distinct().ToList();
         var documentsById = (await context.RagDocuments
                 .AsNoTracking()
+                .Where(scope.SearchableDocuments())
                 .Where(d => documentIds.Contains(d.Id))
                 .ToListAsync(cancellationToken))
             .ToDictionary(d => d.Id);
@@ -140,11 +149,12 @@ public class RagSearchService(
     }
 
     private async Task<List<Guid>> BuildDocumentFilterAsync(
+        DataScope scope,
         RagDocType? docType,
         string? key,
         CancellationToken cancellationToken)
     {
-        var query = context.RagDocuments.AsNoTracking().AsQueryable();
+        var query = context.RagDocuments.AsNoTracking().Where(scope.SearchableDocuments());
 
         if (docType.HasValue)
         {

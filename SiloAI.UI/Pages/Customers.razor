@@ -2,6 +2,7 @@
 @attribute [Authorize]
 
 @using SiloAI.Shared.Tools
+@using SiloAI.UI.Components
 @using Telerik.Blazor
 @using Telerik.Blazor.Components
 @using Telerik.SvgIcons
@@ -224,6 +225,16 @@
                                 </div>
                             </Template>
                         </GridColumn>
+                        <GridColumn Field="@nameof(CustomerDto.WorkspaceName)"
+                                    Title="فضای کار"
+                                    Width="180px">
+                            <Template Context="context">
+                                @{
+                                    var customer = (CustomerDto)context;
+                                }
+                                <span class="badge-neutral">@(customer.WorkspaceName ?? "—")</span>
+                            </Template>
+                        </GridColumn>
                         <GridColumn Field="@nameof(CustomerDto.BalanceToman)"
                                     Title="اعتبار باقیمانده (تومان)"
                                     Width="220px">
@@ -316,7 +327,11 @@
                    placeholder="نام مشتری را وارد کنید"
                    @bind="_newName" />
 
-            <div class="customer-form-section">اعتبار و قیمت‌گذاری</div>
+            <WorkspaceSelect @bind-Value="_newWorkspaceId"
+                             AutoSelectFirst="true"
+                             Hint="مشتری‌های یک فضای کار دانش (فایل‌ها و دستورالعمل‌های) مشترک دارند." />
+
+            <div class="customer-form-section mt-3">اعتبار و قیمت‌گذاری</div>
             <label class="form-label fw-semibold">اعتبار اولیه (تومان)</label>
             <TelerikNumericTextBox @bind-Value="_newCredit" Min="0m" Format="N0" Width="100%" />
             <small class="text-muted d-block mb-3">به‌عنوان اولین شارژ در دفتر مالی ثبت می‌شود.</small>
@@ -345,6 +360,10 @@
         <div class="customer-form">
             <label class="form-label fw-semibold">نام مشتری</label>
             <input type="text" class="form-control mb-3" @bind="_editName" />
+
+            <WorkspaceSelect @bind-Value="_editWorkspaceId"
+                             Hint="با تغییر فضای کار، دستورالعمل‌های اختصاصی این مشتری هم به فضای کار جدید منتقل می‌شوند." />
+            <div class="mb-3"></div>
 
             <label class="form-label fw-semibold">ضریب</label>
             <TelerikNumericTextBox @bind-Value="_editMultiplier" Min="0m" Format="N2" Width="100%" />

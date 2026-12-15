@@ -1,0 +1,22 @@
+# For more info on HTTP files go to https://aka.ms/vs/httpfile
+
+@HostAddress = https://localhost:5277
+
+# Search the SiloAI knowledge base (needs a valid SiloAI API key)
+@ApiKey = <your-silo-api-key>
+
+POST {{HostAddress}}/
+Accept: application/json, text/event-stream
+Content-Type: application/json
+MCP-Protocol-Version: 2025-11-25
+X-Api-Key: {{ApiKey}}
+
+{
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/call",
+    "params": {
+        "name": "search_knowledge_base",
+        "arguments": { "query": "how do I register production serials?", "resultCount": 5 }
+    }
+}

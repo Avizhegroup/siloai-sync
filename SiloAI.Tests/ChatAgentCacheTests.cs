@@ -91,4 +91,61 @@ public class ChatAgentCacheTests
 
         Assert.Equal(1, loads);
     }
+
+    [Fact]
+    public async Task Each_customer_gets_its_own_instructions_for_a_DocType()
+    {
+        var cache = new ChatAgentCache();
+
+        var customer1 = await cache.GetOrCreateInstructionsAsync(0, 1, Rows("customer one"));
+        var customer2 = await cache.GetOrCreateInstructionsAsync(0, 2, Rows("customer two"));
+        var none = await cache.GetOrCreateInstructionsAsync(0, 0, Rows("shared"));
+
+        Assert.Equal("customer one", Assert.Single(customer1).Content);
+        Assert.Equal("customer two", Assert.Single(customer2).Content);
+        Assert.Equal("shared", Assert.Single(none).Content);
+    }
+
+    [Fact]
+    public async Task Customer_instructions_are_loaded_once_until_the_DocType_is_invalidated()
+    {
+        var cache = new ChatAgentCache();
+        var loads = 0;
+
+        await cache.GetOrCreateInstructionsAsync(3, 7, Rows("x", () => loads++));
+        await cache.GetOrCreateInstructionsAsync(3, 7, Rows("x", () => loads++));
+        Assert.Equal(1, loads);
+
+        // Editing any instruction of the DocType refreshes every customer's cached copy...
+        cache.InvalidateInstructions(3);
+        await cache.GetOrCreateInstructionsAsync(3, 7, Rows("x", () => loads++));
+        Assert.Equal(2, loads);
+
+        // ...but not other DocTypes.
+        await cache.GetOrCreateInstructionsAsync(4, 7, Rows("y", () => loads++));
+        cache.InvalidateInstructions(3);
+        await cache.GetOrCreateInstructionsAsync(4, 7, Rows("y", () => loads++));
+        Assert.Equal(3, loads);
+    }
+
+    [Fact]
+    public async Task Keyed_customer_instructions_are_scoped_by_key_and_customer_and_invalidated_with_the_DocType()
+    {
+        var cache = new ChatAgentCache();
+        var loads = 0;
+
+        var a = await cache.GetOrCreateInstructionsAsync(6, "ocr", 1, Rows("one", () => loads++));
+        var b = await cache.GetOrCreateInstructionsAsync(6, "ocr", 2, Rows("two", () => loads++));
+        var c = await cache.GetOrCreateInstructionsAsync(6, "analyze", 1, Rows("three", () => loads++));
+        await cache.GetOrCreateInstructionsAsync(6, "ocr", 1, Rows("one", () => loads++));
+
+        Assert.Equal("one", Assert.Single(a).Content);
+        Assert.Equal("two", Assert.Single(b).Content);
+        Assert.Equal("three", Assert.Single(c).Content);
+        Assert.Equal(3, loads);
+
+        cache.InvalidateInstructions(6);
+        await cache.GetOrCreateInstructionsAsync(6, "ocr", 1, Rows("one", () => loads++));
+        Assert.Equal(4, loads);
+    }
 }

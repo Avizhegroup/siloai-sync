@@ -3,6 +3,7 @@ using SiloAI.Agent.Rag;
 using SiloAI.Agent.Tasks;
 using SiloAI.Api.Auth;
 using SiloAI.Application.Api;
+using SiloAI.Application.Api.Features;
 using SiloAI.Identity.Server;
 using Microsoft.OpenApi.Models;
 using Serilog;
@@ -37,6 +38,14 @@ public static partial class Program
 
         services.AddScoped<SiloAI.Agent.ImageGeneration.IImageGenerationAgentService, SiloAI.Agent.ImageGeneration.ImageGenerationAgentService>();
 
+        services.AddScoped<SiloAI.Agent.VideoGeneration.IVideoBackend, SiloAI.Agent.VideoGeneration.HttpVideoBackend>();
+
+        services.Configure<SiloAI.Application.Api.Services.VideoGenerationOptions>(
+            configuration.GetSection(SiloAI.Application.Api.Services.VideoGenerationOptions.SectionName));
+
+        services.Configure<SiloAI.Agent.VideoGeneration.VideoBackendOptions>(
+            configuration.GetSection(SiloAI.Application.Api.Services.VideoGenerationOptions.SectionName));
+
         services.AddSingleton<ChatAgentCache>();
 
         services.AddScoped<AiCostCalculator>();
@@ -45,9 +54,13 @@ public static partial class Program
 
         services.AddApplicationAiApiServices();
 
+        // Customer-owned RAG data and related accounts (see docs/RAG-Chat-Guide.md, "Related accounts").
+        services.AddScoped<IRelatedAccountResolver, RelatedAccountResolver>();
+        services.AddScoped<ICustomerDataPurgeService, CustomerDataPurgeService>();
+
         services.AddAuthorization();
 
-        services.AddControllers();
+        services.AddControllers(options => options.Filters.Add<SiloAI.Api.Infrastructure.RelatedAccountResourceFilter>());
 
         services.AddEndpointsApiExplorer();
 

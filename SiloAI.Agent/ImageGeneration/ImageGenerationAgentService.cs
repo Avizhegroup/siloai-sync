@@ -26,7 +26,8 @@ public interface IImageGenerationAgentService
 /// </summary>
 public class ImageGenerationAgentService(
     IImageBackend backend,
-    AiApiContext context) : IImageGenerationAgentService
+    AiApiContext context,
+    SiloAI.Application.Shared.Contracts.Customers.ICustomerContext caller) : IImageGenerationAgentService
 {
     public const int MaxInputImages = 8;
 
@@ -91,14 +92,19 @@ public class ImageGenerationAgentService(
         var docType = (int)RagDocType.ImageGeneration;
         var hasKey = !string.IsNullOrWhiteSpace(key);
 
-        var items = await context.RagInstructions
+        // The customer's own instructions, merged over the shared ones (see RagInstructionSelection).
+        var rows = await context.RagInstructions
+            .Where(caller.DataScope.ApplicableInstructions())
             .Where(p => p.DocType == docType && p.IsActive
                         && (hasKey ? p.Key == key : (p.Key == null || p.Key == "")))
             .AsNoTracking()
-            .OrderBy(p => p.CreateDateTime)
-            .Select(p => p.Content)
+            .Select(p => new { p.CustomerId, p.Content, p.IsSystematic, p.CreateDateTime })
             .ToListAsync(cancellationToken);
 
-        return string.Join(Environment.NewLine + "---" + Environment.NewLine, items);
+        var items = SiloAI.Agent.Chat.RagInstructionSelection.MergeByCreation(
+            rows.Where(r => r.CustomerId == null).Select(r => new SiloAI.Agent.Chat.CachedRagInstruction(r.Content, r.IsSystematic, r.CreateDateTime)),
+            rows.Where(r => r.CustomerId != null).Select(r => new SiloAI.Agent.Chat.CachedRagInstruction(r.Content, r.IsSystematic, r.CreateDateTime)));
+
+        return string.Join(Environment.NewLine + "---" + Environment.NewLine, items.Select(i => i.Content));
     }
 }

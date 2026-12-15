@@ -1,19 +1,30 @@
 namespace SiloAI.Application.Api.Features;
 
-public class GetAllRagDocumentsQueryHandler(AiApiContext context) : IRequestHandler<GetAllRagDocumentsQuery, List<RagDocumentDto>>
+public class GetAllRagDocumentsQueryHandler(AiApiContext context, ICustomerContext caller) : IRequestHandler<GetAllRagDocumentsQuery, List<RagDocumentDto>>
 {
     public async Task<List<RagDocumentDto>> Handle(GetAllRagDocumentsQuery request, CancellationToken cancellationToken)
     {
-        return await context.RagDocuments
+        var items = await context.RagDocuments
             .AsNoTracking()
+            .Where(caller.DataScope.ManageableDocuments())
             .OrderByDescending(d => d.CreateDateTime)
             .Select(d => MapDocument(d))
             .ToListAsync(cancellationToken);
+
+        var names = await WorkspaceNameLookup.LoadAsync(context, items.Select(i => i.WorkspaceId), cancellationToken);
+
+        foreach (var item in items)
+        {
+            item.WorkspaceName = WorkspaceNameLookup.NameOf(names, item.WorkspaceId);
+        }
+
+        return items;
     }
 
     private static RagDocumentDto MapDocument(RagDocument d) => new()
     {
         Id = d.Id,
+        WorkspaceId = d.WorkspaceId,
         FileName = d.FileName,
         OriginalFileName = d.OriginalFileName,
         ContentType = d.ContentType,

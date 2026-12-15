@@ -35,7 +35,12 @@ public record ResolvedAiModel(
     decimal InputPricePerMillionTokens,
     decimal OutputPricePerMillionTokens,
     decimal CachedInputPricePerMillionTokens,
-    string? Voices = null)
+    string? Voices = null,
+    bool SupportsVideoInput = false,
+    string? VideoDurations = null,
+    string? VideoSizes = null,
+    decimal PricePerVideoSecondUsd = 0m,
+    string? VideoPrices = null)
 {
     /// <summary>Text-to-speech models: the voices this model supports (first = default); empty otherwise.</summary>
     public IReadOnlyList<string> VoiceList => AiModelVoices.Parse(Voices);

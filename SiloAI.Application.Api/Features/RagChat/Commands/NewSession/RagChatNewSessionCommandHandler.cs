@@ -7,16 +7,14 @@ public class RagChatNewSessionCommandHandler(
     ChatAgentService agentService,
     AiApiContext dbContext,
     ChatAgentCache agentCache,
-    IAiModelResolver modelResolver) : IRequestHandler<RagChatNewSessionCommand, RagChatResponse>
+    IAiModelResolver modelResolver,
+    ICustomerContext caller) : IRequestHandler<RagChatNewSessionCommand, RagChatResponse>
 {
     public async Task<RagChatResponse> Handle(RagChatNewSessionCommand request, CancellationToken cancellationToken)
     {
-        var instructions = await agentCache.GetOrCreateInstructionsAsync((int)request.DocType, async () =>
-            (IReadOnlyList<CachedRagInstruction>)await dbContext.RagInstructions
-                .Where(p => p.DocType == (int)request.DocType && p.IsActive)
-                .AsNoTracking()
-                .Select(p => new CachedRagInstruction(p.Content, p.IsSystematic, p.CreateDateTime))
-                .ToListAsync(cancellationToken));
+        // The customer's own instructions, merged over the shared ones.
+        var instructions = await RagInstructionSelection.LoadAsync(
+            dbContext, agentCache, (int)request.DocType, caller.DataCustomerId, cancellationToken);
 
         var agentInstructions = RagChatSendHandler.BuildAgentInstructions(
             instructions, includeSystematic: request.UseRag);
@@ -48,6 +46,7 @@ public class RagChatNewSessionCommandHandler(
         {
             Id = Guid.NewGuid(),
             OwnerKey = ChatSessionOwnerKey.ForOwnerId(request.OwnerId),
+            RelatedAccountId = caller.RelatedAccountId,
             ChatType = request.UseRag ? RagChatSendHandler.RagChatType : RagChatSendHandler.PlainChatType,
             SessionState = sessionJson,
             CreatedAt = now,

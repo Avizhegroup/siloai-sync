@@ -6,6 +6,7 @@ public partial class Customers
 {
     public bool IsLoading;
     public string _newName = string.Empty;
+    public int? _newWorkspaceId;
     public decimal _newCredit = 0;
     public decimal _newMultiplier = CustomerPricingDefaults.Multiplier;
     public bool _newStopOnInsufficientCredit = true;
@@ -13,6 +14,7 @@ public partial class Customers
     public bool _showCreate;
     public bool _showEdit;
     public string _editName = string.Empty;
+    public int? _editWorkspaceId;
     public decimal _editMultiplier;
     public bool _editStopOnInsufficientCredit = true;
     public bool _showApiKeys;
@@ -47,6 +49,7 @@ public partial class Customers
     private void OpenCreate()
     {
         _newName = string.Empty;
+        _newWorkspaceId = null;
         _newCredit = 0;
         _newMultiplier = CustomerPricingDefaults.Multiplier;
         _newStopOnInsufficientCredit = true;
@@ -67,6 +70,7 @@ public partial class Customers
         var response = await ApiClient.PostAsJsonAsync("admin/customers", new CreateCustomerRequest
            {
               Name = _newName,
+              WorkspaceId = _newWorkspaceId,
               InitialCreditToman = _newCredit,
               Multiplier = _newMultiplier,
               StopOnInsufficientCredit = _newStopOnInsufficientCredit
@@ -95,6 +99,8 @@ public partial class Customers
 
         _editName = customer.Name;
 
+        _editWorkspaceId = customer.WorkspaceId;
+
         _editMultiplier = customer.Multiplier;
 
 
@@ -120,6 +126,7 @@ public partial class Customers
         var response = await ApiClient.PutAsJsonAsync($"admin/customers/{id}", new UpdateCustomerRequest
            {
                Name = _editName,
+               WorkspaceId = _editWorkspaceId,
                Multiplier = _editMultiplier,
                StopOnInsufficientCredit = _editStopOnInsufficientCredit
            });

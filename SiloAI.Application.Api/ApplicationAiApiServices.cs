@@ -28,6 +28,13 @@ public static class ApplicationAiApiServices
 
         services.AddScoped<IRagVoiceChatService, RagVoiceChatService>();
 
+        // Video generation: jobs are rendered by the provider over minutes, so a background worker sends,
+        // polls, stores and bills them (see docs/Video-Generation.md).
+        services.AddOptions<VideoGenerationOptions>();
+        services.AddSingleton<IVideoFileStore, DiskVideoFileStore>();
+        services.AddScoped<IVideoJobProcessor, VideoJobProcessor>();
+        services.AddHostedService<VideoGenerationWorker>();
+
         return services;
     }
 }

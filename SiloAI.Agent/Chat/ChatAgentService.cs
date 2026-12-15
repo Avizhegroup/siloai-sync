@@ -20,7 +20,8 @@ public class ChatAgentService(
     RagSearchToolFactory ragSearchToolFactory,
     AiCostCalculator costCalculator,
     AiApiContext context,
-    ChatAgentCache agentCache)
+    ChatAgentCache agentCache,
+    SiloAI.Application.Shared.Contracts.Customers.ICustomerContext caller)
 {
     private AIAgent writer;
 
@@ -227,12 +228,9 @@ public class ChatAgentService(
         {
             var docTypeValue = (int)docType;
 
-            var cachedInstructions = await agentCache.GetOrCreateInstructionsAsync(docTypeValue, async () =>
-                (IReadOnlyList<CachedRagInstruction>)await context.RagInstructions
-                    .Where(p => p.DocType == docTypeValue && p.IsActive)
-                    .AsNoTracking()
-                    .Select(p => new CachedRagInstruction(p.Content, p.IsSystematic, p.CreateDateTime))
-                    .ToListAsync());
+            // The customer's own instructions, merged over the shared ones (see RagInstructionSelection).
+            var cachedInstructions = await RagInstructionSelection.LoadAsync(
+                context, agentCache, docTypeValue, caller.DataCustomerId, CancellationToken.None);
 
             contents.AddRange(cachedInstructions.Select(i => i.Content));
         }

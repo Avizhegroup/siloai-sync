@@ -72,6 +72,21 @@ public class RagDocument
     [StringLength(100)]
     public string? LastUpdateUserId { get; set; }
 
+    /// <summary>
+    /// The workspace that owns the document: every customer of the workspace can use it. Required
+    /// (there are no customer-owned or shared-with-everyone documents any more).
+    /// </summary>
+    [Column("fld_WorkspaceId")]
+    public int WorkspaceId { get; set; }
+
+    public Workspace? Workspace { get; set; }
+
+    /// <summary>When set, only this related account (of a customer of the workspace) can use the document; null = shared by the whole workspace.</summary>
+    [Column("fld_RelatedAccountId")]
+    public Guid? RelatedAccountId { get; set; }
+
+    public CustomerRelatedAccount? RelatedAccount { get; set; }
+
     public ICollection<RagDocumentChunk> Chunks { get; set; } = new List<RagDocumentChunk>();
 }
 

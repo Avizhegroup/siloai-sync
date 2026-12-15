@@ -16,6 +16,12 @@ public class AiModelDto
     public bool SupportsVoiceInput { get; set; }
     public bool SupportsVoiceOutput { get; set; }
 
+    /// <summary>Video-generation models: accepts a source video (remix / continue) besides the prompt.</summary>
+    public bool SupportsVideoInput { get; set; }
+
+    /// <summary>Video-generation models: produces a video (always true for that kind).</summary>
+    public bool SupportsVideoOutput { get; set; }
+
     public int? EmbeddingDimensions { get; set; }
     public bool IsDefaultRagModel { get; set; }
 
@@ -37,6 +43,18 @@ public class AiModelDto
 
     /// <summary>Text-to-speech models: USD per 1,000,000 characters.</summary>
     public decimal PricePerMillionCharactersUsd { get; set; }
+
+    /// <summary>Video-generation models: USD per generated second of video.</summary>
+    public decimal PricePerVideoSecondUsd { get; set; }
+
+    /// <summary>Video-generation models: the durations (seconds) offered, comma separated (null = the standard list).</summary>
+    public string? VideoDurations { get; set; }
+
+    /// <summary>Video-generation models: the price per second of each resolution, e.g. "480p=0.02,1080p=0.14" (null = the default price for all).</summary>
+    public string? VideoPrices { get; set; }
+
+    /// <summary>Video-generation models: the sizes offered, comma separated, e.g. "1280x720" (null = the standard list).</summary>
+    public string? VideoSizes { get; set; }
 
     public bool IsActive { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -64,6 +82,7 @@ public class UpsertAiModelRequest
     public bool SupportsFileOutput { get; set; }
     public bool SupportsVoiceInput { get; set; }
     public bool SupportsVoiceOutput { get; set; }
+    public bool SupportsVideoInput { get; set; }
 
     public int? EmbeddingDimensions { get; set; }
 
@@ -87,6 +106,18 @@ public class UpsertAiModelRequest
 
     /// <summary>Text-to-speech models: USD per 1,000,000 characters.</summary>
     public decimal PricePerMillionCharactersUsd { get; set; }
+
+    /// <summary>Video-generation models: USD per generated second of video.</summary>
+    public decimal PricePerVideoSecondUsd { get; set; }
+
+    /// <summary>Video-generation models only: the durations (seconds) offered, comma separated, e.g. "4,8,12".</summary>
+    public string? VideoDurations { get; set; }
+
+    /// <summary>Video-generation models only: USD per second for each resolution, e.g. "480p=0.02,1080p=0.14"; sizes without an entry cost <see cref="PricePerVideoSecondUsd"/>.</summary>
+    public string? VideoPrices { get; set; }
+
+    /// <summary>Video-generation models only: the sizes offered, comma separated, e.g. "1280x720,720x1280".</summary>
+    public string? VideoSizes { get; set; }
 
     public bool IsActive { get; set; } = true;
 }

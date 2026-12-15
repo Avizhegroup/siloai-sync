@@ -39,17 +39,29 @@ public class PricingEngine(AiApiContext dbContext) : IPricingEngine
 
         // Per-token / per-unit prices come from the resolved AiModel record (admin-entered on the AI
         // Models page): a model's price list travels with the model itself.
-        var modelPricing = await dbContext.AiModels
+        var pricingRow = await dbContext.AiModels
             .AsNoTracking()
             .Where(x => x.Id == aiModelId)
-            .Select(x => new ModelPriceList(
-                x.InputPricePerMillionTokens, x.OutputPricePerMillionTokens, x.CachedInputPricePerMillionTokens,
-                x.PricePerImageUsd, x.PricePerAudioMinuteUsd, x.PricePerMillionCharactersUsd))
+            .Select(x => new
+            {
+                Prices = new ModelPriceList(
+                    x.InputPricePerMillionTokens, x.OutputPricePerMillionTokens, x.CachedInputPricePerMillionTokens,
+                    x.PricePerImageUsd, x.PricePerAudioMinuteUsd, x.PricePerMillionCharactersUsd,
+                    x.PricePerVideoSecondUsd),
+                x.VideoPrices
+            })
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (modelPricing is null)
+        if (pricingRow is null)
             throw new InvalidOperationException(
                 $"AiModel '{aiModelId}' was not found. It may have been deleted after being resolved for this call.");
+
+        // A video model can price each resolution separately ("480p=0.02,1080p=0.14"); a size without
+        // an entry costs the model's default per-second price.
+        var modelPricing = pricingRow.Prices with
+        {
+            PerVideoSecond = VideoGenerationRules.PriceFor(pricingRow.VideoPrices, usage.VideoSize, pricingRow.Prices.PerVideoSecond)
+        };
 
         return PricingFormula.Compute(UsageCostCalculator.ComputeCostUsd(usage, modelPricing), fxRate, multiplier);
     }

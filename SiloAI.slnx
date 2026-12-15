@@ -8,6 +8,7 @@
   <Folder Name="/Solution Items/Docs/">
     <File Path="docs/blazor-refactor.md" />
     <File Path="docs/RAG-Chat-Guide.md" />
+    <File Path="docs/MCP-Integration-Guide.md" />
   </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/Core/" />
@@ -29,6 +30,9 @@
   <Folder Name="/src/Presentation/" />
   <Folder Name="/src/Presentation/Api/">
     <Project Path="SiloAI.Api/SiloAI.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Presentation/MCP/">
+    <Project Path="SiloAI.Mcp/SiloAI.Mcp.csproj" Id="2f0456c9-0a8b-41fb-8276-6760c0979c3f" />
   </Folder>
   <Folder Name="/src/Presentation/UI/">
     <Project Path="SiloAI.UI/SiloAI.UI.csproj" />

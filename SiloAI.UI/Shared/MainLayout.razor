@@ -39,6 +39,11 @@
                         <NavLink class="nav-item-ai" href="/" Match="NavLinkMatch.All">
                             <i class="bi bi-house-door"></i> خانه
                         </NavLink>
+                        <AuthorizeView Policy="@UiPolicies.AdminOnly" Context="workspacesContext">
+                            <NavLink class="nav-item-ai" href="/workspaces">
+                                <i class="bi bi-diagram-3"></i> فضاهای کار
+                            </NavLink>
+                        </AuthorizeView>
                         <NavLink class="nav-item-ai" href="/customers">
                             <i class="bi bi-people"></i> مشتریان
                         </NavLink>
@@ -51,15 +56,20 @@
                         <NavLink class="nav-item-ai" href="/knowledge">
                             <i class="bi bi-collection"></i> پایگاه دانش
                         </NavLink>
-                        <NavLink class="nav-item-ai" href="/rag-instructions">
-                            <i class="bi bi-card-checklist"></i> دستورالعمل‌ها
-                        </NavLink>
+                        <AuthorizeView Policy="@UiPolicies.AdminOnly" Context="instructionsContext">
+                            <NavLink class="nav-item-ai" href="/rag-instructions">
+                                <i class="bi bi-card-checklist"></i> دستورالعمل‌ها
+                            </NavLink>
+                        </AuthorizeView>
                         <NavLink class="nav-item-ai" href="/chat">
                             <i class="bi bi-chat-dots"></i> گفتگو با اسناد
                         </NavLink>
                         <AuthorizeView Policy="@UiPolicies.AdminOnly" Context="adminContext">
                             <NavLink class="nav-item-ai" href="/image-generation">
                                 <i class="bi bi-image"></i> تولید تصویر
+                            </NavLink>
+                            <NavLink class="nav-item-ai" href="/video-generation">
+                                <i class="bi bi-camera-video"></i> تولید ویدئو
                             </NavLink>
                             <NavLink class="nav-item-ai" href="/image-analysis">
                                 <i class="bi bi-search"></i> تحلیل تصویر

@@ -1,5 +1,6 @@
-﻿using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
+using SiloAI.Application.Shared;
 using SiloAI.Shared;
 using SiloAI.UI.Components;
 using Telerik.Blazor;
@@ -25,6 +26,12 @@ public partial class Knowledge
     public IBrowserFile? _rebuildFile;
 
     public Modal? ModalKnowledgeFiles;
+
+    /// <summary>The document being edited (null = the form uploads a new file).</summary>
+    public RagDocumentDto? _editingDocument;
+
+    /// <summary>The workspace of the document: where a new file is uploaded, or the one an edited document is moved to.</summary>
+    public int? _workspaceId;
 
     public List<RagDocTypeItem> DocTypes { get; } =
 [
@@ -58,6 +65,11 @@ public partial class Knowledge
 
     protected override async Task OnInitializedAsync()
     {
+        // Documents belong to workspaces and are chosen in the form: drop a customer / related account
+        // left over from the Chat page so it can never leak into an upload through the request headers.
+        ApiClient.CustomerId = null;
+        ApiClient.RelatedAccountId = null;
+
         await LoadDocumentsAsync();
     }
 
@@ -93,6 +105,83 @@ public partial class Knowledge
         await RebuildAsync();
     }
 
+    private async Task StartEditAsync(RagDocumentDto document)
+    {
+        _editingDocument = document;
+        _workspaceId = document.WorkspaceId;
+        _docType = document.DocType;
+        _key = document.Key ?? string.Empty;
+        _category = document.Category ?? string.Empty;
+        _tags = document.Tags ?? string.Empty;
+        _selectedFile = null;
+        _rebuildTarget = null;
+
+        // The list is a modal: close it so the form being edited is in view.
+        if (ModalKnowledgeFiles is not null)
+        {
+            await ModalKnowledgeFiles.Close(new MouseEventArgs());
+        }
+    }
+
+    private void CancelEdit()
+    {
+        _editingDocument = null;
+        _workspaceId = null;
+        _docType = RagDocType.GeneralChat;
+        _key = string.Empty;
+        _category = string.Empty;
+        _tags = string.Empty;
+    }
+
+    private async Task UpdateAsync()
+    {
+        if (_editingDocument is null)
+        {
+            return;
+        }
+
+        var invalid = RagInstructionRules.ValidateMetadata(_key, _category, _tags);
+
+        if (invalid is not null)
+        {
+            Notification.Show(invalid, "warning");
+            return;
+        }
+
+        _isUploading = true;
+
+        try
+        {
+            var response = await ApiClient.PutAsJsonAsync($"api/rag/documents/{_editingDocument.Id}", new UpdateRagDocumentCommand
+            {
+                WorkspaceId = _workspaceId,
+                DocType = _docType,
+                Key = RagInstructionRules.NormalizeOptional(_key),
+                Category = RagInstructionRules.NormalizeOptional(_category),
+                Tags = RagInstructionRules.NormalizeOptional(_tags)
+            });
+
+            if (!await EnsureSuccessAsync(response))
+            {
+                return;
+            }
+
+            Notification.Show("فایل دانش با موفقیت به‌روزرسانی شد.", "success");
+
+            CancelEdit();
+
+            await LoadDocumentsAsync();
+        }
+        catch (HttpRequestException)
+        {
+            Notification.Show("ارتباط با سرویس برقرار نشد؛ دوباره تلاش کنید.", "error");
+        }
+        finally
+        {
+            _isUploading = false;
+        }
+    }
+
     private void StartRebuild(RagDocumentDto document)
     {
         _rebuildTarget = document;
@@ -103,6 +192,13 @@ public partial class Knowledge
     {
         if (_selectedFile is null)
         {
+            return;
+        }
+
+        // Every document belongs to a workspace: the admin picks it in the form.
+        if (_workspaceId is null)
+        {
+            Notification.Show("ابتدا یک فضای کار انتخاب کنید؛ هر سند باید متعلق به یک فضای کار باشد.", "warning");
             return;
         }
 
@@ -121,6 +217,8 @@ public partial class Knowledge
                         : _selectedFile.ContentType);
 
         content.Add(fileContent, "file", _selectedFile.Name);
+
+        content.Add(new StringContent(_workspaceId.Value.ToString()), "workspaceId");
 
         content.Add(new StringContent(_docType.ToString()), "docType");
 
@@ -146,7 +244,11 @@ public partial class Knowledge
 
         var response = await ApiClient.PostMultipartAsync("api/rag/documents", content);
 
-            response.EnsureSuccessStatusCode();
+            if (!await EnsureSuccessAsync(response))
+            {
+                _isUploading = false;
+                return;
+            }
 
             var result = await response.Content.ReadFromJsonAsync<RagUploadResponseDto>();
 
@@ -195,7 +297,11 @@ public partial class Knowledge
        
         var response = await ApiClient.DeleteAsync($"api/rag/documents/{id}");
 
-        response.EnsureSuccessStatusCode();
+        if (!await EnsureSuccessAsync(response))
+        {
+            _isUploading = false;
+            return;
+        }
 
         await LoadDocumentsAsync();
      
@@ -227,7 +333,11 @@ public partial class Knowledge
 
          var response = await ApiClient.PostMultipartAsync( $"api/rag/documents/{_rebuildTarget.Id}/rebuild",content);
 
-         response.EnsureSuccessStatusCode();
+         if (!await EnsureSuccessAsync(response))
+         {
+             _isUploading = false;
+             return;
+         }
 
          var result = await response.Content.ReadFromJsonAsync<RagUploadResponseDto>();
 
@@ -252,6 +362,21 @@ public partial class Knowledge
 
         _isUploading = false;
         
+    }
+
+    /// <summary>A failed call shows the API's own message (not a raw exception) and leaves the page usable.</summary>
+    private async Task<bool> EnsureSuccessAsync(HttpResponseMessage response)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return true;
+        }
+
+        var body = await response.Content.ReadAsStringAsync();
+
+        Notification.Show(ApiErrorMessage.Extract((int)response.StatusCode, body), "error");
+
+        return false;
     }
 
     private static string FormatBytes(long bytes)

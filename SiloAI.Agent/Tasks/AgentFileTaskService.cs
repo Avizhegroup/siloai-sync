@@ -34,7 +34,8 @@ public interface IImageAnalysisService
 public class AgentFileTaskService(
     IOptions<OpenAIOptions> options,
     AiApiContext context,
-    ChatAgentCache agentCache) : IImageAnalysisService
+    ChatAgentCache agentCache,
+    SiloAI.Application.Shared.Contracts.Customers.ICustomerContext caller) : IImageAnalysisService
 {
     /// <summary>
     /// Image analysis: instructions (DocType + Key) + an optional text request + one or more
@@ -166,16 +167,10 @@ public class AgentFileTaskService(
     {
         var docTypeValue = (int)docType;
 
-        // Keyed by (DocType, Key): the query below filters by Key, so a DocType-only cache entry
-        // would serve the first Key's instructions to every other Key.
-        var cachedInstructions = await agentCache.GetOrCreateInstructionsAsync(docTypeValue, key, async () =>
-            (IReadOnlyList<CachedRagInstruction>)await context.RagInstructions
-                .Where(p => p.DocType == docTypeValue 
-                         && p.Key == key
-                         && p.IsActive)
-                .AsNoTracking()
-                .Select(p => new CachedRagInstruction(p.Content, p.IsSystematic, p.CreateDateTime))
-                .ToListAsync(cancellationToken));
+        // Keyed by (DocType, Key, customer): the instructions are selected by Key and customer, so a
+        // DocType-only cache entry would serve the first Key's (or customer's) instructions to everyone.
+        var cachedInstructions = await RagInstructionSelection.LoadForKeyAsync(
+            context, agentCache, docTypeValue, key, caller.DataCustomerId, cancellationToken);
 
         return string.Join(Environment.NewLine, cachedInstructions.Select(i => i.Content));
     }

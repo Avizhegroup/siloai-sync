@@ -44,6 +44,16 @@ public sealed class ChatAgentCache
     /// </summary>
     private readonly ConcurrentDictionary<(int DocType, string Key), IReadOnlyList<CachedRagInstruction>> _keyedInstructionsCache = new();
 
+    /// <summary>
+    /// Instructions as one customer sees them (its own merged over the legacy shared ones),
+    /// scoped by (DocType, customer; 0 = no customer). Dropped together with the DocType's other entries by
+    /// <see cref="InvalidateInstructions"/>, so editing any instruction of the DocType refreshes every customer.
+    /// </summary>
+    private readonly ConcurrentDictionary<(int DocType, int CustomerId), IReadOnlyList<CachedRagInstruction>> _customerInstructionsCache = new();
+
+    /// <summary>The same, for callers that also select by Key: scoped by (DocType, Key, customer; 0 = no customer).</summary>
+    private readonly ConcurrentDictionary<(int DocType, string Key, int CustomerId), IReadOnlyList<CachedRagInstruction>> _keyedCustomerInstructionsCache = new();
+
     public AIAgent GetOrCreate(string cacheKey, Func<AIAgent> factory)
         => _cache.GetOrAdd(cacheKey, _ => factory());
 
@@ -91,6 +101,48 @@ public sealed class ChatAgentCache
     }
 
     /// <summary>
+    /// Returns the cached rows for (<paramref name="docType"/>, <paramref name="customerId"/>),
+    /// loading them through <paramref name="factory"/> on a cache miss.
+    /// </summary>
+    public async Task<IReadOnlyList<CachedRagInstruction>> GetOrCreateInstructionsAsync(
+        int docType,
+        int customerId,
+        Func<Task<IReadOnlyList<CachedRagInstruction>>> factory)
+    {
+        var scope = (docType, customerId);
+
+        if (_customerInstructionsCache.TryGetValue(scope, out var cached))
+        {
+            return cached;
+        }
+
+        var contents = await factory();
+
+        _customerInstructionsCache[scope] = contents;
+
+        return contents;
+    }
+
+    /// <summary>Returns the cached rows for (docType, key, customer), loading them through <paramref name="factory"/> on a miss.</summary>
+    public async Task<IReadOnlyList<CachedRagInstruction>> GetOrCreateInstructionsAsync(
+        int docType,
+        string key,
+        int customerId,
+        Func<Task<IReadOnlyList<CachedRagInstruction>>> factory)
+    {
+        var scope = (docType, key, customerId);
+
+        if (_keyedCustomerInstructionsCache.TryGetValue(scope, out var cached))
+            return cached;
+
+        var contents = await factory();
+
+        _keyedCustomerInstructionsCache[scope] = contents;
+
+        return contents;
+    }
+
+    /// <summary>
     /// Drops the cached instruction contents for a single DocType. Call this after any
     /// create/update/delete of a RagInstruction so the next read re-loads from the database.
     /// </summary>
@@ -100,6 +152,12 @@ public sealed class ChatAgentCache
 
         foreach (var scope in _keyedInstructionsCache.Keys.Where(k => k.DocType == docType))
             _keyedInstructionsCache.TryRemove(scope, out _);
+
+        foreach (var scope in _customerInstructionsCache.Keys.Where(k => k.DocType == docType))
+            _customerInstructionsCache.TryRemove(scope, out _);
+
+        foreach (var scope in _keyedCustomerInstructionsCache.Keys.Where(k => k.DocType == docType))
+            _keyedCustomerInstructionsCache.TryRemove(scope, out _);
     }
 
     /// <summary>
@@ -109,6 +167,8 @@ public sealed class ChatAgentCache
     {
         _instructionsCache.Clear();
         _keyedInstructionsCache.Clear();
+        _customerInstructionsCache.Clear();
+        _keyedCustomerInstructionsCache.Clear();
     }
 
     public static string BuildKey(

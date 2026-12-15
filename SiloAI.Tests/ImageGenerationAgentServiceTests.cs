@@ -48,7 +48,7 @@ public class ImageGenerationAgentServiceTests
     public async Task Without_an_input_image_the_text_to_image_call_is_used()
     {
         var backend = new FakeBackend();
-        var service = new ImageGenerationAgentService(backend, null!);
+        var service = new ImageGenerationAgentService(backend, null!, null!);
 
         var result = await service.ExecuteAsync("a cat", [], Model(), default);
 
@@ -63,7 +63,7 @@ public class ImageGenerationAgentServiceTests
     public async Task With_an_input_image_the_edit_call_is_used()
     {
         var backend = new FakeBackend();
-        var service = new ImageGenerationAgentService(backend, null!);
+        var service = new ImageGenerationAgentService(backend, null!, null!);
 
         await service.ExecuteAsync("make them happy", [Input], Model(), default);
 
@@ -75,7 +75,7 @@ public class ImageGenerationAgentServiceTests
     public async Task Several_input_images_are_all_sent_to_the_edit_call()
     {
         var backend = new FakeBackend();
-        var service = new ImageGenerationAgentService(backend, null!);
+        var service = new ImageGenerationAgentService(backend, null!, null!);
 
         await service.ExecuteAsync("basket", [Input, Input, Input, Input], Model(), default);
 
@@ -87,7 +87,7 @@ public class ImageGenerationAgentServiceTests
     public async Task More_than_the_maximum_input_images_is_rejected_before_calling_the_model()
     {
         var backend = new FakeBackend();
-        var service = new ImageGenerationAgentService(backend, null!);
+        var service = new ImageGenerationAgentService(backend, null!, null!);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.ExecuteAsync("x", Enumerable.Repeat(Input, ImageGenerationAgentService.MaxInputImages + 1).ToList(), Model(), default));
@@ -99,7 +99,7 @@ public class ImageGenerationAgentServiceTests
     public async Task A_non_image_model_is_rejected_before_calling_the_model()
     {
         var backend = new FakeBackend();
-        var service = new ImageGenerationAgentService(backend, null!);
+        var service = new ImageGenerationAgentService(backend, null!, null!);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.ExecuteAsync("x", [], Model(AiModelKind.Normal), default));

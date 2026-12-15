@@ -3,12 +3,15 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using SiloAI.Agent.Rag;
+using SiloAI.Api.Auth;
+using SiloAI.Api.Infrastructure;
 
 namespace SiloAI.Api.Controllers;
 
 [ApiController]
 [Route("api/rag/documents")]
-[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+[Authorize(AuthenticationSchemes =
+    $"{JwtBearerDefaults.AuthenticationScheme},{ApiKeyAuthenticationHandler.SchemeName}")]
 public class RagDocumentsController(
     IMediator mediator,
     IOptions<RagOptions> ragOptions) : ControllerBase
@@ -31,6 +34,7 @@ public class RagDocumentsController(
     [RequestFormLimits(MultipartBodyLengthLimit = long.MaxValue)]
     public async Task<IActionResult> Upload(
         [FromForm] IFormFile file,
+        [FromForm] int? workspaceId,
         [FromForm] RagDocType? docType,
         [FromForm] string? key,
         [FromForm] string? category,
@@ -56,6 +60,7 @@ public class RagDocumentsController(
             FileContent = memory.ToArray(),
             FileName = file.FileName,
             ContentType = string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType,
+            WorkspaceId = workspaceId,
             DocType = docType,
             Key = key,
             Category = category,
@@ -64,6 +69,22 @@ public class RagDocumentsController(
         }, cancellationToken);
 
         return Ok(result);
+    }
+
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Update(
+        Guid id,
+        [FromBody] UpdateRagDocumentCommand command,
+        CancellationToken cancellationToken)
+    {
+        command.Id = id;
+        command.UpdaterUserId = User?.Identity?.Name;
+
+        var result = await mediator.Send(command, cancellationToken);
+
+        return result is null
+            ? NotFound(new { message = "فایل دانش یافت نشد یا دسترسی به آن مجاز نیست." })
+            : Ok(result);
     }
 
     [HttpDelete("{id:guid}")]

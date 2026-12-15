@@ -4,7 +4,7 @@ public class GetModelAssignmentsQueryHandler(AiApiContext context) : IRequestHan
 {
     private static readonly UsageFeature[] AllFeatures =
         [UsageFeature.SupportChat, UsageFeature.Report, UsageFeature.PageAgent, UsageFeature.Ocr, UsageFeature.ImageGeneration, UsageFeature.ImageAnalysis,
-         UsageFeature.SpeechToText, UsageFeature.TextToSpeech];
+         UsageFeature.SpeechToText, UsageFeature.TextToSpeech, UsageFeature.VideoGeneration];
 
     public async Task<List<ModelAssignmentDto>> Handle(GetModelAssignmentsQuery request, CancellationToken cancellationToken)
     {

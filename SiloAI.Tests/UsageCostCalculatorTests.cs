@@ -80,4 +80,31 @@ public class UsageCostCalculatorTests
 
         Assert.Equal(0m, cost);
     }
+
+    // ---------- video generation ----------
+
+    [Fact]
+    public void A_generated_second_of_video_is_billed_by_the_models_per_second_price()
+    {
+        var prices = new ModelPriceList(0m, 0m, 0m, PerVideoSecond: 0.10m);
+
+        var cost = UsageCostCalculator.ComputeCostUsd(new TokenUsageInput(0, 0, 0, VideoSeconds: 8m), prices);
+
+        Assert.Equal(0.80m, cost);
+    }
+
+    [Fact]
+    public void Video_seconds_add_to_the_other_buckets_and_a_free_model_costs_nothing()
+    {
+        var prices = new ModelPriceList(2m, 8m, 0.5m, PerVideoSecond: 0.05m);
+
+        // 1M normal input @2 + 4 s @0.05
+        Assert.Equal(2.2m, UsageCostCalculator.ComputeCostUsd(new TokenUsageInput(1_000_000, 0, 0, VideoSeconds: 4m), prices));
+        Assert.Equal(0m, UsageCostCalculator.ComputeCostUsd(new TokenUsageInput(0, 0, 0, VideoSeconds: 12m), new ModelPriceList(0m, 0m, 0m)));
+    }
+
+    [Fact]
+    public void Negative_video_seconds_are_ignored()
+        => Assert.Equal(0m, UsageCostCalculator.ComputeCostUsd(
+            new TokenUsageInput(0, 0, 0, VideoSeconds: -5m), new ModelPriceList(0m, 0m, 0m, PerVideoSecond: 1m)));
 }

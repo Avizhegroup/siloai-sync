@@ -9,6 +9,7 @@ public static class AiModelKindExtensions
         AiModelKind.ImageGeneration => "مدل تولید تصویر",
         AiModelKind.SpeechToText => "مدل گفتار به متن",
         AiModelKind.TextToSpeech => "مدل متن به گفتار",
+        AiModelKind.VideoGeneration => "مدل تولید ویدئو",
         _ => kind.ToString()
     };
 }

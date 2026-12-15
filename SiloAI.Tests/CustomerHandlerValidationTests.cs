@@ -44,7 +44,7 @@ public class CustomerHandlerValidationTests
     {
         var c = UpdateCustomerCommand.From(1, new UpdateCustomerRequest { Name = "", Multiplier = 2m });
         await Assert.ThrowsAsync<BadRequestException>(() =>
-            new UpdateCustomerCommandHandler(null!).Handle(c, default));
+            new UpdateCustomerCommandHandler(null!, null!).Handle(c, default));
     }
 
     [Fact]
@@ -52,6 +52,6 @@ public class CustomerHandlerValidationTests
     {
         var c = UpdateCustomerCommand.From(1, new UpdateCustomerRequest { Name = "n", Multiplier = 0m });
         await Assert.ThrowsAsync<BadRequestException>(() =>
-            new UpdateCustomerCommandHandler(null!).Handle(c, default));
+            new UpdateCustomerCommandHandler(null!, null!).Handle(c, default));
     }
 }

@@ -1,7 +1,10 @@
 @page "/chat"
+@using SiloAI.UI.Components
 @using Telerik.Blazor.Components
 @using Microsoft.AspNetCore.Components.Forms
 @attribute [Authorize]
+
+<DataScopePicker OnChanged="StartNewChat" Disabled="_isSending" />
 
 <div class="rag-chat-page">
     <div class="rag-settings">
