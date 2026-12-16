@@ -77,3 +77,19 @@ ASP.NET Core MCP servers use the [ModelContextProtocol.AspNetCore](https://www.n
 - [Protocol Specification](https://spec.modelcontextprotocol.io/)
 - [GitHub Organization](https://github.com/modelcontextprotocol)
 - [MCP C# SDK](https://csharp.sdk.modelcontextprotocol.io/)
+
+## Connecting Claude and ChatGPT
+
+Claude and ChatGPT connectors cannot send headers, so this server includes a small OAuth 2.1 sign-in
+(`/.well-known/oauth-*`, `/oauth/register`, `/oauth/authorize`, `/oauth/token`): the user pastes a SiloAI API key
+once, and the connector gets an encrypted token. Header-based clients (`X-Api-Key`, `Authorization: Bearer <key>`)
+keep working. Endpoint: `https://<host>/mcp`. ChatGPT additionally gets the `search` / `fetch` tool pair it expects.
+Setup, configuration (`OAuth` section, `KeysPath`) and security notes: [`docs/MCP-Integration-Guide.md`](../docs/MCP-Integration-Guide.md).
+
+## Logging
+
+Serilog writes to the console, to Seq (`Seq:ServerUrl`, default `http://localhost:5341`) and optionally to a rolling file
+(`McpLogging:FilePath`). Each request produces an HTTP summary line plus one event per MCP message (method, tool,
+arguments, client name), tagged with the authentication method and a one-way key fingerprint. API keys and tokens are
+never logged. Details, settings and sample Seq queries: [`docs/MCP-Integration-Guide.md`](../docs/MCP-Integration-Guide.md), section 7.
+

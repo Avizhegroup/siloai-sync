@@ -38,7 +38,7 @@ public sealed record KnowledgeDocumentPage(
 /// (<c>RagSearchToolFactory</c>).
 /// </summary>
 [McpServerToolType]
-public sealed class KnowledgeBaseTools(SiloKnowledgeClient client)
+public sealed class KnowledgeBaseTools(SiloKnowledgeClient client, ILogger<KnowledgeBaseTools> logger)
 {
     private const int MaxResults = 20;
     private const int DefaultResults = 5;
@@ -61,6 +61,8 @@ public sealed class KnowledgeBaseTools(SiloKnowledgeClient client)
         if (string.IsNullOrWhiteSpace(query))
             throw new McpException("'query' is required.");
 
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+
         var hits = await client.SearchAsync(new RagSearchRequest
         {
             Query = query.Trim(),
@@ -73,6 +75,13 @@ public sealed class KnowledgeBaseTools(SiloKnowledgeClient client)
             .Select(h => new KnowledgeSnippet(
                 h.FileName, h.Category, h.ChunkIndex, Math.Round(h.Similarity, 4), h.Content, h.DocumentId))
             .ToList();
+
+        logger.LogInformation(
+            "search_knowledge_base returned {ResultCount} passages from {DocumentCount} documents (top similarity {TopSimilarity}) " +
+            "for a {QueryLength}-character query in {ElapsedMs:0} ms",
+            snippets.Count, snippets.Select(s => s.DocumentId).Distinct().Count(),
+            snippets.Count == 0 ? null : snippets.Max(s => s.Similarity),
+            query.Trim().Length, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
 
         return new KnowledgeSearchResult(
             query.Trim(),
@@ -97,8 +106,13 @@ public sealed class KnowledgeBaseTools(SiloKnowledgeClient client)
         if (!Guid.TryParse(documentId, out var id))
             throw new McpException("'documentId' must be the GUID returned by search_knowledge_base.");
 
-        var document = await client.GetDocumentAsync(id, cancellationToken)
-            ?? throw new McpException("That document does not exist or is not available to you.");
+        var document = await client.GetDocumentAsync(id, cancellationToken);
+
+        if (document is null)
+        {
+            logger.LogInformation("read_knowledge_document: document {DocumentId} not found or not available to the caller", id);
+            throw new McpException("That document does not exist or is not available to you.");
+        }
 
         var start = Math.Max(0, startChunk);
         var take = Math.Clamp(chunkCount, 1, MaxChunksPerPage);
@@ -107,6 +121,10 @@ public sealed class KnowledgeBaseTools(SiloKnowledgeClient client)
         var page = ordered.Skip(start).Take(take)
             .Select(c => new KnowledgeChunk(c.ChunkIndex, c.Content))
             .ToList();
+
+        logger.LogInformation(
+            "read_knowledge_document returned chunks {StartChunk}..{EndChunk} of {TotalChunks} of document {DocumentId}",
+            start, start + page.Count - 1, ordered.Count, document.Id);
 
         return new KnowledgeDocumentPage(
             document.Id,

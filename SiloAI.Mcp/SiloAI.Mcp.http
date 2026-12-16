@@ -20,3 +20,30 @@ X-Api-Key: {{ApiKey}}
         "arguments": { "query": "how do I register production serials?", "resultCount": 5 }
     }
 }
+
+###
+
+# Without credentials the server must answer 401 + WWW-Authenticate (this is what starts the OAuth sign-in)
+POST {{HostAddress}}/mcp
+Accept: application/json, text/event-stream
+Content-Type: application/json
+
+{
+    "jsonrpc": "2.0",
+    "id": 3,
+    "method": "initialize",
+    "params": {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {},
+        "clientInfo": { "name": "http-file", "version": "1" }
+    }
+}
+
+###
+
+# OAuth discovery documents
+GET {{HostAddress}}/.well-known/oauth-protected-resource/mcp
+
+###
+
+GET {{HostAddress}}/.well-known/oauth-authorization-server

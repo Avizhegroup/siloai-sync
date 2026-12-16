@@ -3,12 +3,18 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.Extensions.Options;
 using ModelContextProtocol;
 using SiloAI.Application.Shared.Features;
-using SiloAI.Mcp.Options;
 
 namespace SiloAI.Mcp.Services;
+
+/// <summary>Result of checking an API key against SiloAI.Api (used by the OAuth sign-in page).</summary>
+public enum ApiKeyCheck
+{
+    Valid,
+    Rejected,
+    Unreachable
+}
 
 /// <summary>
 /// Calls the existing SiloAI RAG endpoints (<c>POST api/rag/documents/search</c> and
@@ -16,27 +22,23 @@ namespace SiloAI.Mcp.Services;
 ///
 /// The MCP server holds no data and no business rules of its own: authentication, workspace /
 /// related-account isolation and the vector search all stay in SiloAI.Api. This client only forwards
-/// the caller's credentials, which it takes from the incoming MCP request, in this order:
-///   1. <c>X-Api-Key: &lt;key&gt;</c>
-///   2. <c>Authorization: Bearer &lt;key&gt;</c> (the form most MCP clients / connectors can send)
-///   3. <c>SiloApi:DefaultApiKey</c> from configuration (optional fallback)
-/// and, optionally, <c>X-Related-Account-Id</c> (same header the API documents).
+/// the caller's credentials, which <see cref="McpCredentialResolver"/> reads from the incoming MCP request
+/// (X-Api-Key, Bearer API key, OAuth access token, or the configured default key).
 /// Failures are turned into <see cref="McpException"/>s so the LLM gets a readable message.
 /// </summary>
 public sealed class SiloKnowledgeClient(
     HttpClient http,
     IHttpContextAccessor httpContextAccessor,
-    IOptions<SiloApiOptions> options)
+    McpCredentialResolver credentialResolver,
+    ILogger<SiloKnowledgeClient> logger)
 {
-    private const string ApiKeyHeader = "X-Api-Key";
+    private const string ApiKeyHeader = McpCredentialResolver.ApiKeyHeader;
     // The API sends and expects enums (docType) as numbers; reading also tolerates names.
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() }
     };
     private static readonly JsonSerializerOptions JsonWrite = new(JsonSerializerDefaults.Web);
-
-    private readonly SiloApiOptions _options = options.Value;
 
     public async Task<IReadOnlyList<RagSearchHitDto>> SearchAsync(
         RagSearchRequest request, CancellationToken cancellationToken)
@@ -58,82 +60,95 @@ public sealed class SiloKnowledgeClient(
             : await response.Content.ReadFromJsonAsync<RagDocumentDetailsDto>(Json, cancellationToken);
     }
 
-    private HttpRequestMessage CreateMessage(HttpMethod method, string relativeUrl)
+    /// <summary>
+    /// Checks a key the way the sign-in page needs it: asking for the nil-GUID document is cheap and
+    /// answers 401/403 for a bad key and 404 for a good one.
+    /// </summary>
+    public async Task<ApiKeyCheck> ValidateApiKeyAsync(
+        string apiKey, string? relatedAccountId, CancellationToken cancellationToken)
     {
-        var (apiKey, relatedAccountId) = ResolveCredentials();
+        using var message = CreateMessage(
+            HttpMethod.Get, $"api/rag/documents/{Guid.Empty}", new McpCredentials(apiKey, relatedAccountId));
 
-        if (string.IsNullOrWhiteSpace(apiKey))
+        try
+        {
+            using var response = await http.SendAsync(message, cancellationToken);
+
+            return response.StatusCode switch
+            {
+                HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.BadRequest => ApiKeyCheck.Rejected,
+                HttpStatusCode.NotFound or HttpStatusCode.PaymentRequired => ApiKeyCheck.Valid,
+                _ => response.IsSuccessStatusCode ? ApiKeyCheck.Valid : ApiKeyCheck.Unreachable
+            };
+        }
+        catch (HttpRequestException)
+        {
+            return ApiKeyCheck.Unreachable;
+        }
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return ApiKeyCheck.Unreachable;
+        }
+    }
+
+    private HttpRequestMessage CreateMessage(HttpMethod method, string relativeUrl, McpCredentials? credentials = null)
+    {
+        credentials ??= credentialResolver.Resolve(httpContextAccessor.HttpContext).Credentials;
+
+        if (credentials is null || string.IsNullOrWhiteSpace(credentials.ApiKey))
             throw new McpException(
-                "No SiloAI API key was provided. Configure this MCP connection to send the key as the " +
-                "'X-Api-Key' header or as 'Authorization: Bearer <key>'.");
+                "No SiloAI credentials were provided. Sign in to the connector with your SiloAI API key, or send " +
+                "the key as the 'X-Api-Key' header or as 'Authorization: Bearer <key>'.");
 
         var message = new HttpRequestMessage(method, relativeUrl);
-        message.Headers.Add(ApiKeyHeader, apiKey);
+        message.Headers.Add(ApiKeyHeader, credentials.ApiKey);
 
-        if (!string.IsNullOrWhiteSpace(relatedAccountId))
-            message.Headers.Add(RelatedAccountHeaders.RelatedAccountId, relatedAccountId);
+        if (!string.IsNullOrWhiteSpace(credentials.RelatedAccountId))
+            message.Headers.Add(RelatedAccountHeaders.RelatedAccountId, credentials.RelatedAccountId);
 
         message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         return message;
-    }
-
-    private (string? ApiKey, string? RelatedAccountId) ResolveCredentials()
-    {
-        var headers = httpContextAccessor.HttpContext?.Request.Headers;
-
-        string? apiKey = null;
-        string? relatedAccountId = null;
-
-        if (headers is not null)
-        {
-            apiKey = headers[ApiKeyHeader].FirstOrDefault();
-
-            if (string.IsNullOrWhiteSpace(apiKey)
-                && AuthenticationHeaderValue.TryParse(headers.Authorization.FirstOrDefault(), out var authorization)
-                && string.Equals(authorization.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase))
-            {
-                apiKey = authorization.Parameter;
-            }
-
-            relatedAccountId = headers[RelatedAccountHeaders.RelatedAccountId].FirstOrDefault();
-        }
-
-        if (string.IsNullOrWhiteSpace(apiKey))
-        {
-            apiKey = _options.DefaultApiKey;
-            // The default related account only goes with the default key, never with a caller's own key.
-            relatedAccountId = string.IsNullOrWhiteSpace(relatedAccountId)
-                ? _options.DefaultRelatedAccountId
-                : relatedAccountId;
-        }
-
-        return (apiKey?.Trim(), relatedAccountId?.Trim());
     }
 
     private async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage message, CancellationToken cancellationToken, bool allowNotFound = false)
     {
         HttpResponseMessage response;
+        var path = message.RequestUri?.AbsolutePath ?? message.RequestUri?.OriginalString;
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
 
         try
         {
             response = await http.SendAsync(message, cancellationToken);
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
+            logger.LogWarning(ex, "SiloAI API {HttpMethod} {ApiPath} is unreachable ({ElapsedMs} ms)",
+                message.Method.Method, path, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             throw new McpException("The SiloAI knowledge base is unreachable right now. Try again later.");
         }
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
+            logger.LogWarning("SiloAI API {HttpMethod} {ApiPath} timed out after {ElapsedMs} ms",
+                message.Method.Method, path, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             throw new McpException("The SiloAI knowledge base did not answer in time. Try again later.");
         }
 
+        var elapsedMs = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+
         if (response.IsSuccessStatusCode || (allowNotFound && response.StatusCode == HttpStatusCode.NotFound))
+        {
+            logger.LogDebug("SiloAI API {HttpMethod} {ApiPath} responded {StatusCode} in {ElapsedMs:0.0} ms",
+                message.Method.Method, path, (int)response.StatusCode, elapsedMs);
             return response;
+        }
 
         var detail = await ReadErrorAsync(response, cancellationToken);
         var status = response.StatusCode;
         response.Dispose();
+
+        logger.LogWarning("SiloAI API {HttpMethod} {ApiPath} failed with {StatusCode} in {ElapsedMs:0.0} ms: {ApiError}",
+            message.Method.Method, path, (int)status, elapsedMs, detail);
 
         throw new McpException(status switch
         {
