@@ -1,4 +1,4 @@
-using SiloAI.Agent.Chat;
+﻿using SiloAI.Agent.Chat;
 using SiloAI.Agent.Rag;
 using SiloAI.Agent.Tasks;
 using SiloAI.Api.Auth;
@@ -52,7 +52,7 @@ public static partial class Program
 
         services.AddRagServices(configuration);
 
-        services.AddApplicationAiApiServices();
+        services.AddApplicationAiApiServices(configuration);
 
         // Customer-owned RAG data and related accounts (see docs/RAG-Chat-Guide.md, "Related accounts").
         services.AddScoped<IRelatedAccountResolver, RelatedAccountResolver>();

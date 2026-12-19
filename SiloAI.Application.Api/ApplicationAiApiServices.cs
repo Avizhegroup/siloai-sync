@@ -1,3 +1,4 @@
+﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SiloAI.Application.Api.Services;
 
@@ -5,7 +6,8 @@ namespace SiloAI.Application.Api;
 
 public static class ApplicationAiApiServices
 {
-    public static IServiceCollection AddApplicationAiApiServices(this IServiceCollection services)
+    public static IServiceCollection AddApplicationAiApiServices(this IServiceCollection services
+        , IConfiguration configuration)
     {
         services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(ApplicationAiApiServices).Assembly));
 
@@ -33,7 +35,11 @@ public static class ApplicationAiApiServices
         services.AddOptions<VideoGenerationOptions>();
         services.AddSingleton<IVideoFileStore, DiskVideoFileStore>();
         services.AddScoped<IVideoJobProcessor, VideoJobProcessor>();
-        services.AddHostedService<VideoGenerationWorker>();
+
+        if (configuration.GetValue<bool>("VideoGeneration:IsCheckServiceEnable"))
+        {
+            services.AddHostedService<VideoGenerationWorker>();
+        }
 
         return services;
     }
