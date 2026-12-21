@@ -6,6 +6,12 @@ namespace SiloAI.Application.Api.Services;
 public class AiModelResolver(AiApiContext dbContext) : IAiModelResolver
 {
     public async Task<ResolvedAiModel> ResolveAsync(int? customerId, UsageFeature feature, CancellationToken cancellationToken)
+        => await TryResolveAsync(customerId, feature, cancellationToken)
+           ?? throw new InvalidOperationException(
+               $"No AI model is configured for feature '{feature}' (no per-customer assignment and no " +
+               "global default). Configure one on the AI Models admin page before this feature can be used.");
+
+    public async Task<ResolvedAiModel?> TryResolveAsync(int? customerId, UsageFeature feature, CancellationToken cancellationToken)
     {
         // 1) The customer's own override, if any.
         if (customerId is { } id)
@@ -27,12 +33,7 @@ public class AiModelResolver(AiApiContext dbContext) : IAiModelResolver
             .Select(a => a.AiModel)
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (defaultModel is not null)
-            return ToResolved(defaultModel);
-
-        throw new InvalidOperationException(
-            $"No AI model is configured for feature '{feature}' (no per-customer assignment and no " +
-            "global default). Configure one on the AI Models admin page before this feature can be used.");
+        return defaultModel is not null ? ToResolved(defaultModel) : null;
     }
 
     public async Task<ResolvedAiModel> GetDefaultRagModelAsync(CancellationToken cancellationToken)

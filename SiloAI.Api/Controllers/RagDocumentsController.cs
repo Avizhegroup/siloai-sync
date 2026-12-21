@@ -142,7 +142,8 @@ public class RagDocumentsController(
             Query = request.Query,
             TopK = request.TopK,
             DocType = request.DocType,
-            Key = request.Key
+            Key = request.Key,
+            Rerank = request.Rerank
         }, cancellationToken);
 
         return Ok(result);

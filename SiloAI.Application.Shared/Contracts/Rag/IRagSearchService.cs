@@ -8,7 +8,8 @@ public record RagSearchHit(
     int ChunkIndex,
     string Content,
     double Distance,
-    double Similarity);
+    double Similarity,
+    double? RerankScore = null);
 
 /// <summary>
 /// Semantic retrieval over the RAG knowledge base. The implementation embeds the user
@@ -24,10 +25,15 @@ public interface IRagSearchService
     /// <param name="docType">When specified, restricts results to documents with this type.</param>
     /// <param name="key">When specified (and non-empty), restricts results to documents with this key.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
+    /// <param name="rerank">
+    /// null = rerank when a reranking model is assigned (the default); false = never; true = same as null
+    /// (reranking still needs an assigned model). See <see cref="IRagRerankService"/>.
+    /// </param>
     Task<IReadOnlyList<RagSearchHit>> SearchAsync(
         string query,
         int topK,
         RagDocType? docType,
         string? key,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        bool? rerank = null);
 }

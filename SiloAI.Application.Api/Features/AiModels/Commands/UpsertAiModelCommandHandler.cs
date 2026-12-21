@@ -102,7 +102,12 @@ public class UpsertAiModelCommandHandler(AiApiContext context) : IRequestHandler
             // A video model declares which inputs it accepts: a reference image, a source video. It always
             // takes a prompt and always produces a video.
             var isVideo = input.Kind == AiModelKind.VideoGeneration;
-            model.SupportsTextInput = isVideo;
+
+            // A reranking model reads text (the question and the passages) and answers with text (the
+            // scores), priced per token: it never takes other inputs.
+            var isRerank = input.Kind == AiModelKind.Reranking;
+            model.SupportsTextInput = isVideo || isRerank;
+            model.SupportsTextOutput = isRerank;
             model.SupportsImageInput = isVideo && input.SupportsImageInput;
             model.SupportsVideoInput = isVideo && input.SupportsVideoInput;
             model.SupportsVideoOutput = isVideo;

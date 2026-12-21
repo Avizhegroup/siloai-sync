@@ -14,7 +14,8 @@ public class RagSearchService(
     IEmbeddingService embeddings,
     VectorStoreCollection<Guid, RagDocumentChunk> chunkCollection,
     IOptions<RagOptions> ragOptions,
-    ICustomerContext caller) : IRagSearchService
+    ICustomerContext caller,
+    IRagRerankService rerankService) : IRagSearchService
 {
     private static readonly char[] WordSeparators =
         [' ', '\t', '\n', '\r', '،', '.', ',', '؟', '?', '!', ':', ';'];
@@ -24,7 +25,8 @@ public class RagSearchService(
         int topK,
         RagDocType? docType,
         string? key,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool? rerank = null)
     {
         if (string.IsNullOrWhiteSpace(query)) return [];
 
@@ -107,18 +109,41 @@ public class RagSearchService(
             ranked.Add((chunk, document, distance, similarity, finalScore));
         }
 
-        var hits = ranked
+        var ordered = ranked
             .OrderByDescending(r => r.FinalScore)
-            .Take(top)
-            .Select(r => new RagSearchHit(
-                ChunkId: r.Chunk.Id,
-                DocumentId: r.Chunk.DocumentId,
-                FileName: r.Document.OriginalFileName,
-                Category: r.Document.Category,
-                ChunkIndex: r.Chunk.ChunkIndex,
-                Content: r.Chunk.Content,
-                Distance: r.Distance,
-                Similarity: r.Similarity))
+            .ToList();
+
+        // Optional second stage: the reranking model reads the best candidates and reorders them by how
+        // well they answer the question (null = not configured / failed / off: keep the order above).
+        var selected = ordered.Take(top).Select(r => (Candidate: r, RerankScore: (double?)null)).ToList();
+
+        if (rerank != false && options.RerankEnabled && ordered.Count >= 2)
+        {
+            var pool = ordered.Take(RerankRules.PoolSize(ordered.Count, top, options.RerankCandidates)).ToList();
+
+            var reranked = await rerankService.RerankAsync(
+                query, pool.Select(r => r.Chunk.Content).ToList(), top, cancellationToken);
+
+            if (reranked is { Count: > 0 })
+            {
+                selected = reranked
+                    .Where(item => item.Index >= 0 && item.Index < pool.Count)
+                    .Select(item => (Candidate: pool[item.Index], RerankScore: (double?)item.Score))
+                    .ToList();
+            }
+        }
+
+        var hits = selected
+            .Select(s => new RagSearchHit(
+                ChunkId: s.Candidate.Chunk.Id,
+                DocumentId: s.Candidate.Chunk.DocumentId,
+                FileName: s.Candidate.Document.OriginalFileName,
+                Category: s.Candidate.Document.Category,
+                ChunkIndex: s.Candidate.Chunk.ChunkIndex,
+                Content: s.Candidate.Chunk.Content,
+                Distance: s.Candidate.Distance,
+                Similarity: s.Candidate.Similarity,
+                RerankScore: s.RerankScore))
             .ToList();
 
         return hits;

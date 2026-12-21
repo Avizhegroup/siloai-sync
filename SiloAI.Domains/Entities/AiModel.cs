@@ -22,7 +22,15 @@ public enum AiModelKind
     /// inputs it accepts (<see cref="AiModel.SupportsImageInput"/>, <see cref="AiModel.SupportsVideoInput"/>),
     /// which durations and sizes it offers and what a generated second costs.
     /// </summary>
-    VideoGeneration = 6
+    VideoGeneration = 6,
+
+    /// <summary>
+    /// Reranking model — a chat-capable model that reads a question and the passages found by the
+    /// vector search and scores how well each answers it, so the best passages come first. Assignable to
+    /// <see cref="UsageFeature.Reranking"/>; priced per token like any text model. Optional: without an
+    /// assigned model RAG search keeps its normal (vector + keyword) order.
+    /// </summary>
+    Reranking = 7
 }
 
 /// <summary>

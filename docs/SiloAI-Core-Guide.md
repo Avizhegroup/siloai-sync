@@ -110,7 +110,7 @@ Rules (these are the product requirements; tests enforce them):
 | `CustomerRelatedAccount` | `tbl_CustomerRelatedAccounts` | `(CustomerId, ExternalId)` unique; created lazily the first time a platform sends `X-Related-Account-Id` |
 | `AiApiKey` | `tbl_AiApiKeys` | `KeyValue` = **hash** of the secret (the secret is shown once), `IsRevoked`, `ExpiresAt`, `CustomerId` |
 | `AiAdminUser` | `tbl_AiAdminUsers` | admin login accounts |
-| `AiModel` | `tbl_AiModels` | `Identifier`, `Kind` (`Rag`=1 embedding, `Normal`=2, `ImageGeneration`=3, `SpeechToText`=4, `TextToSpeech`=5, `VideoGeneration`=6), per-million token prices, per-image / per-audio-minute / per-character prices and, for video, a default per-second price plus **a price per resolution** (`VideoPrices`), capability flags (a video model declares `SupportsImageInput`, `SupportsVideoInput`, `VideoDurations`, `VideoSizes`), `EmbeddingDimensions`, `IsDefaultRagModel`, voices |
+| `AiModel` | `tbl_AiModels` | `Identifier`, `Kind` (`Rag`=1 embedding, `Normal`=2, `ImageGeneration`=3, `SpeechToText`=4, `TextToSpeech`=5, `VideoGeneration`=6, `Reranking`=7), per-million token prices, per-image / per-audio-minute / per-character prices and, for video, a default per-second price plus **a price per resolution** (`VideoPrices`), capability flags (a video model declares `SupportsImageInput`, `SupportsVideoInput`, `VideoDurations`, `VideoSizes`), `EmbeddingDimensions`, `IsDefaultRagModel`, voices |
 | `CustomerModelAssignment` | `tbl_CustomerModelAssignments` | which model serves a `UsageFeature`; `CustomerId = null` is the global default, a value overrides it for that customer |
 | `RagDocument` | `tbl_RagDocuments` | file metadata, hash, `DocType` (string), `Key/Category/Tags`, `ProcessingStatus`, `ChunkCount`, `WorkspaceId`, optional `RelatedAccountId` |
 | `RagDocumentChunk` | `tbl_RagDocumentChunks` | chunk text + **vector** (SQL Server `VECTOR`, mapped through `Microsoft.Extensions.VectorData`), `DocumentId`, copies of `WorkspaceId` and `RelatedAccountId` (empty Guid = shared) so the vector search filters on the chunk itself |
@@ -125,7 +125,7 @@ Rules (these are the product requirements; tests enforce them):
 
 Enums: `RagDocType` = `GeneralChat, Report, ImageOCR, PageAgent, Support, ImageGeneration, ImageAnalysis`;
 `UsageFeature` = `SupportChat=1, Report=2, PageAgent=3, Ocr=4, ImageGeneration=5, ImageAnalysis=6,
-SpeechToText=7, TextToSpeech=8, Embedding=9, VideoGeneration=10`. **Never reorder or renumber enum members** (they are stored).
+SpeechToText=7, TextToSpeech=8, Embedding=9, VideoGeneration=10, Reranking=11`. **Never reorder or renumber enum members** (they are stored).
 
 ### 3.3 Migrations
 
@@ -226,7 +226,13 @@ re-embeds; moving a document updates the document and all its chunks in one tran
 related account.
 
 **Search** (`RagSearchService`): embed the question, cosine similarity (`VECTOR_DISTANCE`) over chunks
-filtered by `DataScope.SearchableChunks()` and optionally `docType` / `key`, top-K (default 5, 1–20).
+filtered by `DataScope.SearchableChunks()` and optionally `docType` / `key`, top-K (default 5, 1–20),
+blended with a keyword score (hybrid). **Optional rerank stage:** when a model of kind `Reranking` is
+assigned to `UsageFeature.Reranking`, the best candidates go to `IRagRerankService` (`LlmRagRerankService`,
+an MAF `ChatClientAgent` over the OpenAI SDK) which scores each passage 0–10 against the question; the hits
+are reordered by that score and carry `RerankScore`. It never fails a search (any problem → the normal
+order), is billed per call to the calling customer (`rerank:{id}` idempotency key), and is off until a model
+is assigned. See `docs/Reranking.md`.
 
 **Chat** (`ChatAgentService`, Microsoft Agents SDK `AIAgent`): system prompt = base text + applicable
 instructions (`ApplicableInstructions` + selection) → retrieved chunks merged into an augmented user
@@ -375,6 +381,7 @@ project: handler logic that needs EF is kept thin and delegates decisions to pur
 | Instruction handlers | `SiloAI.Application.Api/Features/RagInstructions/*` |
 | Customer handlers | `SiloAI.Application.Api/Features/Customer/*` |
 | Indexing / search / chat | `SiloAI.Agent/Rag/*`, `SiloAI.Agent/Chat/*` |
+| Reranking of search results | `docs/Reranking.md`; `SiloAI.Agent/Rag/LlmRagRerankService.cs`, `RerankInvoker.cs`, `SiloAI.Application.Shared/Features/Rag/RerankRules.cs` |
 | Pricing and ledger | `SiloAI.Application.Api/Services/*` |
 | Video generation | `docs/Video-Generation.md`; `SiloAI.Application.Api/Services/Video*.cs`, `Features/VideoGeneration/*`, `SiloAI.Agent/VideoGeneration/*` |
 | Entities, context, migrations | `SiloAI.Domains/*` |

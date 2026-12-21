@@ -241,6 +241,7 @@ public class RagChatSendHandler(
                 Category = h.Category,
                 ChunkIndex = h.ChunkIndex,
                 Similarity = h.Similarity,
+                RerankScore = h.RerankScore,
                 Snippet = Truncate(h.Content, 280)
             }).ToList();
 

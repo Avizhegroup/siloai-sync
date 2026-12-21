@@ -50,6 +50,11 @@ public partial class AiModels
     {
         Text = "مدل تولید ویدئو",
         Value = AiModelKind.VideoGeneration
+    },
+    new()
+    {
+        Text = "مدل بازرتبه‌بندی نتایج جستجو (Rerank)",
+        Value = AiModelKind.Reranking
     }
     ];
 

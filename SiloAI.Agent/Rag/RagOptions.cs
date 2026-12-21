@@ -33,6 +33,21 @@ public class RagOptions
     /// keyword signal more to work with; this is the standard retrieve-then-rerank pattern.
     /// </summary>
     public int HybridCandidateMultiplier { get; set; } = 4;
+
+    /// <summary>
+    /// Master switch of model-based reranking. Reranking still needs a model of the "Reranking" kind assigned
+    /// to the "Reranking" feature on the AI Models page; without one search keeps its normal order.
+    /// </summary>
+    public bool RerankEnabled { get; set; } = true;
+
+    /// <summary>
+    /// How many of the best (vector + keyword) candidates are sent to the reranking model (never fewer
+    /// than the requested topK). More candidates find better answers but cost more tokens per search.
+    /// </summary>
+    public int RerankCandidates { get; set; } = 30;
+
+    /// <summary>Longest passage sent to the reranking model (characters); longer passages are cut.</summary>
+    public int RerankMaxPassageChars { get; set; } = 1000;
 }
 
 /// <summary>

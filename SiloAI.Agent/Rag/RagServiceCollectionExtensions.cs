@@ -21,6 +21,9 @@ public static class RagServiceCollectionExtensions
             o.ChunkSize = ParseInt(ragSection[nameof(RagOptions.ChunkSize)], o.ChunkSize);
             o.ChunkOverlap = ParseInt(ragSection[nameof(RagOptions.ChunkOverlap)], o.ChunkOverlap);
             o.MaxFileSize = ParseLong(ragSection[nameof(RagOptions.MaxFileSize)], o.MaxFileSize);
+            o.RerankEnabled = ParseBool(ragSection[nameof(RagOptions.RerankEnabled)], o.RerankEnabled);
+            o.RerankCandidates = ParseInt(ragSection[nameof(RagOptions.RerankCandidates)], o.RerankCandidates);
+            o.RerankMaxPassageChars = ParseInt(ragSection[nameof(RagOptions.RerankMaxPassageChars)], o.RerankMaxPassageChars);
             var exts = ragSection.GetSection(nameof(RagOptions.SupportedExtensions))
                 .GetChildren()
                 .Select(c => c.Value)
@@ -50,6 +53,10 @@ public static class RagServiceCollectionExtensions
 
         services.AddScoped<IRagIndexingService, RagIndexingService>();
 
+        services.AddScoped<IRerankInvoker, MafRerankInvoker>();
+
+        services.AddScoped<IRagRerankService, LlmRagRerankService>();
+
         services.AddScoped<IRagSearchService, RagSearchService>();
 
         services.AddScoped<RagContextProviderFactory>();
@@ -63,6 +70,9 @@ public static class RagServiceCollectionExtensions
 
     private static int ParseInt(string? value, int fallback) =>
         int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : fallback;
+
+    private static bool ParseBool(string? value, bool fallback) =>
+        bool.TryParse(value, out var v) ? v : fallback;
 
     private static long ParseLong(string? value, long fallback) =>
         long.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : fallback;
