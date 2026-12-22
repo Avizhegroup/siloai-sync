@@ -1,6 +1,10 @@
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using SiloAI.Agent.Chat;
 using SiloAI.Agent.Rag;
+using SiloAI.Application.Api.Features;
+using SiloAI.Application.Api.Services;
 using SiloAI.Application.Shared.Contracts.AiModels;
 using SiloAI.Application.Shared.Contracts.Customers;
 using SiloAI.Application.Shared.Contracts.Financial;
@@ -416,6 +420,38 @@ public class RerankTests
     // ---------- optional resolution ----------
 
     [Fact]
+    public void Assignment_query_never_uses_another_customers_model_as_the_global_default()
+    {
+        var other = new AiModel { Id = Guid.NewGuid(), Identifier = "other", Name = "Other" };
+        var global = new AiModel { Id = Guid.NewGuid(), Identifier = "global", Name = "Global" };
+        var own = new AiModel { Id = Guid.NewGuid(), Identifier = "own", Name = "Own" };
+        var assignments = new[]
+        {
+            new CustomerModelAssignment { CustomerId = 2, Feature = UsageFeature.Reranking, AiModel = other },
+            new CustomerModelAssignment { CustomerId = null, Feature = UsageFeature.SupportChat, AiModel = other },
+            new CustomerModelAssignment { CustomerId = null, Feature = UsageFeature.Reranking, AiModel = global },
+            new CustomerModelAssignment { CustomerId = 1, Feature = UsageFeature.Reranking, AiModel = own }
+        }.AsQueryable();
+
+        Assert.Same(global, AiModelResolver.AssignedModels(assignments, null, UsageFeature.Reranking).Single());
+        Assert.Same(own, AiModelResolver.AssignedModels(assignments, 1, UsageFeature.Reranking).Single());
+        Assert.Empty(AiModelResolver.AssignedModels(assignments, 3, UsageFeature.Reranking));
+        Assert.Empty(AiModelResolver.AssignedModels(assignments.Where(a => a.CustomerId != null), null, UsageFeature.Reranking));
+    }
+
+    [Fact]
+    public void Assignment_query_translates_the_global_scope_to_sql()
+    {
+        using var db = new AiApiContext(new DbContextOptionsBuilder<AiApiContext>()
+            .UseSqlServer("Server=localhost;Database=unused;Integrated Security=true;TrustServerCertificate=true")
+            .Options);
+        var sql = AiModelResolver.AssignedModels(db.CustomerModelAssignments, null, UsageFeature.Reranking).ToQueryString();
+
+        Assert.Contains("[fld_CustomerId] IS NULL", sql);
+        Assert.Contains("[fld_Feature]", sql);
+    }
+
+    [Fact]
     public async Task Try_resolve_returns_the_model_or_null_instead_of_throwing()
     {
         IAiModelResolver configured = new FakeResolver(RerankModel());
@@ -455,8 +491,80 @@ public class RerankTests
         Assert.Equal(7.5, (hit with { RerankScore = 7.5 }).RerankScore);
         Assert.Null(new RagSearchHitDto().RerankScore);
         Assert.Null(new RagChatCitationDto().RerankScore);
-        Assert.Null(new SearchRagDocumentsQuery().Rerank);
-        Assert.Null(new RagSearchRequest().Rerank);
+        Assert.True(new SearchRagDocumentsQuery().Rerank);
+        Assert.True(new RagSearchRequest().Rerank);
+    }
+
+    [Fact]
+    public void Chat_citations_keep_rerank_scores_order_and_json_round_trip()
+    {
+        var hits = new[]
+        {
+            new RagSearchHit(Guid.NewGuid(), Guid.NewGuid(), "best.txt", "docs", 4, "best", 0.3, 0.7, 9.5),
+            new RagSearchHit(Guid.NewGuid(), Guid.NewGuid(), "fallback.txt", null, 2, "fallback", 0.1, 0.9)
+        };
+        var response = new RagChatResponse { ResponseText = "answer", Citations = RagChatSendHandler.BuildCitations(hits, false) };
+        var json = System.Text.Json.JsonSerializer.Serialize(response, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+        var received = System.Text.Json.JsonSerializer.Deserialize<RagChatResponse>(json, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+
+        Assert.NotNull(received);
+        Assert.Equal(new[] { "best.txt", "fallback.txt" }, received.Citations.Select(c => c.FileName));
+        Assert.Equal(9.5, received.Citations[0].RerankScore);
+        Assert.Equal(0.7, received.Citations[0].Similarity);
+        Assert.Null(received.Citations[1].RerankScore);
+        Assert.Empty(RagChatSendHandler.BuildCitations(hits, true));
+        Assert.Empty(RagChatSendHandler.BuildCitations([], false));
+    }
+
+    private sealed class SearchReachedException : Exception;
+
+    private sealed class RecordingChatSearch : IRagSearchService
+    {
+        public (string Query, int TopK, RagDocType? DocType, string? Key, CancellationToken Token, bool? Rerank)? Call { get; private set; }
+
+        public Task<IReadOnlyList<RagSearchHit>> SearchAsync(
+            string query, int topK, RagDocType? docType, string? key, CancellationToken cancellationToken, bool? rerank = null)
+        {
+            Call = (query, topK, docType, key, cancellationToken, rerank);
+            throw new SearchReachedException();
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Both_chat_send_paths_use_the_same_scoped_search_with_reranking_default(bool withFiles)
+    {
+        var cache = new ChatAgentCache();
+        await cache.GetOrCreateInstructionsAsync((int)RagDocType.Support, 0,
+            () => Task.FromResult<IReadOnlyList<CachedRagInstruction>>(
+                [new CachedRagInstruction("{CHUNKS} {QUESTION}", true, DateTime.UnixEpoch)]));
+        await using var db = new AiApiContext(new DbContextOptions<AiApiContext>());
+        var caller = new Caller(null);
+        var agent = new ChatAgentService(
+            Options.Create(new OpenAIOptions { ApiKey = "test-key", Endpoint = "https://localhost:12345" }),
+            null!, new RagSearchToolFactory(null!), null!, db, cache, caller);
+        var search = new RecordingChatSearch();
+        var handler = new RagChatSendHandler(agent, search, null!, db, cache, new FakePricing(),
+            new FakeLedger(), new FakeResolver(RerankModel(AiModelKind.Normal)), caller);
+        var command = withFiles
+            ? RagChatSendFormCommandHandler.ToSendCommand(new RagChatSendFormCommand
+            {
+                Message = "question", DocType = RagDocType.Support, Key = "scope"
+            }, [RagChatAttachmentReader.Prepare("notes.txt", System.Text.Encoding.UTF8.GetBytes("attachment"))])
+            : new RagChatSendCommand { Message = "question", DocType = RagDocType.Support, Key = "scope" };
+        using var cts = new CancellationTokenSource();
+
+        await Assert.ThrowsAsync<SearchReachedException>(() => handler.Handle(command, cts.Token));
+
+        var call = Assert.IsType<(string Query, int TopK, RagDocType? DocType, string? Key, CancellationToken Token, bool? Rerank)>(search.Call);
+        Assert.Equal("question", call.Query);
+        Assert.Equal(20, call.TopK);
+        Assert.Equal(RagDocType.Support, call.DocType);
+        Assert.Equal("scope", call.Key);
+        Assert.Equal(cts.Token, call.Token);
+        Assert.Null(call.Rerank);
+        Assert.Equal(withFiles ? 1 : 0, command.Attachments.Count);
     }
 
     // ---------- source contracts ----------
@@ -529,5 +637,7 @@ public class RerankTests
 
         Assert.Contains("c.RerankScore", chat);
         Assert.Contains("RerankScore = h.RerankScore", send);
+        Assert.Contains("msg.Citations is { Count: 0 }", chat);
+        Assert.Contains("msg.Citations.All(c => c.RerankScore is null)", chat);
     }
 }

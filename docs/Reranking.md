@@ -21,9 +21,14 @@ question ─► embedding ─► vector search (top ≈ 4×K candidates)
 ```
 
 `RagSearchService` is the single core every consumer goes through, so reranking applies to all of them:
-the chat (search tool and context provider), `POST api/rag/documents/search`, voice chat and the MCP
-`search_knowledge_base` tool. Each hit carries `rerankScore` (0–10) when reranking happened; `similarity`
-is unchanged. The chat page shows the score next to the similarity of each citation.
+the chat (initial retrieval, search tool and context provider), `POST api/rag/documents/search`, voice chat
+and the MCP `search_knowledge_base` tool. `POST api/rag/chat/send` and `POST api/rag/chat/send-with-files`
+share `RagChatSendHandler`: the multipart handler validates attachments and forwards a send command, and
+both use the same DocType/Key-scoped search with up to 20 results. That search reranks once when configured;
+the chat handler does not rerank again. Existing instructions-only conversations do not search or rerank.
+Each hit carries `rerankScore` (0–10) when reranking happened; `similarity` is unchanged. Non-main chat
+responses include the score on citations; the chat page shows it next to similarity when present. Main chat
+continues to omit citations.
 
 ## 2. Setting it up (admin)
 
@@ -65,8 +70,16 @@ image-analysis agents. The agent has no tools and no memory: one system prompt, 
 
 `RerankAsync` returns `null` — and the caller keeps its own order — when: reranking is switched off, no model
 is assigned, the assigned model is not a reranking model, the customer cannot pay, the model call fails, or
-the model's answer contains no usable score. Problems are logged (warnings for a misconfiguration, errors
-for billing failures); the user always gets results.
+the model's answer contains no usable score. It also skips the model when fewer than two candidates are
+available. Problems are logged (warnings for a misconfiguration or model failure, errors for billing failures);
+the user still gets results. The chat page distinguishes an empty initial source list from sources without
+rerank scores; these messages do not report the outcome of any later agent-initiated search.
+
+If a score is missing after assigning a model, check the selected DocType and Key, confirm at least two
+indexed chunks are available to the caller, and check the API logs for `Reranking` warnings or skipped calls.
+The model must be a text-capable chat-completions model of kind `Reranking`, assigned to the **Reranking**
+feature (a default embedding model is separate). A customer-specific assignment takes precedence over the
+global default. Reranking uses the API's configured OpenAI-compatible chat endpoint and credentials.
 
 ## 5. Billing
 

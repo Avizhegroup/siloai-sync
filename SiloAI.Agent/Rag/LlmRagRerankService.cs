@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SiloAI.Application.Shared.Contracts.AiModels;
 using SiloAI.Application.Shared.Contracts.Customers;
@@ -40,7 +40,10 @@ public sealed class LlmRagRerankService(
         var model = await modelResolver.TryResolveAsync(customerId, UsageFeature.Reranking, cancellationToken);
 
         if (model is null)
-            return null; // not configured: reranking is off
+        {
+            logger.LogInformation("No reranking model is assigned for customer {CustomerId}; keeping the original order.", customerId);
+            return null;
+        }
 
         if (model.Kind != AiModelKind.Reranking || !model.SupportsTextInput || !model.SupportsTextOutput)
         {
@@ -53,7 +56,10 @@ public sealed class LlmRagRerankService(
 
         // The customer must be able to pay for the call; otherwise the search simply stays unreranked.
         if (customerId is { } payer && !await CanPayAsync(ledgerService, payer, cancellationToken))
+        {
+            logger.LogInformation("Reranking was skipped for customer {CustomerId} because credit is unavailable.", payer);
             return null;
+        }
 
         RerankInvocation invocation;
 
@@ -88,7 +94,7 @@ public sealed class LlmRagRerankService(
     /// A customer set to stop on insufficient credit must have a balance above zero; one that is allowed
     /// to go negative can always pay. A failing status check means "not sure": skip reranking.
     /// </summary>
-    private static async Task<bool> CanPayAsync(ICreditLedgerService ledger, int customerId, CancellationToken cancellationToken)
+    private async Task<bool> CanPayAsync(ICreditLedgerService ledger, int customerId, CancellationToken cancellationToken)
     {
         try
         {
@@ -98,6 +104,7 @@ public sealed class LlmRagRerankService(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            logger.LogWarning(ex, "Could not check reranking credit for customer {CustomerId}; keeping the original order.", customerId);
             return false;
         }
     }

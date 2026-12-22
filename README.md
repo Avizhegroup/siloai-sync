@@ -1,6 +1,10 @@
 # Silo Ai
 
+## RAG chat reranking
 
+Both `api/rag/chat/send` and `api/rag/chat/send-with-files` use the same scoped RAG search and
+optionally rerank results when a reranking model is assigned. Instructions-only chats do not retrieve
+or rerank. See [Reranking](docs/Reranking.md) for configuration, fallback behavior and billing.
 
 ## Getting started
 

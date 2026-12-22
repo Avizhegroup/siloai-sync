@@ -1,4 +1,4 @@
-using SiloAI.Application.Shared.Contracts.AiModels;
+﻿using SiloAI.Application.Shared.Contracts.AiModels;
 
 namespace SiloAI.Application.Api.Services;
 
@@ -16,10 +16,7 @@ public class AiModelResolver(AiApiContext dbContext) : IAiModelResolver
         // 1) The customer's own override, if any.
         if (customerId is { } id)
         {
-            var customerModel = await dbContext.CustomerModelAssignments
-                .AsNoTracking()
-                .Where(a => a.CustomerId == id && a.Feature == feature)
-                .Select(a => a.AiModel)
+            var customerModel = await AssignedModels(dbContext.CustomerModelAssignments.AsNoTracking(), id, feature)
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (customerModel is not null)
@@ -27,14 +24,16 @@ public class AiModelResolver(AiApiContext dbContext) : IAiModelResolver
         }
 
         // 2) The global default (CustomerId == null) for this feature.
-        var defaultModel = await dbContext.CustomerModelAssignments
-            .AsNoTracking()
-            .Where(a => a.Feature == feature)
-            .Select(a => a.AiModel)
+        var defaultModel = await AssignedModels(dbContext.CustomerModelAssignments.AsNoTracking(), null, feature)
             .FirstOrDefaultAsync(cancellationToken);
 
         return defaultModel is not null ? ToResolved(defaultModel) : null;
     }
+
+    internal static IQueryable<AiModel> AssignedModels(
+        IQueryable<CustomerModelAssignment> assignments, int? customerId, UsageFeature feature)
+        => assignments.Where(a => a.CustomerId == customerId && a.Feature == feature)
+            .Select(a => a.AiModel);
 
     public async Task<ResolvedAiModel> GetDefaultRagModelAsync(CancellationToken cancellationToken)
     {
