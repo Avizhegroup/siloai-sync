@@ -218,9 +218,9 @@
                                                         </span>
                                                         @if (c.RerankScore is { } rerankScore)
                                                         {
-                                                            <span class="chat-citation-score" title="امتیاز مدل بازرتبه‌بندی (۰ تا ۱۰)">
+                                                            <span class="chat-citation-score" title="امتیاز مدل بازرتبه‌بندی (۰ تا ۱)">
                                                                 <i class="bi bi-stars me-1"></i>
-                                                                <span class="mono">@rerankScore.ToString("0.#")</span>
+                                                                <span class="mono">@rerankScore.ToString("0.000")</span>
                                                             </span>
                                                         }
                                                     </div>

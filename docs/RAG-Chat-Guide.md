@@ -241,7 +241,7 @@ Citation object (`RagChatCitationDto`):
 | `category`    | string?| Document category, if set.                      |
 | `chunkIndex`  | int    | Position of the chunk within the document.      |
 | `similarity`  | double | Cosine similarity score (`1 - distance`), higher is more relevant. |
-| `rerankScore` | double?| 0–10 relevance given by the reranking model; `null` when the results were not reranked. |
+| `rerankScore` | double?| 0–1 relevance given by the reranking model; `null` when the results were not reranked. |
 | `snippet`     | string | Truncated excerpt of the chunk content (max 280 chars). |
 
 Token usage object (`ChatTokenUsageDto`):
@@ -495,7 +495,7 @@ chat pipeline would retrieve.
 | `content`    | string | Full chunk text.                                    |
 | `distance`   | double | Cosine distance (lower = more similar).             |
 | `similarity` | double | `1 - distance` (higher = more similar).             |
-| `rerankScore`| double?| 0–10 relevance from the reranking model; `null` when not reranked. |
+| `rerankScore`| double?| 0–1 relevance from the reranking model; `null` when not reranked. |
 
 **Error responses:** `400 Bad Request` if `query` is missing/blank.
 

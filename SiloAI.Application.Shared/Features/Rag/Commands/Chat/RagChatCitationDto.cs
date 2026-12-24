@@ -9,7 +9,7 @@ public class RagChatCitationDto
     public int ChunkIndex { get; set; }
     public double Similarity { get; set; }
 
-    /// <summary>0–10 relevance given by the reranking model; null when the results were not reranked.</summary>
+    /// <summary>0–1 relevance given by the reranking model; null when the results were not reranked.</summary>
     public double? RerankScore { get; set; }
     public string Snippet { get; set; }
 }

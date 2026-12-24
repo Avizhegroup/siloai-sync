@@ -42,12 +42,18 @@ public class RagOptions
 
     /// <summary>
     /// How many of the best (vector + keyword) candidates are sent to the reranking model (never fewer
-    /// than the requested topK). More candidates find better answers but cost more tokens per search.
+    /// than the requested topK). More candidates can increase provider usage and cost.
     /// </summary>
     public int RerankCandidates { get; set; } = 30;
 
     /// <summary>Longest passage sent to the reranking model (characters); longer passages are cut.</summary>
     public int RerankMaxPassageChars { get; set; } = 1000;
+
+    /// <summary>Full HTTPS rerank URL; when omitted, OpenAI:Endpoint plus /rerank is used.</summary>
+    public string? RerankEndpoint { get; set; }
+
+    /// <summary>Optional provider key override; configure through secrets or environment variables.</summary>
+    public string? RerankApiKey { get; set; }
 }
 
 /// <summary>

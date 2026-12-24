@@ -16,8 +16,8 @@ using Xunit;
 namespace SiloAI.Tests;
 
 /// <summary>
-/// Reranking of RAG search results by a model of the "Reranking" kind. The rules (prompt, parsing,
-/// ordering) are pure; the service around them (settings, fallbacks, billing) is tested with fakes for
+/// Reranking of RAG search results by a model of the "Reranking" kind. The service
+/// (settings, fallbacks, billing) is tested with fakes for
 /// the model call, the ledger and the pricing engine, so no database or model is needed.
 /// </summary>
 public class RerankTests
@@ -165,17 +165,22 @@ public class RerankTests
     private sealed class FakeInvoker(string answer, Exception? failure = null) : IRerankInvoker
     {
         public int Calls { get; private set; }
-        public string? LastMessage { get; private set; }
+        public string? LastQuery { get; private set; }
+        public IReadOnlyList<string>? LastDocuments { get; private set; }
+        public int LastTopK { get; private set; }
         public string? LastModel { get; private set; }
+        public long? InputTokens { get; set; } = 1200;
 
-        public Task<RerankInvocation> InvokeAsync(ResolvedAiModel model, string instructions, string userMessage, CancellationToken ct)
+        public Task<RerankInvocation> InvokeAsync(ResolvedAiModel model, string query, IReadOnlyList<string> documents, int topK, CancellationToken ct)
         {
             Calls++;
-            LastMessage = userMessage;
+            LastQuery = query;
+            LastDocuments = documents;
+            LastTopK = topK;
             LastModel = model.Identifier;
 
             return failure is null
-                ? Task.FromResult(new RerankInvocation(answer, 1200, 200, 80))
+                ? Task.FromResult(new RerankInvocation(answer, InputTokens, 200, 80))
                 : throw failure;
         }
     }
@@ -233,8 +238,9 @@ public class RerankTests
         LlmRagRerankService Service, FakeInvoker Invoker, FakePricing Pricing, FakeLedger Ledger, FakeResolver Resolver);
 
     private static Rig MakeRig(
-        string answer = """{"scores":[{"id":1,"score":2},{"id":2,"score":9},{"id":3,"score":5}]}""",
-        ResolvedAiModel? model = null, bool configured = true, int? customer = 5, Exception? failure = null, RagOptions? options = null)
+        string answer = """{"results":[{"index":1,"relevance_score":0.9},{"index":2,"relevance_score":0.5}]}""",
+        ResolvedAiModel? model = null, bool configured = true, int? customer = 5, Exception? failure = null, RagOptions? options = null,
+        IRerankInvoker? nativeInvoker = null)
     {
         var resolver = new FakeResolver(configured ? model ?? RerankModel() : null);
         var invoker = new FakeInvoker(answer, failure);
@@ -242,7 +248,7 @@ public class RerankTests
         var ledger = new FakeLedger();
 
         var service = new LlmRagRerankService(
-            resolver, invoker, pricing, ledger, new Caller(customer),
+            resolver, nativeInvoker ?? invoker, pricing, ledger, new Caller(customer),
             Options.Create(options ?? new RagOptions()),
             NullLogger<LlmRagRerankService>.Instance);
 
@@ -250,6 +256,37 @@ public class RerankTests
     }
 
     private static readonly IReadOnlyList<string> Passages = ["alpha", "beta", "gamma"];
+
+    private sealed class NativeResponseHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"results":[{"index":1,"relevance_score":0.91},{"index":0,"relevance_score":0.12}],"meta":{"billed_units":{"input_tokens":42}}}""")
+            });
+    }
+
+    [Fact]
+    public async Task Native_provider_results_flow_through_service_to_chat_citations()
+    {
+        var invoker = new HttpRerankInvoker(new HttpClient(new NativeResponseHandler()),
+            Options.Create(new OpenAIOptions { Endpoint = "https://example.test/v1", ApiKey = "test-key" }),
+            Options.Create(new RagOptions()));
+        var rig = MakeRig(nativeInvoker: invoker);
+        var result = await rig.Service.RerankAsync("question", ["first", "second"], 2, default);
+        Assert.NotNull(result);
+        var hits = new[]
+        {
+            new RagSearchHit(Guid.NewGuid(), Guid.NewGuid(), "first", null, 0, "first", 0.1, 0.9),
+            new RagSearchHit(Guid.NewGuid(), Guid.NewGuid(), "second", null, 1, "second", 0.3, 0.7)
+        };
+        var selected = result.Select(item => hits[item.Index] with { RerankScore = item.Score }).ToList();
+        var citations = RagChatSendHandler.BuildCitations(selected, false);
+
+        Assert.Equal(new[] { "second", "first" }, citations.Select(c => c.FileName));
+        Assert.Equal(new double?[] { 0.91, 0.12 }, citations.Select(c => c.RerankScore));
+        Assert.Equal(42, Assert.Single(rig.Ledger.Charges).Usage.InputTokens);
+    }
 
     [Fact]
     public async Task A_configured_model_reorders_the_passages_and_the_call_is_billed_once()
@@ -260,8 +297,10 @@ public class RerankTests
 
         Assert.NotNull(result);
         Assert.Equal(new[] { 1, 2 }, result!.Select(item => item.Index).ToArray());
-        Assert.Equal(9d, result[0].Score);
-        Assert.Contains("[2] beta", rig.Invoker.LastMessage);
+        Assert.Equal(0.9d, result[0].Score);
+        Assert.Equal("question", rig.Invoker.LastQuery);
+        Assert.Equal(Passages, rig.Invoker.LastDocuments);
+        Assert.Equal(2, rig.Invoker.LastTopK);
         Assert.Equal("openai/gpt-4.1-mini", rig.Invoker.LastModel);
 
         Assert.Equal(UsageFeature.Reranking, rig.Pricing.LastFeature);
@@ -388,6 +427,28 @@ public class RerankTests
     }
 
     [Fact]
+    public async Task Missing_token_usage_is_not_billed_as_zero()
+    {
+        var rig = MakeRig();
+        rig.Invoker.InputTokens = null;
+
+        var result = await rig.Service.RerankAsync("q", Passages, 2, default);
+
+        Assert.NotNull(result);
+        Assert.Null(rig.Pricing.LastUsage);
+        Assert.Empty(rig.Ledger.Charges);
+    }
+
+    [Fact]
+    public async Task A_provider_timeout_keeps_the_original_order()
+    {
+        var rig = MakeRig(failure: new TaskCanceledException("timeout"));
+
+        Assert.Null(await rig.Service.RerankAsync("q", Passages, 2, default));
+        Assert.Empty(rig.Ledger.Charges);
+    }
+
+    [Fact]
     public async Task A_billing_problem_does_not_take_the_results_away()
     {
         var rig = MakeRig();
@@ -403,8 +464,10 @@ public class RerankTests
     public async Task Cancellation_is_not_swallowed()
     {
         var rig = MakeRig(failure: new OperationCanceledException());
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
 
-        await Assert.ThrowsAsync<OperationCanceledException>(() => rig.Service.RerankAsync("q", Passages, 2, default));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => rig.Service.RerankAsync("q", Passages, 2, cts.Token));
     }
 
     [Fact]
@@ -414,7 +477,7 @@ public class RerankTests
 
         await rig.Service.RerankAsync("q", ["abcdefghij", "klmnopqrst"], 2, default);
 
-        Assert.Contains("[1] abcde…", rig.Invoker.LastMessage);
+        Assert.Equal(new[] { "abcde…", "klmno…" }, rig.Invoker.LastDocuments);
     }
 
     // ---------- optional resolution ----------
@@ -595,18 +658,13 @@ public class RerankTests
     }
 
     [Fact]
-    public void The_reranker_uses_the_agent_framework_over_the_openai_sdk_and_is_registered()
+    public void The_native_reranker_is_registered()
     {
-        var invoker = Read("SiloAI.Agent", "Rag", "RerankInvoker.cs");
         var di = Read("SiloAI.Agent", "Rag", "RagServiceCollectionExtensions.cs");
 
-        if (invoker is null || di is null) return;
-
-        Assert.Contains("ChatClientAgent", invoker);
-        Assert.Contains("ChatClient(", invoker);
-        Assert.Contains("AsIChatClient()", invoker);
+        Assert.NotNull(di);
         Assert.Contains("IRagRerankService, LlmRagRerankService", di);
-        Assert.Contains("IRerankInvoker, MafRerankInvoker", di);
+        Assert.Contains("IRerankInvoker, HttpRerankInvoker", di);
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-using SiloAI.Application.Shared.Contracts.Rag;
+﻿using SiloAI.Application.Shared.Contracts.Rag;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -6,9 +6,8 @@ using System.Text.Json;
 namespace SiloAI.Application.Shared.Features;
 
 /// <summary>
-/// Pure rules of LLM reranking (no I/O), so every branch is unit tested: the prompt that is sent to the
-/// reranking model, the tolerant parsing of its answer, and the final ordering. The model call itself
-/// and the billing live in <c>LlmRagRerankService</c>.
+/// Shared candidate-pool and text-truncation rules, plus legacy chat-based reranking helpers.
+/// The native rerank service uses the pool and truncation rules, not the legacy prompt or parser.
 /// </summary>
 public static class RerankRules
 {

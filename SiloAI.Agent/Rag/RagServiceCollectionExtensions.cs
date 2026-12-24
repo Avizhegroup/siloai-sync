@@ -24,6 +24,8 @@ public static class RagServiceCollectionExtensions
             o.RerankEnabled = ParseBool(ragSection[nameof(RagOptions.RerankEnabled)], o.RerankEnabled);
             o.RerankCandidates = ParseInt(ragSection[nameof(RagOptions.RerankCandidates)], o.RerankCandidates);
             o.RerankMaxPassageChars = ParseInt(ragSection[nameof(RagOptions.RerankMaxPassageChars)], o.RerankMaxPassageChars);
+            o.RerankEndpoint = ragSection[nameof(RagOptions.RerankEndpoint)];
+            o.RerankApiKey = ragSection[nameof(RagOptions.RerankApiKey)];
             var exts = ragSection.GetSection(nameof(RagOptions.SupportedExtensions))
                 .GetChildren()
                 .Select(c => c.Value)
@@ -53,7 +55,7 @@ public static class RagServiceCollectionExtensions
 
         services.AddScoped<IRagIndexingService, RagIndexingService>();
 
-        services.AddScoped<IRerankInvoker, MafRerankInvoker>();
+        services.AddHttpClient<IRerankInvoker, HttpRerankInvoker>();
 
         services.AddScoped<IRagRerankService, LlmRagRerankService>();
 

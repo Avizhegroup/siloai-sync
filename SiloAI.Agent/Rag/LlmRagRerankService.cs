@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SiloAI.Application.Shared.Contracts.AiModels;
 using SiloAI.Application.Shared.Contracts.Customers;
@@ -11,9 +12,8 @@ namespace SiloAI.Agent.Rag;
 
 /// <summary>
 /// Reranks the candidate passages of a RAG search with the model assigned to
-/// <see cref="UsageFeature.Reranking"/>: the model scores every passage 0–10 against the question
-/// (<see cref="RerankRules"/>), the passages are reordered by score and the call is billed to the calling
-/// customer through the ledger. Reranking is an optional refinement and never makes a search fail:
+/// <see cref="UsageFeature.Reranking"/> using the native rerank API. Reported token usage is billed
+/// to the calling customer. Reranking is an optional refinement and never makes a search fail:
 /// when it is switched off, unassigned, unaffordable or the model errs, <c>null</c> is returned and the
 /// search keeps its vector + keyword order. See docs/Reranking.md.
 /// </summary>
@@ -66,28 +66,60 @@ public sealed class LlmRagRerankService(
         try
         {
             invocation = await invoker.InvokeAsync(
-                model,
-                RerankRules.SystemInstructions,
-                RerankRules.BuildUserMessage(query, passages, options.RerankMaxPassageChars),
-                cancellationToken);
+                model, RerankRules.Truncate(query, RerankRules.MaxQueryChars),
+                passages.Select(p => RerankRules.Truncate(p, options.RerankMaxPassageChars)).ToList(),
+                Math.Min(topK, passages.Count), cancellationToken);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Reranking model '{Model}' failed; keeping the original order.", model.Identifier);
 
             return null;
         }
 
-        // The model was called, so it is billed whatever its answer looks like.
         if (customerId is { } customer)
-            await TryBillAsync(customer, model, invocation, cancellationToken);
+        {
+            if (invocation.InputTokens is null)
+                logger.LogError("Reranking model '{Model}' returned no billable token usage or uses search-unit billing for customer {CustomerId}; the call could not be billed. Reconcile provider charges manually.", model.Identifier, customer);
+            else
+                await TryBillAsync(customer, model, invocation, cancellationToken);
+        }
 
-        var ordered = RerankRules.Order(RerankRules.ParseScores(invocation.Text, passages.Count), topK);
-
+        var ordered = ParseResults(invocation.Text, passages.Count, Math.Min(topK, passages.Count));
         if (ordered is null)
-            logger.LogWarning("Reranking model '{Model}' returned no usable scores; keeping the original order.", model.Identifier);
+            logger.LogWarning("Reranking model '{Model}' returned invalid or incomplete results; keeping the original order.", model.Identifier);
 
         return ordered;
+    }
+
+    internal static IReadOnlyList<RerankedItem>? ParseResults(string text, int passageCount, int expectedCount)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(text);
+            if (json.RootElement.ValueKind != JsonValueKind.Object ||
+                !json.RootElement.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array ||
+                expectedCount <= 0 || results.GetArrayLength() != expectedCount)
+                return null;
+
+            var items = new List<RerankedItem>(expectedCount);
+            var indices = new HashSet<int>();
+            foreach (var item in results.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object ||
+                    !item.TryGetProperty("index", out var indexValue) || indexValue.ValueKind != JsonValueKind.Number || !indexValue.TryGetInt32(out var index) ||
+                    index < 0 || index >= passageCount || !indices.Add(index) ||
+                    !item.TryGetProperty("relevance_score", out var scoreValue) || scoreValue.ValueKind != JsonValueKind.Number ||
+                    !scoreValue.TryGetDouble(out var score) || !double.IsFinite(score) || score < 0 || score > 1)
+                    return null;
+                items.Add(new RerankedItem(index, score));
+            }
+            return items.OrderByDescending(item => item.Score).ThenBy(item => item.Index).ToList();
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -115,7 +147,7 @@ public sealed class LlmRagRerankService(
         {
             var charge = await pricingEngine.CalculateAsync(
                 customerId,
-                new TokenUsageInput(usage.InputTokens, usage.CachedInputTokens, usage.OutputTokens),
+                new TokenUsageInput(usage.InputTokens!.Value, usage.CachedInputTokens, usage.OutputTokens),
                 UsageFeature.Reranking,
                 model.AiModelId,
                 cancellationToken);
@@ -126,7 +158,7 @@ public sealed class LlmRagRerankService(
                 CustomerId = customerId,
                 Feature = UsageFeature.Reranking,
                 Model = model.Identifier,
-                InputTokens = ToInt(usage.InputTokens),
+                InputTokens = ToInt(usage.InputTokens!.Value),
                 CachedTokens = ToInt(usage.CachedInputTokens),
                 OutputTokens = ToInt(usage.OutputTokens),
                 CostUsd = charge.CostUsd,

@@ -228,11 +228,10 @@ related account.
 **Search** (`RagSearchService`): embed the question, cosine similarity (`VECTOR_DISTANCE`) over chunks
 filtered by `DataScope.SearchableChunks()` and optionally `docType` / `key`, top-K (default 5, 1–20),
 blended with a keyword score (hybrid). **Optional rerank stage:** when a model of kind `Reranking` is
-assigned to `UsageFeature.Reranking`, the best candidates go to `IRagRerankService` (`LlmRagRerankService`,
-an MAF `ChatClientAgent` over the OpenAI SDK) which scores each passage 0–10 against the question; the hits
-are reordered by that score and carry `RerankScore`. It never fails a search (any problem → the normal
-order), is billed per call to the calling customer (`rerank:{id}` idempotency key), and is off until a model
-is assigned. See `docs/Reranking.md`.
+assigned to `UsageFeature.Reranking`, the best candidates go to the native rerank HTTP endpoint through
+`IRagRerankService`. The returned scores are 0–1 and the hits carry `RerankScore`. Failure retains the
+hybrid order. Token-reported calls are billed; missing token usage or search-unit billing requires manual
+reconciliation. See `docs/Reranking.md`.
 
 **Chat** (`ChatAgentService`, Microsoft Agents SDK `AIAgent`): system prompt = base text + applicable
 instructions (`ApplicableInstructions` + selection) → retrieved chunks merged into an augmented user

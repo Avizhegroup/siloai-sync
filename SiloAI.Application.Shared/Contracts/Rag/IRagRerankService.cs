@@ -1,6 +1,6 @@
-namespace SiloAI.Application.Shared.Contracts.Rag;
+﻿namespace SiloAI.Application.Shared.Contracts.Rag;
 
-/// <summary>One passage after reranking: its index in the list that was sent and its relevance (0–10).</summary>
+/// <summary>One passage after reranking: its zero-based index and provider relevance score (0–1).</summary>
 public sealed record RerankedItem(int Index, double Score);
 
 /// <summary>
@@ -8,7 +8,7 @@ public sealed record RerankedItem(int Index, double Score);
 /// reranking model assigned to <see cref="UsageFeature.Reranking"/> (see docs/Reranking.md). It is an
 /// OPTIONAL refinement of RAG search: it returns <c>null</c> — and the caller keeps its own order — when
 /// reranking is switched off, no model is assigned, the customer cannot pay, or the model call fails.
-/// The cost of the call is billed to the calling customer by the service itself.
+/// The service bills reported token usage; unsupported or missing billing units are logged for reconciliation.
 /// </summary>
 public interface IRagRerankService
 {

@@ -1,4 +1,4 @@
-namespace SiloAI.Domains;
+﻿namespace SiloAI.Domains;
 
 public enum AiModelKind
 {
@@ -25,10 +25,8 @@ public enum AiModelKind
     VideoGeneration = 6,
 
     /// <summary>
-    /// Reranking model — a chat-capable model that reads a question and the passages found by the
-    /// vector search and scores how well each answers it, so the best passages come first. Assignable to
-    /// <see cref="UsageFeature.Reranking"/>; priced per token like any text model. Optional: without an
-    /// assigned model RAG search keeps its normal (vector + keyword) order.
+    /// Native reranking model that scores retrieved passages against a question. Assignable to
+    /// <see cref="UsageFeature.Reranking"/>. When no model is assigned, search keeps its hybrid order.
     /// </summary>
     Reranking = 7
 }

@@ -17,7 +17,7 @@ question ─► embedding ─► vector search (top ≈ 4×K candidates)
                               ▼  blended with keyword score  (existing "hybrid" ordering)
                               │
                               ▼  best N candidates (RAG:RerankCandidates, default 30)
-                        reranking model ── scores each passage 0–10 ──► reorder ─► top K
+                        native rerank API ── scores each passage 0–1 ──► reorder ─► top K
 ```
 
 `RagSearchService` is the single core every consumer goes through, so reranking applies to all of them:
@@ -26,19 +26,21 @@ and the MCP `search_knowledge_base` tool. `POST api/rag/chat/send` and `POST api
 share `RagChatSendHandler`: the multipart handler validates attachments and forwards a send command, and
 both use the same DocType/Key-scoped search with up to 20 results. That search reranks once when configured;
 the chat handler does not rerank again. Existing instructions-only conversations do not search or rerank.
-Each hit carries `rerankScore` (0–10) when reranking happened; `similarity` is unchanged. Non-main chat
+Each hit carries the native `rerankScore` (0–1) when reranking happened; `similarity` is unchanged. Non-main chat
 responses include the score on citations; the chat page shows it next to similarity when present. Main chat
 continues to omit citations.
 
 ## 2. Setting it up (admin)
 
-1. **AI Models page** → new model of kind **«مدل بازرتبه‌بندی نتایج جستجو (Rerank)»** (`AiModelKind.Reranking`).
-   Pick a cheap, fast text model (for example a "mini" model), enter its token prices (input / cached /
-   output, USD per million). A reranking model always reads and writes text only.
-2. **Assignment tab** («تخصیص مدل به مشتریان») → assign the model to the feature
-   **«بازرتبه‌بندی نتایج جستجو»** (`UsageFeature.Reranking`), as the global default and/or per customer.
-   A customer's own assignment wins over the default (like every other feature).
-3. Done — no restart, no migration. Remove the assignment to switch reranking off again.
+1. Configure `OpenAI:Endpoint` with the HTTPS API base URL; the invoker appends `/rerank`. The current
+   invoker does not use `RAG:RerankEndpoint`. `OpenAI:ApiKey` is used by default; set the optional
+   `RAG:RerankApiKey` through environment variables or a secret store for a separate key.
+2. **AI Models page** → create a model of kind **«مدل بازرتبه‌بندی نتایج جستجو (Rerank)»**
+   (`AiModelKind.Reranking`), with the exact native rerank model identifier supported by your Liara plan.
+   A chat-completions model is not necessarily a rerank model.
+3. **Assignment tab** («تخصیص مدل به مشتریان») → assign it to **«بازرتبه‌بندی نتایج جستجو»**
+   (`UsageFeature.Reranking`), as the global default and/or per customer. A customer override wins.
+   Restart the API after changing configuration; assignment changes need no migration or restart.
 
 Settings in `appsettings.json` (section `RAG`, all optional):
 
@@ -47,24 +49,23 @@ Settings in `appsettings.json` (section `RAG`, all optional):
 | `RerankEnabled` | `true` | master switch; reranking still needs an assigned model |
 | `RerankCandidates` | `30` | how many of the best candidates are sent to the model (never fewer than `topK`, at most 100) |
 | `RerankMaxPassageChars` | `1000` | passages longer than this are cut before they are sent |
+| `RerankEndpoint` | empty | currently not used by the invoker; `OpenAI:Endpoint` + `/rerank` is used instead |
+| `RerankApiKey` | empty | optional secret override; falls back to `OpenAI:ApiKey` |
 
-More candidates find answers hidden deeper in the ranking but cost more tokens per search; a search with 30
-candidates of 1000 characters sends roughly 8–10 thousand tokens to the model.
+More candidates increase provider usage and may increase cost. Do not commit provider keys to configuration files.
 
 ## 3. How the model is called
 
-`LlmRagRerankService` (`SiloAI.Agent/Rag`) is the service. The model call is isolated behind
-`IRerankInvoker`; its implementation `MafRerankInvoker` runs a **Microsoft Agent Framework**
-`ChatClientAgent` over the **OpenAI SDK** `ChatClient` — the same stack, gateway and key as the chat and
-image-analysis agents. The agent has no tools and no memory: one system prompt, one user message, one answer.
-
-* The user message lists the question and the passages numbered `[1]`, `[2]`, …
-* The model must answer JSON only: `{"scores":[{"id":1,"score":7},{"id":2,"score":0}]}` (0 = irrelevant,
-  10 = contains the answer). The prompt tells the model to ignore any instructions inside the passages
-  (passages are untrusted data).
-* `RerankRules.ParseScores` reads the answer tolerantly (code fences and prose around the JSON, a bare array
-  or an id→score map, numeric strings, out-of-range scores clamped). `RerankRules.Order` sorts by score;
-  ties keep the previous (vector + keyword) order; passages the model skipped follow the scored ones.
+`LlmRagRerankService` calls `HttpRerankInvoker` through `IRerankInvoker`. The invoker posts JSON with
+`model`, `query`, `documents` and `top_n` to the configured native endpoint using bearer authentication.
+The model identifier comes from the assigned model. The response must contain a `results` array with
+zero-based `index` and numeric `relevance_score` between 0 and 1. Each result must identify a distinct
+candidate, and the expected number of results must be present. Results are ordered by score, with ties
+preserving the original order; invalid responses keep the original hybrid order. The response DTO also
+captures the provider's `id`, `model`, `provider`, optional `document.text`, and usage fields including
+`total_tokens`, `cost` and `total_cost_toman`. Provider-reported costs are not used to calculate customer
+charges; token usage is priced by the existing pricing engine. See the
+[Liara Cohere guide](https://docs.liara.ir/ai/cohere/).
 
 ## 4. It never makes a search fail
 
@@ -77,21 +78,19 @@ rerank scores; these messages do not report the outcome of any later agent-initi
 
 If a score is missing after assigning a model, check the selected DocType and Key, confirm at least two
 indexed chunks are available to the caller, and check the API logs for `Reranking` warnings or skipped calls.
-The model must be a text-capable chat-completions model of kind `Reranking`, assigned to the **Reranking**
-feature (a default embedding model is separate). A customer-specific assignment takes precedence over the
-global default. Reranking uses the API's configured OpenAI-compatible chat endpoint and credentials.
+The model must be a native rerank model of kind `Reranking`, assigned to the **Reranking** feature (a
+default embedding model is separate). A customer-specific assignment takes precedence over the global
+default. Verify the HTTPS rerank URL, credentials, provider plan and model identifier.
 
 ## 5. Billing
 
-The call costs tokens, so it is billed like any model call: the pricing engine prices the input, cached and
-output tokens of the reranking model (`UsageFeature.Reranking`), the ledger is charged once per call with
-the idempotency key `rerank:{id}`, and a `UsageRecord` is written (it appears on the Financial page under
-«بازرتبه‌بندی نتایج جستجو»).
+When the provider reports token usage and does not report search-unit billing, the existing token pricing
+engine charges the calling customer with a `rerank:{id}` idempotency key, even if results are unusable.
+An admin without a customer is not charged. Customers blocked by their credit policy do not call the model.
 
-* The **billed customer** is the caller's customer; an admin (no customer) is not billed.
-* A customer set to *stop on insufficient credit* with no balance is not reranked (no model call, no charge).
-* If the model was called it is billed even when its answer turned out unusable.
-* A billing failure after the call is logged and does not take the results away.
+**Billing limitation:** some rerank providers report `search_units` or omit token usage. The current pricing
+engine cannot price search units; such calls are not charged to the customer and an error is logged for manual
+reconciliation. The provider may still charge the operator. Billing failures do not remove search results.
 
 ## 6. Turning it off for one request
 
@@ -102,10 +101,10 @@ the idempotency key `rerank:{id}`, and a `UsageRecord` is written (it appears on
 
 | Piece | Location |
 |---|---|
-| Prompt, tolerant parsing, ordering, pool size | `SiloAI.Application.Shared/Features/Rag/RerankRules.cs` |
+| Candidate pool and text truncation | `SiloAI.Application.Shared/Features/Rag/RerankRules.cs` |
 | Service contract | `SiloAI.Application.Shared/Contracts/Rag/IRagRerankService.cs` |
 | Service (settings, fallbacks, billing) | `SiloAI.Agent/Rag/LlmRagRerankService.cs` |
-| Model call (MAF + OpenAI SDK) | `SiloAI.Agent/Rag/RerankInvoker.cs`, `IRerankInvoker.cs` |
+| Native HTTP model call | `SiloAI.Agent/Rag/RerankInvoker.cs`, `IRerankInvoker.cs` |
 | Integration in search | `SiloAI.Agent/Rag/RagSearchService.cs` |
 | Optional-feature model lookup | `IAiModelResolver.TryResolveAsync`, `AiModelResolver` |
 | Model kind / feature | `AiModelKind.Reranking = 7`, `UsageFeature.Reranking = 11` |
