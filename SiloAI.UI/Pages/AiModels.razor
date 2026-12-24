@@ -70,6 +70,10 @@
                                 {
                                     <span class="small text-muted">@VideoSummary(m)</span>
                                 }
+                                else if (m.Kind == AiModelKind.Reranking)
+                                {
+                                    <span class="small text-muted">مدل اختصاصی بازرتبه‌بندی نتایج جستجوی RAG</span>
+                                }
                                 else
                                 {
                                     <span class="small text-muted">—</span>
@@ -186,6 +190,16 @@
                             <TelerikTextArea @bind-Value="_form.Voices" Rows="2" MaxLength="@AiModelVoices.MaxLength" Class="w-100" />
                             <div class="form-text">نام صداها را با ویرگول جدا کنید؛ اولین مورد پیش‌فرض است. هر مدل صدای‌های خودش را دارد، فقط صداهایی که این مدل پشتیبانی می‌کند را وارد کنید (مثال: alloy, nova).</div>
                         </div>
+                    </div>
+                }
+                else if (_form.Kind == AiModelKind.Reranking)
+                {
+                    <div class="alert alert-info mt-3 mb-0" role="note">
+                        <i class="bi bi-info-circle me-2"></i>
+                        مدل بازرتبه‌بندی، پس از جستجوی برداری، بهترین بخش‌های یافت‌شده را همراه با پرسش می‌خواند و به هر بخش از ۰ تا ۱ امتیاز می‌دهد
+                        تا مرتبط‌ترین بخش‌ها اول بیایند. شناسه یک مدل اختصاصی Rerank پشتیبانی‌شده توسط ارائه‌دهنده را وارد کنید؛
+                        سپس در تب «تخصیص مدل به مشتریان» (مدل پیش‌فرض یا اختصاصی هر مشتری) آن را به قابلیت «بازرتبه‌بندی نتایج جستجو» اختصاص دهید.
+                        تا وقتی مدلی اختصاص داده نشود، جستجو مثل قبل (برداری + کلمه‌ای) کار می‌کند.
                     </div>
                 }
                 else if (_form.Kind == AiModelKind.VideoGeneration)

@@ -1,4 +1,4 @@
-using SiloAI.Application.Shared.Contracts.AiModels;
+﻿using SiloAI.Application.Shared.Contracts.AiModels;
 
 namespace SiloAI.Application.Api.Services;
 
@@ -6,14 +6,17 @@ namespace SiloAI.Application.Api.Services;
 public class AiModelResolver(AiApiContext dbContext) : IAiModelResolver
 {
     public async Task<ResolvedAiModel> ResolveAsync(int? customerId, UsageFeature feature, CancellationToken cancellationToken)
+        => await TryResolveAsync(customerId, feature, cancellationToken)
+           ?? throw new InvalidOperationException(
+               $"No AI model is configured for feature '{feature}' (no per-customer assignment and no " +
+               "global default). Configure one on the AI Models admin page before this feature can be used.");
+
+    public async Task<ResolvedAiModel?> TryResolveAsync(int? customerId, UsageFeature feature, CancellationToken cancellationToken)
     {
         // 1) The customer's own override, if any.
         if (customerId is { } id)
         {
-            var customerModel = await dbContext.CustomerModelAssignments
-                .AsNoTracking()
-                .Where(a => a.CustomerId == id && a.Feature == feature)
-                .Select(a => a.AiModel)
+            var customerModel = await AssignedModels(dbContext.CustomerModelAssignments.AsNoTracking(), id, feature)
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (customerModel is not null)
@@ -21,19 +24,16 @@ public class AiModelResolver(AiApiContext dbContext) : IAiModelResolver
         }
 
         // 2) The global default (CustomerId == null) for this feature.
-        var defaultModel = await dbContext.CustomerModelAssignments
-            .AsNoTracking()
-            .Where(a => a.Feature == feature)
-            .Select(a => a.AiModel)
+        var defaultModel = await AssignedModels(dbContext.CustomerModelAssignments.AsNoTracking(), null, feature)
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (defaultModel is not null)
-            return ToResolved(defaultModel);
-
-        throw new InvalidOperationException(
-            $"No AI model is configured for feature '{feature}' (no per-customer assignment and no " +
-            "global default). Configure one on the AI Models admin page before this feature can be used.");
+        return defaultModel is not null ? ToResolved(defaultModel) : null;
     }
+
+    internal static IQueryable<AiModel> AssignedModels(
+        IQueryable<CustomerModelAssignment> assignments, int? customerId, UsageFeature feature)
+        => assignments.Where(a => a.CustomerId == customerId && a.Feature == feature)
+            .Select(a => a.AiModel);
 
     public async Task<ResolvedAiModel> GetDefaultRagModelAsync(CancellationToken cancellationToken)
     {

@@ -165,6 +165,19 @@
                                 </div>
                             }
 
+                            @if (!msg.IsUser && msg.Citations is { Count: 0 })
+                            {
+                                <div class="small text-muted mt-2" role="status">
+                                    در جستجوی اولیه منبعی در پاسخ برنگشت. نوع سند، کلید و اسناد ایندکس‌شده را بررسی کنید.
+                                </div>
+                            }
+                            else if (!msg.IsUser && msg.Citations is { Count: > 0 } && msg.Citations.All(c => c.RerankScore is null))
+                            {
+                                <div class="small text-muted mt-2" role="status">
+                                    امتیاز بازرتبه‌بندی برای منابع جستجوی اولیه در دسترس نیست؛ تنظیم مدل، تعداد قطعات و گزارش سرور را بررسی کنید.
+                                </div>
+                            }
+
                             @if (!msg.IsUser && msg.Citations is { Count: > 0 })
                             {
                                 <div class="chat-citations">
@@ -203,6 +216,13 @@
                                                            <i class="bi bi-bullseye me-1"></i>
                                                            <span class="mono">@c.Similarity.ToString("F3")</span>
                                                         </span>
+                                                        @if (c.RerankScore is { } rerankScore)
+                                                        {
+                                                            <span class="chat-citation-score" title="امتیاز مدل بازرتبه‌بندی (۰ تا ۱)">
+                                                                <i class="bi bi-stars me-1"></i>
+                                                                <span class="mono">@rerankScore.ToString("0.000")</span>
+                                                            </span>
+                                                        }
                                                     </div>
                                                     <div class="chat-citation-snippet">
                                                         @c.Snippet

@@ -33,6 +33,27 @@ public class RagOptions
     /// keyword signal more to work with; this is the standard retrieve-then-rerank pattern.
     /// </summary>
     public int HybridCandidateMultiplier { get; set; } = 4;
+
+    /// <summary>
+    /// Master switch of model-based reranking. Reranking still needs a model of the "Reranking" kind assigned
+    /// to the "Reranking" feature on the AI Models page; without one search keeps its normal order.
+    /// </summary>
+    public bool RerankEnabled { get; set; } = true;
+
+    /// <summary>
+    /// How many of the best (vector + keyword) candidates are sent to the reranking model (never fewer
+    /// than the requested topK). More candidates can increase provider usage and cost.
+    /// </summary>
+    public int RerankCandidates { get; set; } = 30;
+
+    /// <summary>Longest passage sent to the reranking model (characters); longer passages are cut.</summary>
+    public int RerankMaxPassageChars { get; set; } = 1000;
+
+    /// <summary>Full HTTPS rerank URL; when omitted, OpenAI:Endpoint plus /rerank is used.</summary>
+    public string? RerankEndpoint { get; set; }
+
+    /// <summary>Optional provider key override; configure through secrets or environment variables.</summary>
+    public string? RerankApiKey { get; set; }
 }
 
 /// <summary>

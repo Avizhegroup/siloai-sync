@@ -210,7 +210,7 @@ Re-skinned to tint/solid-text pairs matching the badge system (`alert-success` â
 `.secret-box` (replaces `.customer-api-key`): `--font-mono`, `--fs-sm`, `--silo-surface` bg, 1px `--silo-border`, `--radius-sm`, padding `--space-2`, `word-break: break-all`, `user-select: all`, always `dir="ltr"`.
 
 ### 3.10 Chat (`.chat-row`, `.chat-bubble`, `.chat-citation`)
-Bot bubble: surface + border. User bubble: `--silo-accent-tint` background. Citation badge: solid `--silo-ink` chip with the citation index in `--font-mono`. Similarity score and chunk index render in `--font-mono`, `--silo-text-faint`.
+Bot bubble: surface + border. User bubble: `--silo-accent-tint` background. Citation badge: solid `--silo-ink` chip with the citation index in `--font-mono`. Similarity score, optional rerank score and chunk index render in `--font-mono`, `--silo-text-faint`. The rerank score is shown only when available; the chat page shows a muted hint when initial sources or their rerank scores are unavailable. Main chat omits citations.
 
 **Full anatomy**
 

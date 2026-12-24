@@ -11,6 +11,10 @@ The library is consumed by the Blazor UI module (`Silo.Modules.Ai`) and the API 
 - An **OCR service** that reads Iranian national cards and vehicle licence plates from images.
 - **Session-aware multi-turn conversations** that can be persisted to and restored from the database.
 
+RAG chat's JSON and multipart send endpoints share the same scoped search. It optionally reranks the
+initial results and any agent-initiated searches when a reranking model is configured; it does not
+rerank instructions-only chat. See [Reranking](../docs/Reranking.md) for settings and billing.
+
 ---
 
 ## Project Structure

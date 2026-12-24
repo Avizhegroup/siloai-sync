@@ -19,5 +19,6 @@ public enum UsageFeature
     SpeechToText = 7,
     TextToSpeech = 8,
     Embedding = 9,
-    VideoGeneration = 10
+    VideoGeneration = 10,
+    Reranking = 11
 }

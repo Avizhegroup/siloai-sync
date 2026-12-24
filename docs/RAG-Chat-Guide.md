@@ -54,6 +54,10 @@ deletes the old chunks/embeddings first and re-runs the same pipeline.
      optionally filtered by `docType` and/or `key`, returning the top `K` most similar chunks
      (`topK`, default 5, clamped between 1 and 20). Only chunks of the caller's **workspace** are
      searched (plus the caller related account's own), see section 7.
+   - When the platform has a **reranking model** assigned (AI Models page → feature «بازرتبه‌بندی نتایج
+     جستجو»), the best candidates are then reordered by how well they answer the question and the top `K`
+     of that order are kept; each citation then also carries `rerankScore`. Without one, nothing changes.
+     See `docs/Reranking.md`.
 3. **Load active instructions.** Any active `RagInstruction` records matching the requested
    `docType` that apply to the caller (the workspace-wide instructions of its workspace plus the
    ones limited to its customer, see section 7) are appended to the system prompt, letting you
@@ -237,6 +241,7 @@ Citation object (`RagChatCitationDto`):
 | `category`    | string?| Document category, if set.                      |
 | `chunkIndex`  | int    | Position of the chunk within the document.      |
 | `similarity`  | double | Cosine similarity score (`1 - distance`), higher is more relevant. |
+| `rerankScore` | double?| 0–1 relevance given by the reranking model; `null` when the results were not reranked. |
 | `snippet`     | string | Truncated excerpt of the chunk content (max 280 chars). |
 
 Token usage object (`ChatTokenUsageDto`):
@@ -476,8 +481,9 @@ chat pipeline would retrieve.
 | `topK`    | int     | no       | `10`    | Number of results to return.                     |
 | `docType` | enum?   | no       | `null`  | Optional filter by document type.                |
 | `key`     | string? | no       | `null`  | Optional filter by partition/tenant key.         |
+| `rerank`  | bool?   | no       | `null`  | `false` skips the reranking model for this request (faster, free); `null`/`true` rerank when a reranking model is assigned. |
 
-**Output:** array of `RagSearchHitDto`:
+**Output:** array of `RagSearchHitDto` (best first; reordered by the reranking model when one is assigned):
 
 | Field        | Type   | Description                                     |
 |--------------|--------|----------------------------------------------------|
@@ -489,6 +495,7 @@ chat pipeline would retrieve.
 | `content`    | string | Full chunk text.                                    |
 | `distance`   | double | Cosine distance (lower = more similar).             |
 | `similarity` | double | `1 - distance` (higher = more similar).             |
+| `rerankScore`| double?| 0–1 relevance from the reranking model; `null` when not reranked. |
 
 **Error responses:** `400 Bad Request` if `query` is missing/blank.
 

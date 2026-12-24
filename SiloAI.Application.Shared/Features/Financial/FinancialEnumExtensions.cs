@@ -23,6 +23,7 @@ public static class FinancialEnumExtensions
         UsageFeature.TextToSpeech => "متن به گفتار",
         UsageFeature.Embedding => "ایندکس اسناد (امبدینگ)",
         UsageFeature.VideoGeneration => "تولید ویدئو",
+        UsageFeature.Reranking => "بازرتبه‌بندی نتایج جستجو",
         _ => feature.ToString()
     };
 }

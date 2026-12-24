@@ -1,4 +1,4 @@
-namespace SiloAI.Domains;
+﻿namespace SiloAI.Domains;
 
 public enum AiModelKind
 {
@@ -22,7 +22,13 @@ public enum AiModelKind
     /// inputs it accepts (<see cref="AiModel.SupportsImageInput"/>, <see cref="AiModel.SupportsVideoInput"/>),
     /// which durations and sizes it offers and what a generated second costs.
     /// </summary>
-    VideoGeneration = 6
+    VideoGeneration = 6,
+
+    /// <summary>
+    /// Native reranking model that scores retrieved passages against a question. Assignable to
+    /// <see cref="UsageFeature.Reranking"/>. When no model is assigned, search keeps its hybrid order.
+    /// </summary>
+    Reranking = 7
 }
 
 /// <summary>

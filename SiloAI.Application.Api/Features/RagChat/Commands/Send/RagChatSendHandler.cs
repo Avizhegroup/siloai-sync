@@ -1,4 +1,4 @@
-using SiloAI.Application.Api.Services;
+﻿using SiloAI.Application.Api.Services;
 using SiloAI.Agent.Chat;
 using SiloAI.Application.Shared.Contracts.AiModels;
 using System.Text;
@@ -109,6 +109,8 @@ public class RagChatSendHandler(
         {
             var topK = 20;
 
+            // Both send endpoints share this search. The default reranks when configured;
+            // do not run a second reranker here or alter the fallback ordering.
             hits = await search.SearchAsync(
                 request.Message, topK, request.DocType, request.Key, cancellationToken);
 
@@ -231,8 +233,20 @@ public class RagChatSendHandler(
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        var citations = request.IsMainChat
-            ? new List<RagChatCitationDto>()
+        return new RagChatResponse
+        {
+            ResponseText = result.Response.ResponseText,
+            ConversationId = chatSession.Id,
+            TokenUsage = result.TokenUsage,
+            Citations = BuildCitations(hits, request.IsMainChat),
+            PriceUsage = result.PriceUsage,
+            Price = price
+        };
+    }
+
+    internal static List<RagChatCitationDto> BuildCitations(IReadOnlyList<RagSearchHit> hits, bool isMainChat)
+        => isMainChat
+            ? []
             : hits.Select(h => new RagChatCitationDto
             {
                 ChunkId = h.ChunkId,
@@ -241,19 +255,9 @@ public class RagChatSendHandler(
                 Category = h.Category,
                 ChunkIndex = h.ChunkIndex,
                 Similarity = h.Similarity,
+                RerankScore = h.RerankScore,
                 Snippet = Truncate(h.Content, 280)
             }).ToList();
-
-        return new RagChatResponse
-        {
-            ResponseText = result.Response.ResponseText,
-            ConversationId = chatSession.Id,
-            TokenUsage = result.TokenUsage,
-            Citations = citations,
-            PriceUsage = result.PriceUsage,
-            Price = price
-        };
-    }
 
     /// <summary>Images need an image-capable model and PDFs a file-capable one; text files work with any model.</summary>
     public static void EnsureModelCanReadAttachments(ResolvedAiModel model, IReadOnlyCollection<RagChatAttachment> attachments)

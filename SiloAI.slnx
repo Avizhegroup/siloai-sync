@@ -4,11 +4,29 @@
     <File Path="DESIGN.md" />
     <File Path="Directory.build.props" />
     <File Path="Directory.Packages.props" />
+    <File Path="AGENTS.md" />
+    <File Path="README.md" />
   </Folder>
-  <Folder Name="/Solution Items/Docs/">
-    <File Path="docs/blazor-refactor.md" />
+  <Folder Name="/Solution Items/Docs/AI-General/">
+    <File Path="docs/RAG-mechanism.md" />
+  </Folder>
+  <Folder Name="/Solution Items/Docs/API/">
     <File Path="docs/RAG-Chat-Guide.md" />
+  </Folder>
+  <Folder Name="/Solution Items/Docs/Financial/">
+    <File Path="docs/Financial-Ledger.md" />
+  </Folder>
+  <Folder Name="/Solution Items/Docs/Image/">
+    <File Path="docs/Image-Generation.md" />
+  </Folder>
+  <Folder Name="/Solution Items/Docs/Mcp/">
     <File Path="docs/MCP-Integration-Guide.md" />
+  </Folder>
+  <Folder Name="/Solution Items/Docs/UI/">
+    <File Path="docs/blazor-refactor.md" />
+  </Folder>
+  <Folder Name="/Solution Items/Docs/Video/">
+    <File Path="docs/Video-Generation.md" />
   </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/Core/" />

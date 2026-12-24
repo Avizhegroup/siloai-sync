@@ -31,6 +31,7 @@ public class EnumContractTests
     [InlineData(UsageFeature.TextToSpeech, 8)]
     [InlineData(UsageFeature.Embedding, 9)]
     [InlineData(UsageFeature.VideoGeneration, 10)]
+    [InlineData(UsageFeature.Reranking, 11)]
     public void UsageFeature_values_are_stable(UsageFeature feature, int value) => Assert.Equal(value, (int)feature);
 
     [Theory]
@@ -40,6 +41,7 @@ public class EnumContractTests
     [InlineData(AiModelKind.SpeechToText, 4)]
     [InlineData(AiModelKind.TextToSpeech, 5)]
     [InlineData(AiModelKind.VideoGeneration, 6)]
+    [InlineData(AiModelKind.Reranking, 7)]
     public void AiModelKind_values_are_stable(AiModelKind kind, int value) => Assert.Equal(value, (int)kind);
 
     [Fact]
