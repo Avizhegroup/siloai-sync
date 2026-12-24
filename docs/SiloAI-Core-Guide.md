@@ -229,8 +229,9 @@ related account.
 filtered by `DataScope.SearchableChunks()` and optionally `docType` / `key`, top-K (default 5, 1–20),
 blended with a keyword score (hybrid). **Optional rerank stage:** when a model of kind `Reranking` is
 assigned to `UsageFeature.Reranking`, the best candidates go to the native rerank HTTP endpoint through
-`IRagRerankService`. The returned scores are 0–1 and the hits carry `RerankScore`. Failure retains the
-hybrid order. Token-reported calls are billed; missing token usage or search-unit billing requires manual
+`IRagRerankService`. The returned scores are 0–1; successful reranking discards hits scoring below 0.3,
+which can leave no hits, and retained hits carry `RerankScore`. Failure retains the hybrid order without
+this filter. Token-reported calls are billed; missing token usage or search-unit billing requires manual
 reconciliation. See `docs/Reranking.md`.
 
 **Chat** (`ChatAgentService`, Microsoft Agents SDK `AIAgent`): system prompt = base text + applicable

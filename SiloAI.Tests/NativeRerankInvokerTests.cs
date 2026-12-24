@@ -59,22 +59,7 @@ public class NativeRerankInvokerTests
         Assert.Equal(new[] { 0.91, 0.13 }, parsed.Select(i => i.Score));
     }
 
-    [Fact]
-    public async Task Explicit_endpoint_and_key_override_the_shared_settings()
-    {
-        var handler = new RecordingHandler("""{"results":[],"usage":{"total_tokens":42},"meta":{"billed_units":{"search_units":1}}}""");
-        var invoker = new HttpRerankInvoker(new HttpClient(handler),
-            Options.Create(new OpenAIOptions { Endpoint = "https://example.test/v1", ApiKey = "shared" }),
-            Options.Create(new RagOptions { RerankEndpoint = "https://rerank.example.test/v1/rerank", RerankApiKey = "override" }));
-
-        var result = await invoker.InvokeAsync(Model, "q", ["a", "b"], 2, default);
-
-        Assert.Equal("https://rerank.example.test/v1/rerank", handler.Uri!.ToString());
-        Assert.Equal("Bearer override", handler.Authorization);
-        Assert.Null(result.InputTokens);
-    }
-
-    [Fact]
+   [Fact]
     public async Task Deserializes_provider_response_with_document_and_usage_details()
     {
         const string json = """

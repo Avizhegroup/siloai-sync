@@ -280,12 +280,38 @@ public class RerankTests
             new RagSearchHit(Guid.NewGuid(), Guid.NewGuid(), "first", null, 0, "first", 0.1, 0.9),
             new RagSearchHit(Guid.NewGuid(), Guid.NewGuid(), "second", null, 1, "second", 0.3, 0.7)
         };
-        var selected = result.Select(item => hits[item.Index] with { RerankScore = item.Score }).ToList();
+        var selected = RagSearchService.SelectRerankedCandidates(hits, result)
+            .Select(item => item.Candidate with { RerankScore = item.RerankScore }).ToList();
         var citations = RagChatSendHandler.BuildCitations(selected, false);
 
-        Assert.Equal(new[] { "second", "first" }, citations.Select(c => c.FileName));
-        Assert.Equal(new double?[] { 0.91, 0.12 }, citations.Select(c => c.RerankScore));
+        Assert.Equal(new[] { "second" }, citations.Select(c => c.FileName));
+        Assert.Equal(new double?[] { 0.91 }, citations.Select(c => c.RerankScore));
         Assert.Equal(42, Assert.Single(rig.Ledger.Charges).Usage.InputTokens);
+    }
+
+    [Fact]
+    public void Search_filters_reranked_candidates_below_threshold_and_preserves_order()
+    {
+        var pool = new[] { "first", "second", "third", "fourth" };
+        var reranked = new[]
+        {
+            new RerankedItem(2, 0.9), new RerankedItem(0, 0.3),
+            new RerankedItem(1, 0.299999), new RerankedItem(3, 0), new RerankedItem(9, 0.8)
+        };
+
+        var selected = RagSearchService.SelectRerankedCandidates(pool, reranked);
+
+        Assert.Equal(new[] { "third", "first" }, selected.Select(item => item.Candidate));
+        Assert.Equal(new double?[] { 0.9, 0.3 }, selected.Select(item => item.RerankScore));
+    }
+
+    [Fact]
+    public void Search_returns_no_candidates_when_all_rerank_scores_are_below_threshold()
+    {
+        var selected = RagSearchService.SelectRerankedCandidates(
+            new[] { "first", "second" }, [new RerankedItem(1, 0.003), new RerankedItem(0, 0.00006)]);
+
+        Assert.Empty(selected);
     }
 
     [Fact]
@@ -654,6 +680,8 @@ public class RerankTests
         Assert.Contains("options.RerankEnabled", search);
         Assert.Contains("RerankRules.PoolSize", search);
         Assert.Contains("rerankService.RerankAsync", search);
+        Assert.Contains("if (reranked is not null)", search);
+        Assert.Contains("selected = SelectRerankedCandidates(pool, reranked)", search);
         Assert.Contains("RerankScore", search);
     }
 

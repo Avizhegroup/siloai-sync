@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.VectorData;
 using SiloAI.Application.Shared.Contracts.Customers;
@@ -124,12 +124,9 @@ public class RagSearchService(
             var reranked = await rerankService.RerankAsync(
                 query, pool.Select(r => r.Chunk.Content).ToList(), top, cancellationToken);
 
-            if (reranked is { Count: > 0 })
+            if (reranked is not null)
             {
-                selected = reranked
-                    .Where(item => item.Index >= 0 && item.Index < pool.Count)
-                    .Select(item => (Candidate: pool[item.Index], RerankScore: (double?)item.Score))
-                    .ToList();
+                selected = SelectRerankedCandidates(pool, reranked);
             }
         }
 
@@ -148,6 +145,13 @@ public class RagSearchService(
 
         return hits;
     }
+
+    internal static List<(T Candidate, double? RerankScore)> SelectRerankedCandidates<T>(
+        IReadOnlyList<T> pool, IReadOnlyList<RerankedItem> reranked)
+        => reranked
+            .Where(item => item.Index >= 0 && item.Index < pool.Count && item.Score >= 0.3d)
+            .Select(item => (Candidate: pool[item.Index], RerankScore: (double?)item.Score))
+            .ToList();
 
     private static string[] SplitWords(string text) =>
         text.Split(WordSeparators, StringSplitOptions.RemoveEmptyEntries)

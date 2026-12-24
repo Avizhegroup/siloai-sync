@@ -17,8 +17,15 @@ question ─► embedding ─► vector search (top ≈ 4×K candidates)
                               ▼  blended with keyword score  (existing "hybrid" ordering)
                               │
                               ▼  best N candidates (RAG:RerankCandidates, default 30)
-                        native rerank API ── scores each passage 0–1 ──► reorder ─► top K
+                        native rerank API ── scores each passage 0–1 ──► reorder ─► top K ──► score ≥ 0.3
 ```
+
+After a successful rerank, search discards results with a score below **0.3**; a score of exactly 0.3 is
+kept. If none pass, search returns no hits and chat has no initial retrieved chunks or citations. This
+cutoff applies to every consumer of the shared search service. It does not apply when reranking is disabled,
+skipped or fails, in which case the original hybrid results remain. Scores are model-dependent and are not
+necessarily calibrated probabilities: small provider scores, including those in the supplied example, may
+cause every result to be filtered. Calibrate this cutoff against representative queries and models.
 
 `RagSearchService` is the single core every consumer goes through, so reranking applies to all of them:
 the chat (initial retrieval, search tool and context provider), `POST api/rag/documents/search`, voice chat
@@ -72,9 +79,10 @@ charges; token usage is priced by the existing pricing engine. See the
 `RerankAsync` returns `null` — and the caller keeps its own order — when: reranking is switched off, no model
 is assigned, the assigned model is not a reranking model, the customer cannot pay, the model call fails, or
 the model's answer contains no usable score. It also skips the model when fewer than two candidates are
-available. Problems are logged (warnings for a misconfiguration or model failure, errors for billing failures);
-the user still gets results. The chat page distinguishes an empty initial source list from sources without
-rerank scores; these messages do not report the outcome of any later agent-initiated search.
+available. Problems are logged (warnings for a misconfiguration or model failure, errors for billing failures).
+A successful rerank can still return no search hits if every score is below 0.3. The chat page distinguishes
+an empty initial source list from sources without rerank scores; these messages do not report the outcome of
+any later agent-initiated search.
 
 If a score is missing after assigning a model, check the selected DocType and Key, confirm at least two
 indexed chunks are available to the caller, and check the API logs for `Reranking` warnings or skipped calls.
