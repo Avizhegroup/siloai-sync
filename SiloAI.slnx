@@ -4,10 +4,11 @@
     <File Path="DESIGN.md" />
     <File Path="Directory.build.props" />
     <File Path="Directory.Packages.props" />
+    <File Path="AGENTS.md" />
+    <File Path="README.md" />
   </Folder>
-  <Folder Name="/Solution Items/Docs/" />
   <Folder Name="/Solution Items/Docs/AI-General/">
-    <File Path="docs/SiloAI-Core-Guide.md" />
+    <File Path="docs/RAG-mechanism.md" />
   </Folder>
   <Folder Name="/Solution Items/Docs/API/">
     <File Path="docs/RAG-Chat-Guide.md" />
