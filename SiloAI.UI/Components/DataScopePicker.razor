@@ -1,0 +1,193 @@
+@using Telerik.Blazor
+@using Telerik.Blazor.Components
+@* Chooses whose data the admin works on: a customer and, optionally, one of that customer's related
+   accounts (an end user of the customer's own platform; its id is typed, never managed here).
+   Shared by the knowledge, instructions and chat pages. *@
+@if (Embedded)
+{
+    @* Inside a form: one labelled field like its neighbours, the explanation under it. *@
+    <div class="data-scope-field">
+        <label class="form-label">مشتری</label>
+        <TelerikDropDownList Data="@_options"
+                             TItem="CustomerOption"
+                             TValue="int?"
+                             TextField="@nameof(CustomerOption.Text)"
+                             ValueField="@nameof(CustomerOption.Id)"
+                             Value="@ApiClient.CustomerId"
+                             ValueChanged="@((int? id) => OnCustomerSelectedAsync(id))"
+                             Filterable="true"
+                             FilterOperator="@StringFilterOperator.Contains"
+                             Enabled="@(!Disabled)"
+                             Width="100%" />
+        <div class="form-text">@NoteText</div>
+
+        @if (ShowRelatedAccount && ApiClient.CustomerId is not null)
+        {
+            <div class="mt-3">
+                <label class="form-label">
+                    کاربر پلتفرم <span class="text-muted fw-normal">(اختیاری)</span>
+                </label>
+                <div class="d-flex gap-2">
+                    <TelerikTextBox @bind-Value="_relatedAccountText"
+                                    Placeholder="user-1042"
+                                    Enabled="@(!Disabled)"
+                                    Width="100%" />
+                    <TelerikButton ThemeColor="primary"
+                                   Enabled="@(!Disabled)"
+                                   OnClick="ApplyRelatedAccountAsync">
+                        اعمال
+                    </TelerikButton>
+                </div>
+                <div class="form-text">@AccountNoteText</div>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div class="data-scope-picker @(IsScoped ? "data-scope-picker-active" : "")">
+        <div class="data-scope-picker-label">
+            <i class="bi bi-person-badge me-2"></i>
+            مشتری
+        </div>
+        <TelerikDropDownList Data="@_options"
+                             TItem="CustomerOption"
+                             TValue="int?"
+                             TextField="@nameof(CustomerOption.Text)"
+                             ValueField="@nameof(CustomerOption.Id)"
+                             Value="@ApiClient.CustomerId"
+                             ValueChanged="@((int? id) => OnCustomerSelectedAsync(id))"
+                             Filterable="true"
+                             FilterOperator="@StringFilterOperator.Contains"
+                             Enabled="@(!Disabled)"
+                             Width="280px" />
+
+        @if (ShowRelatedAccount && ApiClient.CustomerId is not null)
+        {
+            <div class="data-scope-picker-label">
+                <i class="bi bi-person me-2"></i>
+                کاربر پلتفرم (اختیاری)
+            </div>
+            <TelerikTextBox @bind-Value="_relatedAccountText"
+                            Placeholder="user-1042"
+                            Enabled="@(!Disabled)"
+                            Width="200px" />
+            <TelerikButton ThemeColor="primary"
+                           Enabled="@(!Disabled)"
+                           OnClick="ApplyRelatedAccountAsync">
+                اعمال
+            </TelerikButton>
+        }
+
+        <span class="data-scope-picker-note">@NoteText</span>
+    </div>
+}
+
+@code {
+    private sealed record CustomerOption(int? Id, string Text);
+
+    private const string NoneText = "همه‌ی مشتریان (بدون انتخاب)";
+
+    private List<CustomerOption> _options = [new(null, NoneText)];
+
+    private string? _relatedAccountText;
+
+    [Inject] public AiApiClient ApiClient { get; set; } = default!;
+
+    /// <summary>Called after the admin picked another customer or account, so the page can reload its data.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    /// <summary>Disable while the page is busy (for example while a message is being sent).</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>
+    /// Show the related-account box. Instructions are customer-wide, so the instructions page hides it.
+    /// </summary>
+    [Parameter] public bool ShowRelatedAccount { get; set; } = true;
+
+    /// <summary>
+    /// Render as a labelled field inside a form (no box of its own; the related-account field, when shown, sits under the customer) instead of
+    /// the stand-alone bar at the top of a page.
+    /// </summary>
+    [Parameter] public bool Embedded { get; set; }
+
+    private bool IsScoped => ApiClient.CustomerId is not null;
+
+    private string AccountNoteText
+        => string.IsNullOrWhiteSpace(ApiClient.RelatedAccountId)
+            ? "بدون کاربر پلتفرم = داده‌ی مشترک مشتری."
+            : "فقط داده‌ی اختصاصی این کاربر پلتفرم نمایش داده و ثبت می‌شود.";
+
+    private string NoteText
+    {
+        get
+        {
+            if (ApiClient.CustomerId is null)
+                return "مشتری انتخاب نشده: همه‌ی داده‌ها نمایش داده می‌شود. برای ثبت سند یا دستورالعمل جدید، یک مشتری انتخاب کنید.";
+
+            if (!Embedded && ShowRelatedAccount && !string.IsNullOrWhiteSpace(ApiClient.RelatedAccountId))
+                return "فقط داده‌ی اختصاصی این کاربر پلتفرم نمایش داده و ویرایش می‌شود.";
+
+            return "داده‌های این مشتری نمایش داده می‌شود" + (!Embedded && ShowRelatedAccount ? " (بدون کاربر پلتفرم = داده‌ی مشترک مشتری)." : ".");
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _relatedAccountText = ApiClient.RelatedAccountId;
+
+        try
+        {
+            var customers = await ApiClient.GetFromJsonAsync<List<CustomerDto>>("admin/customers") ?? [];
+
+            _options = [new(null, NoneText)];
+            _options.AddRange(customers
+                .OrderBy(c => c.Name)
+                .Select(c => new CustomerOption(c.Id, c.Name)));
+
+            // A customer deleted since it was picked falls back to "none".
+            if (ApiClient.CustomerId is { } current && _options.All(o => o.Id != current))
+            {
+                ApiClient.CustomerId = null;
+                ApiClient.RelatedAccountId = null;
+            }
+        }
+        catch
+        {
+            // The picker is a convenience: without the list the page keeps working with no customer chosen.
+        }
+    }
+
+    private async Task OnCustomerSelectedAsync(int? id)
+    {
+        if (ApiClient.CustomerId == id)
+            return;
+
+        ApiClient.CustomerId = id;
+
+        // A related account belongs to one customer: switching customers clears it.
+        ApiClient.RelatedAccountId = null;
+        _relatedAccountText = null;
+
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task ApplyRelatedAccountAsync()
+    {
+        var text = string.IsNullOrWhiteSpace(_relatedAccountText) ? null : _relatedAccountText.Trim();
+
+        // An id the API would refuse is not applied; the box goes back to what is in use.
+        if (text is not null && RelatedAccountExternalId.Validate(text) is not null)
+        {
+            _relatedAccountText = ApiClient.RelatedAccountId;
+            return;
+        }
+
+        if (ApiClient.RelatedAccountId == text)
+            return;
+
+        ApiClient.RelatedAccountId = text;
+
+        await OnChanged.InvokeAsync();
+    }
+}

@@ -31,6 +31,12 @@ public class Customer
     [Column("fld_CreatedAt")]
     public DateTime CreatedAt { get; set; }
 
+    /// <summary>The workspace this customer belongs to; it decides which documents and instructions the customer's chats use.</summary>
+    [Column("fld_WorkspaceId")]
+    public int WorkspaceId { get; set; }
+
+    public Workspace? Workspace { get; set; }
+
     public LedgerAccount? LedgerAccount { get; set; }
 
     public ICollection<AiApiKey> AiApiKeys { get; set; } = new List<AiApiKey>();

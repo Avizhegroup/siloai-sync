@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
@@ -145,7 +145,7 @@ public partial class Chat
                     ConversationId = _conversationId,
                     TopK = _topK <= 0 ? 5 : _topK,
                     DocType = _docType,
-                    Key = string.IsNullOrWhiteSpace(_key) ? null : _key.Trim()
+                    Key = string.IsNullOrWhiteSpace(_key) ? null : _key.Trim(),
                 })
                 : await ApiClient.PostMultipartAsync("api/rag/chat/send-with-files", BuildForm(text, sentAttachments));
 

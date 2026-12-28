@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using SiloAI.Application.Shared;
 using SiloAI.Application.Shared.Features;
 
@@ -44,6 +44,7 @@ public class RagChatSendFormCommandHandler(IMediator mediator)
         DocType = request.DocType,
         Key = request.Key,
         UseRag = request.UseRag,
-        Attachments = attachments
+        Attachments = attachments,
+
     };
 }

@@ -13,6 +13,23 @@ public interface IAiModelResolver
     /// <summary>Resolve the Normal-kind model assigned to a customer (or the global default) for a feature.</summary>
     Task<ResolvedAiModel> ResolveAsync(int? customerId, UsageFeature feature, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Like <see cref="ResolveAsync"/> but returns null instead of throwing when no model is assigned:
+    /// for OPTIONAL features (such as reranking) that simply stay off until an admin configures a model.
+    /// The default implementation maps the "not configured" error to null.
+    /// </summary>
+    async Task<ResolvedAiModel?> TryResolveAsync(int? customerId, UsageFeature feature, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ResolveAsync(customerId, feature, cancellationToken);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The single active Rag-kind (embedding) model shared by all RAG indexing/search.</summary>
     Task<ResolvedAiModel> GetDefaultRagModelAsync(CancellationToken cancellationToken);
 }
@@ -35,7 +52,12 @@ public record ResolvedAiModel(
     decimal InputPricePerMillionTokens,
     decimal OutputPricePerMillionTokens,
     decimal CachedInputPricePerMillionTokens,
-    string? Voices = null)
+    string? Voices = null,
+    bool SupportsVideoInput = false,
+    string? VideoDurations = null,
+    string? VideoSizes = null,
+    decimal PricePerVideoSecondUsd = 0m,
+    string? VideoPrices = null)
 {
     /// <summary>Text-to-speech models: the voices this model supports (first = default); empty otherwise.</summary>
     public IReadOnlyList<string> VoiceList => AiModelVoices.Parse(Voices);

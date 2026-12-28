@@ -15,4 +15,8 @@ public sealed class HttpCustomerContext(IHttpContextAccessor accessor) : ICustom
     public int? CustomerId => Identity.CustomerId;
     public string OwnerId => Identity.OwnerId;
     public string Username => Identity.Username;
+    public int? DataCustomerId => Identity.DataCustomerId;
+    public Guid? RelatedAccountId => Identity.RelatedAccountId;
+    public int? WorkspaceId => Identity.WorkspaceId;
+    public bool IsAdmin => Identity.IsAdmin;
 }

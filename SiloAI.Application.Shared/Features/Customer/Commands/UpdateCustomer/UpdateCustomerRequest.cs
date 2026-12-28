@@ -7,6 +7,9 @@ namespace SiloAI.Application.Shared.Features;
 public class UpdateCustomerRequest
 {
     public string Name { get; set; }
+
+    /// <summary>Move the customer to this workspace. Null keeps the current one.</summary>
+    public int? WorkspaceId { get; set; }
     public bool StopOnInsufficientCredit { get; set; } = true;
 
     public decimal Multiplier { get; set; } = CustomerPricingDefaults.Multiplier;

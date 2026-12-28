@@ -40,6 +40,10 @@ public class UsageRecord
     [Column("fld_AudioSeconds", TypeName = "decimal(18,3)")]
     public decimal AudioSeconds { get; set; }
 
+    /// <summary>Seconds of video generated (video-generation billing).</summary>
+    [Column("fld_VideoSeconds", TypeName = "decimal(18,3)")]
+    public decimal VideoSeconds { get; set; }
+
     /// <summary>Characters synthesized (text-to-speech billing).</summary>
     [Column("fld_Characters")]
     public int Characters { get; set; }
@@ -63,6 +67,10 @@ public class UsageRecord
     /// <summary>Final result of max(cost*M, floorToman, fx*floorUsd).</summary>
     [Column("fld_ChargeToman", TypeName = "decimal(18,2)")]
     public decimal ChargeToman { get; set; }
+
+    /// <summary>The related account the call was made for (null when none).</summary>
+    [Column("fld_RelatedAccountId")]
+    public Guid? RelatedAccountId { get; set; }
 
     [Column("fld_ConversationId")]
     public Guid? ConversationId { get; set; }

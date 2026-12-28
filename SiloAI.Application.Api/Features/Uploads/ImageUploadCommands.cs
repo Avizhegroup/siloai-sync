@@ -109,3 +109,60 @@ public class OcrFormCommandHandler(IMediator mediator) : IRequestHandler<OcrForm
         }, cancellationToken);
     }
 }
+
+/// <summary>multipart form of POST api/video-generation. Validated and converted by its handler.</summary>
+public class SubmitVideoJobFormCommand : IRequest<VideoJobDto>
+{
+    public string? Prompt { get; set; }
+    public int Seconds { get; set; }
+    public string? Size { get; set; }
+    public Guid? SourceJobId { get; set; }
+    public Guid? RequestId { get; set; }
+    public IFormFile? Image { get; set; }
+    public IFormFile? Video { get; set; }
+}
+
+public class SubmitVideoJobFormCommandHandler(IMediator mediator)
+    : IRequestHandler<SubmitVideoJobFormCommand, VideoJobDto>
+{
+    public async Task<VideoJobDto> Handle(SubmitVideoJobFormCommand request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Prompt))
+            throw new BadRequestException("Prompt is required.");
+
+        byte[]? image = null;
+        byte[]? video = null;
+
+        if (request.Image is { Length: > 0 } imageFile)
+        {
+            if (imageFile.Length > VideoGenerationRules.MaxImageBytes)
+                throw new BadRequestException("حجم تصویر مرجع بیش از حد مجاز است.");
+
+            using var ms = new MemoryStream();
+            await imageFile.CopyToAsync(ms, cancellationToken);
+            image = ms.ToArray();
+        }
+
+        if (request.Video is { Length: > 0 } videoFile)
+        {
+            if (videoFile.Length > VideoGenerationRules.MaxVideoBytes)
+                throw new BadRequestException("حجم ویدئوی مرجع بیش از حد مجاز است.");
+
+            using var ms = new MemoryStream();
+            await videoFile.CopyToAsync(ms, cancellationToken);
+            video = ms.ToArray();
+        }
+
+        // The caller (customer id, user name) is stamped onto this command by the pipeline behavior.
+        return await mediator.Send(new SubmitVideoJobCommand
+        {
+            Prompt = request.Prompt.Trim(),
+            Seconds = request.Seconds,
+            Size = request.Size ?? string.Empty,
+            SourceJobId = request.SourceJobId,
+            RequestId = request.RequestId,
+            ImageData = image,
+            VideoData = video
+        }, cancellationToken);
+    }
+}

@@ -5,7 +5,7 @@ public class SearchRagDocumentsQueryHandler(IRagSearchService search) : IRequest
     public async Task<List<RagSearchHitDto>> Handle(SearchRagDocumentsQuery request, CancellationToken cancellationToken)
     {
         var hits = await search.SearchAsync(
-            request.Query, request.TopK, request.DocType, request.Key, cancellationToken);
+            request.Query, request.TopK, request.DocType, request.Key, cancellationToken, request.Rerank);
 
         return hits.Select(h => new RagSearchHitDto
         {
@@ -16,7 +16,8 @@ public class SearchRagDocumentsQueryHandler(IRagSearchService search) : IRequest
             ChunkIndex = h.ChunkIndex,
             Content = h.Content,
             Distance = h.Distance,
-            Similarity = h.Similarity
+            Similarity = h.Similarity,
+            RerankScore = h.RerankScore
         }).ToList();
     }
 }

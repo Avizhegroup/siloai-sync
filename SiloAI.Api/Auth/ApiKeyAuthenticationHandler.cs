@@ -31,7 +31,7 @@ public class ApiKeyAuthenticationHandler(
         if (string.IsNullOrEmpty(key))
             return AuthenticateResult.Fail("API key is empty");
 
-        var keyHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))).ToLowerInvariant();
+        var keyHash = SiloAI.Application.Api.Features.ApiKeySecret.Hash(key);
 
         var apiKey = await context.AiApiKeys
             .AsNoTracking()
@@ -42,7 +42,9 @@ public class ApiKeyAuthenticationHandler(
 
         var claims = new List<Claim>
         {
-            new Claim(ClaimTypes.Name, apiKey.Label)
+            new Claim(ClaimTypes.Name, apiKey.Label),
+            // Marks the caller as an API-key caller (never an admin), even for a key without a customer.
+            new Claim(RelatedAccountClaims.KeyId, apiKey.Id.ToString())
         };
 
         if (apiKey.CustomerId.HasValue)

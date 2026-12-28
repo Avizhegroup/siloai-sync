@@ -1,10 +1,10 @@
 namespace SiloAI.Application.Api.Features;
 
-public class GetAllRagInstructionsQueryHandler(AiApiContext context) : IRequestHandler<GetAllRagInstructionsQuery, List<RagInstructionDto>>
+public class GetAllRagInstructionsQueryHandler(AiApiContext context, ICustomerContext caller) : IRequestHandler<GetAllRagInstructionsQuery, List<RagInstructionDto>>
 {
     public async Task<List<RagInstructionDto>> Handle(GetAllRagInstructionsQuery request, CancellationToken cancellationToken)
     {
-        var query = context.RagInstructions.AsNoTracking().AsQueryable();
+        var query = context.RagInstructions.AsNoTracking().Where(caller.DataScope.ManageableInstructions());
 
         if (request.DocType.HasValue)
         {
@@ -16,22 +16,12 @@ public class GetAllRagInstructionsQueryHandler(AiApiContext context) : IRequestH
             query = query.Where(x => x.IsActive == request.IsActive.Value);
         }
 
-        return await query.OrderBy(x => x.CreateDateTime)
-                          .Select(x => MapInstruction(x))
-                          .ToListAsync(cancellationToken);
-    }
+        var items = await query.OrderBy(x => x.CreateDateTime)
+                               .Select(x => RagInstructionMapping.ToDto(x))
+                               .ToListAsync(cancellationToken);
 
-    private static RagInstructionDto MapInstruction(RagInstruction x) => new()
-    {
-        Id = x.Id,
-        DocType = (RagDocType)x.DocType,
-        Key = x.Key,
-        Category = x.Category,
-        Tags = x.Tags,
-        Content = x.Content,
-        IsSystematic = x.IsSystematic,
-        IsActive = x.IsActive,
-        CreateDateTime = x.CreateDateTime,
-        LastUpdateDateTime = x.LastUpdateDateTime
-    };
+        await RagInstructionMapping.FillNamesAsync(context, items, cancellationToken);
+
+        return items;
+    }
 }

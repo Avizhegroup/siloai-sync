@@ -1,6 +1,7 @@
 namespace SiloAI.Application.Shared.Contracts.Rag;
 
-public record RagIndexingResult(Guid DocumentId, int ChunkCount, string Status, string? Error = null);
+/// <param name="TokenCount">Total tokens of the chunks that were embedded (what an embedding charge is based on); 0 when nothing was embedded.</param>
+public record RagIndexingResult(Guid DocumentId, int ChunkCount, string Status, string? Error = null, int TokenCount = 0);
 
 /// <summary>
 /// End-to-end RAG indexing pipeline: extract text → chunk → embed → persist.

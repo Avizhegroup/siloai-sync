@@ -14,7 +14,7 @@ namespace SiloAI.Application.Api.Services;
 /// Uses its own <see cref="AiApiContext"/> instance (via the scoped factory) so the
 /// ledger transaction never sweeps up unrelated entities tracked by a caller's context.
 /// </summary>
-public class CreditLedgerService(IServiceScopeFactory scopeFactory) : ICreditLedgerService
+public class CreditLedgerService(IServiceScopeFactory scopeFactory, ICustomerContext caller) : ICreditLedgerService
 {
     public async Task<ChargeOutcome> ChargeAsync(
         int customerId, ChargeResult charge, UsageRecord usageRecord,
@@ -22,6 +22,12 @@ public class CreditLedgerService(IServiceScopeFactory scopeFactory) : ICreditLed
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AiApiContext>();
+
+        // Usage made for a related account (an end user of the customer's platform) is attributed to
+        // it, in this one place, so every billed feature (chat, OCR, images, speech, embedding) can
+        // be reported per account. The credit itself is still the customer's single ledger account.
+        if (usageRecord.RelatedAccountId is null && caller.RelatedAccountId is { } relatedAccountId)
+            usageRecord.RelatedAccountId = relatedAccountId;
 
         // Fast path: drop retried requests before opening a transaction. The unique
         // index is still the real guarantee against a race between two live requests.

@@ -1,0 +1,70 @@
+@using Telerik.Blazor
+@using Telerik.Blazor.Components
+@* A workspace dropdown that is a field of a form (bound to the form's own value). Every document,
+   instruction and customer belongs to a workspace, so forms that create or move them use this. *@
+<div class="data-scope-field">
+    <label class="form-label">@Label</label>
+    <TelerikDropDownList Data="@_workspaces"
+                         TItem="WorkspaceDto"
+                         TValue="int?"
+                         TextField="@nameof(WorkspaceDto.Name)"
+                         ValueField="@nameof(WorkspaceDto.Id)"
+                         Value="@Value"
+                         ValueChanged="@((int? id) => OnValueChangedAsync(id))"
+                         DefaultText="@DefaultText"
+                         Filterable="true"
+                         FilterOperator="@StringFilterOperator.Contains"
+                         Enabled="@(!Disabled)"
+                         Width="100%" />
+    @if (!string.IsNullOrWhiteSpace(Hint))
+    {
+        <div class="form-text">@Hint</div>
+    }
+</div>
+
+@code {
+    private List<WorkspaceDto> _workspaces = new();
+
+    [Inject] public AiApiClient ApiClient { get; set; } = default!;
+
+    [Parameter] public int? Value { get; set; }
+
+    [Parameter] public EventCallback<int?> ValueChanged { get; set; }
+
+    [Parameter] public string Label { get; set; } = "فضای کار";
+
+    [Parameter] public string DefaultText { get; set; } = "انتخاب فضای کار";
+
+    [Parameter] public string? Hint { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>When nothing is chosen yet, choose the first workspace once the list has loaded (new records).</summary>
+    [Parameter] public bool AutoSelectFirst { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var workspaces = await ApiClient.GetFromJsonAsync<List<WorkspaceDto>>("admin/workspaces") ?? new List<WorkspaceDto>();
+
+            _workspaces = workspaces.OrderBy(w => w.Name).ToList();
+        }
+        catch (HttpRequestException)
+        {
+            // Without the list the field stays empty and the record keeps its current workspace.
+        }
+
+        if (AutoSelectFirst && Value is null && _workspaces.Count > 0)
+        {
+            await OnValueChangedAsync(_workspaces[0].Id);
+        }
+    }
+
+    private async Task OnValueChangedAsync(int? id)
+    {
+        Value = id;
+
+        await ValueChanged.InvokeAsync(id);
+    }
+}

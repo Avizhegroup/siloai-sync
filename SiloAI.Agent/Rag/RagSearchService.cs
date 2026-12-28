@@ -1,6 +1,7 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.VectorData;
+using SiloAI.Application.Shared.Contracts.Customers;
 using SiloAI.Application.Shared.Contracts.Rag;
 using SiloAI.Application.Shared.Features;
 using SiloAI.Domains;
@@ -12,7 +13,9 @@ public class RagSearchService(
     AiApiContext context,
     IEmbeddingService embeddings,
     VectorStoreCollection<Guid, RagDocumentChunk> chunkCollection,
-    IOptions<RagOptions> ragOptions) : IRagSearchService
+    IOptions<RagOptions> ragOptions,
+    ICustomerContext caller,
+    IRagRerankService rerankService) : IRagSearchService
 {
     private static readonly char[] WordSeparators =
         [' ', '\t', '\n', '\r', '،', '.', ',', '؟', '?', '!', ':', ';'];
@@ -22,7 +25,8 @@ public class RagSearchService(
         int topK,
         RagDocType? docType,
         string? key,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool? rerank = null)
     {
         if (string.IsNullOrWhiteSpace(query)) return [];
 
@@ -36,18 +40,24 @@ public class RagSearchService(
         var queryVector = await embeddings.GenerateEmbeddingAsync(query, cancellationToken);
         var queryWords = SplitWords(query);
 
-        Expression<Func<RagDocumentChunk, bool>>? filter = null;
+        // Data isolation: the customer and related account come from the authenticated caller (never
+        // from the request) and are part of EVERY search, applied on the chunk itself — so another
+        // customer's (or another related account's) chunk can never be returned, whatever the DocType /
+        // Key filter below ends up being. Legacy shared documents (no customer) stay visible to all.
+        var scope = caller.DataScope;
+
+        Expression<Func<RagDocumentChunk, bool>> filter = scope.SearchableChunks();
 
         if (docType.HasValue || !string.IsNullOrWhiteSpace(key))
         {
-            var documentIdsFiltered = await BuildDocumentFilterAsync(docType, key, cancellationToken);
+            var documentIdsFiltered = await BuildDocumentFilterAsync(scope, docType, key, cancellationToken);
 
             if (documentIdsFiltered.Count == 0)
             {
                 return [];
             }
 
-            filter = c => documentIdsFiltered.Contains(c.DocumentId);
+            filter = scope.SearchableChunks(documentIdsFiltered);
         }
 
         var searchOptions = new VectorSearchOptions<RagDocumentChunk>
@@ -76,6 +86,7 @@ public class RagSearchService(
         var documentIds = chunkResults.Select(r => r.Chunk.DocumentId).Distinct().ToList();
         var documentsById = (await context.RagDocuments
                 .AsNoTracking()
+                .Where(scope.SearchableDocuments())
                 .Where(d => documentIds.Contains(d.Id))
                 .ToListAsync(cancellationToken))
             .ToDictionary(d => d.Id);
@@ -98,22 +109,49 @@ public class RagSearchService(
             ranked.Add((chunk, document, distance, similarity, finalScore));
         }
 
-        var hits = ranked
+        var ordered = ranked
             .OrderByDescending(r => r.FinalScore)
-            .Take(top)
-            .Select(r => new RagSearchHit(
-                ChunkId: r.Chunk.Id,
-                DocumentId: r.Chunk.DocumentId,
-                FileName: r.Document.OriginalFileName,
-                Category: r.Document.Category,
-                ChunkIndex: r.Chunk.ChunkIndex,
-                Content: r.Chunk.Content,
-                Distance: r.Distance,
-                Similarity: r.Similarity))
+            .ToList();
+
+        // Optional second stage: the reranking model reads the best candidates and reorders them by how
+        // well they answer the question (null = not configured / failed / off: keep the order above).
+        var selected = ordered.Take(top).Select(r => (Candidate: r, RerankScore: (double?)null)).ToList();
+
+        if (rerank != false && options.RerankEnabled && ordered.Count >= 2)
+        {
+            var pool = ordered.Take(RerankRules.PoolSize(ordered.Count, top, options.RerankCandidates)).ToList();
+
+            var reranked = await rerankService.RerankAsync(
+                query, pool.Select(r => r.Chunk.Content).ToList(), top, cancellationToken);
+
+            if (reranked is not null)
+            {
+                selected = SelectRerankedCandidates(pool, reranked);
+            }
+        }
+
+        var hits = selected
+            .Select(s => new RagSearchHit(
+                ChunkId: s.Candidate.Chunk.Id,
+                DocumentId: s.Candidate.Chunk.DocumentId,
+                FileName: s.Candidate.Document.OriginalFileName,
+                Category: s.Candidate.Document.Category,
+                ChunkIndex: s.Candidate.Chunk.ChunkIndex,
+                Content: s.Candidate.Chunk.Content,
+                Distance: s.Candidate.Distance,
+                Similarity: s.Candidate.Similarity,
+                RerankScore: s.RerankScore))
             .ToList();
 
         return hits;
     }
+
+    internal static List<(T Candidate, double? RerankScore)> SelectRerankedCandidates<T>(
+        IReadOnlyList<T> pool, IReadOnlyList<RerankedItem> reranked)
+        => reranked
+            .Where(item => item.Index >= 0 && item.Index < pool.Count && item.Score >= 0.3d)
+            .Select(item => (Candidate: pool[item.Index], RerankScore: (double?)item.Score))
+            .ToList();
 
     private static string[] SplitWords(string text) =>
         text.Split(WordSeparators, StringSplitOptions.RemoveEmptyEntries)
@@ -140,11 +178,12 @@ public class RagSearchService(
     }
 
     private async Task<List<Guid>> BuildDocumentFilterAsync(
+        DataScope scope,
         RagDocType? docType,
         string? key,
         CancellationToken cancellationToken)
     {
-        var query = context.RagDocuments.AsNoTracking().AsQueryable();
+        var query = context.RagDocuments.AsNoTracking().Where(scope.SearchableDocuments());
 
         if (docType.HasValue)
         {

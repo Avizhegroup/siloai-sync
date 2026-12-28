@@ -1,15 +1,18 @@
 namespace SiloAI.Application.Api.Features;
 
-public class GetRagDocumentByIdQueryHandler(AiApiContext context) : IRequestHandler<GetRagDocumentByIdQuery, RagDocumentDetailsDto?>
+public class GetRagDocumentByIdQueryHandler(AiApiContext context, ICustomerContext caller) : IRequestHandler<GetRagDocumentByIdQuery, RagDocumentDetailsDto?>
 {
     public async Task<RagDocumentDetailsDto?> Handle(GetRagDocumentByIdQuery request, CancellationToken cancellationToken)
     {
         var doc = await context.RagDocuments
             .AsNoTracking()
+            .Where(caller.DataScope.ManageableDocuments())
             .Where(d => d.Id == request.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
         if (doc is null) return null;
+
+        var names = await WorkspaceNameLookup.LoadAsync(context, new[] { doc.WorkspaceId }, cancellationToken);
 
         var chunks = await context.RagDocumentChunks
             .AsNoTracking()
@@ -28,6 +31,8 @@ public class GetRagDocumentByIdQueryHandler(AiApiContext context) : IRequestHand
         return new RagDocumentDetailsDto
         {
             Id = doc.Id,
+            WorkspaceId = doc.WorkspaceId,
+            WorkspaceName = WorkspaceNameLookup.NameOf(names, doc.WorkspaceId),
             FileName = doc.FileName,
             OriginalFileName = doc.OriginalFileName,
             ContentType = doc.ContentType,
