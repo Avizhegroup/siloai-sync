@@ -1,370 +1,369 @@
-﻿# Inventory Counting — User Guide
+﻿# Inventory Counting (انبارگردانی با دستگاه هندهلد) — User Guide
 
-## 1. Overview
+## 1. Overview (معرفی انبارگردانی)
 
-Inventory Counting in Silo is performed using the handheld application. Each inventory counting operation is carried out under a specific Inventory Operation Code.
+انبارگردانی (Inventory Counting) in Silo is performed using the دستگاه هندهلد (handheld application). Each انبارگردانی operation is carried out under a specific کد عملیات انبارگردانی (Inventory Operation Code).
 
-The operation code identifies the scope of an inventory counting run and remains associated with the collected information and subsequent discrepancy reports.
+The کد عملیات identifies the scope of an انبارگردانی run and remains associated with the collected information and subsequent گزارش مغایرت‌های انبارگردانی (discrepancy reports).
 
-An inventory counting operation includes the following stages:
+An انبارگردانی operation includes the following stages:
 
-1. Creating an inventory operation code.
-2. Selecting the warehouses involved in the operation.
-3. Configuring the information displayed during inventory counting.
-4. Scanning tags using the handheld RFID reader.
-5. Recording additional information, including warehouse placement and descriptions.
-6. Saving inventory data on the handheld device.
-7. Synchronizing the collected information with the server.
-8. Reviewing inventory operation and discrepancy reports in the web application.
+1. Creating a کد عملیات انبارگردانی (online / با اینترنت).
+2. Selecting the انبارها (warehouses) involved in the operation.
+3. Configuring the اطلاعات قابل نمایش (information displayed) during انبارگردانی.
+4. Scanning tags (اسکن تگ‌های RFID یا بارکد) using the دستگاه هندهلد.
+5. Recording اطلاعات تکمیلی (additional information), including جانمایی (warehouse placement) and توضیحات (descriptions).
+6. Saving inventory data locally on the دستگاه هندهلد (ذخیره آفلاین / بدون اینترنت).
+7. Synchronizing and sending the collected information to the server (ارسال اطلاعات به سرور).
+8. Reviewing گزارش عملیات انبارگردانی and گزارش مغایرت‌های انبارگردانی in the web application (نرم‌افزار وب).
 
-## 2. Inventory Operation Code
+## 2. Inventory Operation Code (کد عملیات انبارگردانی)
 
-### 2.1. Purpose of an Operation Code
+### 2.1. Purpose of an Operation Code (کاربرد کد عملیات)
 
-Every inventory counting run is associated with an inventory operation code.
+Every انبارگردانی run is associated with a کد عملیات انبارگردانی.
 
-Operation codes can be created to divide an inventory counting process into separate scopes. For example, different codes can be assigned to:
+Operation codes (کدهای عملیات) can be created to divide an انبارگردانی process into separate scopes. For example, different codes can be assigned to:
 
-- Separate physical areas of a warehouse.
-- Different product groups or categories.
-- Products with different dimensions or sizes.
-- Individual product codes.
+- Separate physical areas of an انبار (بخش‌های فیزیکی مختلف انبار).
+- Different product groups or categories (گروه‌ها یا دسته‌های کالا).
+- Products with different dimensions or sizes (کالاهای با ابعاد و اندازه متفاوت، مثلاً بزرگ، متوسط و کوچک).
+- Individual product codes (کدهای کالای مجزا).
 
-For example, if a warehouse contains three physically separate areas, three different operation codes can be created. Alternatively, separate codes can be assigned to large, medium, and small products.
+For example, if an انبار contains three physically separate areas, three different کد عملیات can be created. Alternatively, separate codes can be assigned to large, medium, and small products.
 
-The operation description can identify the intended scope of each code.
+The توضیحات عملیات (operation description) can identify the intended scope of each code.
 
-### 2.2. Creating a New Operation Code
+### 2.2. Creating a New Operation Code (تعریف کد عملیات جدید — حالت آنلاین)
 
-To create a new operation code:
+To create a new کد عملیات:
 
-1. Log in to the handheld application.
-1. Log in to the handheld application.
-2. If access to inventory counting forms is enabled for your user account, open the **Inventory Counting** section.
-3. Select **Define New Operation Code**.
-4. Select the warehouses involved in the operation.
-5. Enter a description for the operation.
-6. Select **Receive Operation Code**.
+1. Log in to the دستگاه هندهلد application (وارد نرم‌افزار دستگاه هندهلد شوید).
+2. If access to انبارگردانی forms is enabled for your user account, open the **انبارگردانی** (Inventory Counting) section.
+3. Select **تعریف کد عملیات جدید** (Define New Operation Code).
+4. Select the انبارها (warehouses) involved in the operation.
+5. Enter توضیحات (a description) for the operation.
+6. Select **دریافت کد عملیات** (Receive Operation Code).
 
-The application generates a new operation code.
+The application generates a new کد عملیات.
 
-The description can identify the purpose or scope of the operation, such as a particular warehouse area, product category, or group of products.
+The توضیحات can identify the purpose or scope of the operation, such as a particular warehouse area, product category, or group of products.
 
-Creating a new operation code requires an online connection. A new operation code cannot be generated while the handheld application is offline.
+⚠️ **Online Requirement (نیاز به اینترنت / آنلاین بودن):** Creating a new کد عملیات requires an online internet connection (اتصال به اینترنت / حالت آنلاین). A new کد عملیات **cannot** be generated while the دستگاه هندهلد is offline (در حالت آفلاین یا بدون اینترنت امکان ساخت کد عملیات جدید وجود ندارد).
 
-### 2.3. Preparing Additional Handheld Devices
+### 2.3. Preparing Additional Handheld Devices (آماده‌سازی سایر دستگاه‌های هندهلد برای اسکن هم‌زمان)
 
-When the same inventory operation is performed using multiple handheld devices, each additional device needs to receive the operation information.
+When the same انبارگردانی operation is performed simultaneously using multiple دستگاه هندهلد (چند دستگاه هندهلد به صورت هم‌زمان), each additional device needs to receive the کد عملیات and operation information before starting.
 
-On each additional device:
+On each additional دستگاه هندهلد:
 
-1. Connect the device to the network.
-2. Open **Settings**.
-3. Select **Receive Information**.
-4. Select **Receive Full Information**.
+1. Connect the device to the network / internet (اتصال به شبکه و اینترنت در حالت آنلاین).
+2. Open **تنظیمات** (Settings).
+3. Select **دریافت اطلاعات** (Receive Information).
+4. Select **دریافت کامل اطلاعات** (Receive Full Information).
 
-This allows the device to receive the operation code and the information required to perform the inventory counting process.
+This allows the second or additional دستگاه هندهلد to receive the کد عملیات and the information required to perform the انبارگردانی process.
 
-### 2.4. Selecting an Existing Operation
+### 2.4. Selecting an Existing Operation (اجرای عملیات انبارگردانی موجود)
 
-To execute an existing inventory operation:
+To execute an existing انبارگردانی operation:
 
-1. Select **Execute Inventory Operation**.
-2. Review the available operations.
-3. Select the required operation by holding its row for several seconds.
-4. Confirm the selection.
+1. Select **اجرای عملیات انبارگردانی** (Execute Inventory Operation).
+2. Review the available operations in the list.
+3. Select the required operation by **holding its row for several seconds** (نگه داشتن دست به مدت چند ثانیه روی ردیف عملیات — با یک لمس ساده باز نمی‌شود).
+4. Confirm the selection (تأیید انتخاب).
 
 The operation list displays information such as:
 
-- Operation code.
-- Operation description.
-- Creation date.
-- User who created the operation.
-- Number of warehouses associated with the operation.
+- کد عملیات (Operation code).
+- توضیحات عملیات (Operation description).
+- تاریخ ایجاد (Creation date).
+- کاربر ایجادکننده (User who created the operation).
+- تعداد انبارها (Number of warehouses associated with the operation).
 
-After selecting the operation, the application asks which warehouses assigned to that operation are involved in the current inventory counting run.
+After selecting the operation, the application asks which انبارها assigned to that operation are involved in the current انبارگردانی run.
 
-The user can select all assigned warehouses or only a subset of them. The selected warehouses determine the warehouse scope used for displaying inventory information during the operation.
+The user can select all assigned انبارها or only a subset of them (مثلاً ۲ انبار از ۳ انبار تعریف‌شده). The selected انبارها determine the warehouse scope used for displaying inventory information during the operation.
 
-## 3. Inventory Counting Configuration
+## 3. Inventory Counting Configuration (تنظیمات انبارگردانی)
 
-### 3.1. Warehouse Selection
+### 3.1. Warehouse Selection (انتخاب انبارها)
 
-After selecting an operation code, the user selects the warehouses involved in the current run.
+After selecting a کد عملیات, the user selects the انبارها involved in the current run.
 
-For example, an operation may have been defined for three warehouses, while the current inventory counting activity covers only two of them.
+For example, an operation may have been defined for three انبارها, while the current انبارگردانی activity covers only two of them.
 
-The selected warehouses determine the scope of the inventory information displayed during the operation.
+The selected انبارها determine the scope of the inventory information displayed during the operation.
 
-Orange navigation keys at the bottom of the screen allow the user to move between the configuration stages.
+کلیدهای ناوبری نارنجی‌رنگ (Orange navigation keys) at the bottom of the screen allow the user to move between the configuration stages.
 
-### 3.2. Display Information
+### 3.2. Display Information (تنظیم اطلاعات قابل نمایش)
 
-The **Display Information** page allows the user to choose which inventory information is displayed during scanning.
+The **اطلاعات قابل نمایش** (Display Information) page allows the user to choose which inventory information is displayed during scanning.
 
 The available information includes:
 
-**RFID System Inventory**
+**موجودی سیستمی RFID (RFID System Inventory)**
 
-This represents the inventory expected to be present in the warehouse according to registered inbound and outbound documents in the RFID system.
+This represents the inventory expected to be present in the انبار according to registered inbound and outbound documents (اسناد ورود و خروج) in the RFID system.
 
-**Accounting Inventory**
+**موجودی حسابداری (Accounting Inventory)**
 
-This represents the inventory quantity obtained from the accounting system and associated with the selected inventory operation. It can be provided through an Excel file or another supported method.
+This represents the inventory quantity obtained from the سیستم حسابداری and associated with the selected کد عملیات انبارگردانی. It can be provided through a فایل اکسل or another supported method.
 
-**Scanned Tags**
+**تگ‌های خوانده‌شده (Scanned Tags)**
 
-This represents the tags physically read by the handheld device during the current inventory counting operation.
+This represents the tags physically read by the دستگاه هندهلد during the current انبارگردانی operation.
 
-Scanned tags are different from the total RFID system inventory. For example, the RFID system may show 1,000 units, while the handheld device has scanned only 200 tags so far.
+تگ‌های خوانده‌شده are different from the total موجودی سیستمی RFID. For example, the سیستم RFID may show 1,000 units, while the دستگاه هندهلد has scanned only 200 tags so far.
 
-The user can enable the RFID System Inventory and Accounting Inventory display options to view these values alongside the scanned results.
+The user can enable the موجودی سیستمی RFID and موجودی حسابداری display options to view these values alongside the scanned results.
 
-### 3.3. Result Segmentation
+### 3.3. Result Segmentation (تفکیک نتایج و نحوه دسته‌بندی)
 
-The **Result Segmentation** option determines how scanned results are displayed.
+The **تفکیک نتایج** (Result Segmentation) option determines how scanned results are displayed.
 
 Two display modes are available:
 
-- **Serial-based:** Displays individual serial numbers.
-- **Aggregated:** Groups scanned results according to selected product attributes.
+- **سریالی / بر اساس شماره سریال (Serial-based):** Displays individual serial numbers (شماره سریال‌ها).
+- **تجمیعی (Aggregated):** Groups scanned results according to selected product attributes.
 
-Aggregated results can be grouped by attributes such as:
+Aggregated (تجمیعی) results can be grouped by attributes such as:
 
-- Product Code.
-- Technical Code.
-- Dimensions or size.
-- Product Group.
-- Brand.
-- Product Type.
-- Dynamic product fields, such as country of manufacture.
+- کد کالا (Product Code).
+- کد فنی (Technical Code).
+- ابعاد یا اندازه (Dimensions or size).
+- گروه کالا (Product Group).
+- برند (Brand).
+- نوع محصول (Product Type).
+- فیلدهای اطلاعاتی پویا، نظیر کشور سازنده (Dynamic product fields, such as country of manufacture).
 
-In aggregated mode, the application groups the scanned tags and displays the corresponding count and aggregated quantity or measurement.
+In تجمیعی mode, the application groups the scanned tags and displays the corresponding تعداد و مقدار یا متراژ تجمیعی (count and aggregated quantity or measurement).
 
-## 4. RFID Scanning
+## 4. RFID Scanning (خواندن تگ‌ها با دستگاه هندهلد)
 
-### 4.1. Starting the Scan
+### 4.1. Starting the Scan (شروع اسکن و تنظیم توان)
 
-After completing the configuration, the user enters the main RFID reading page.
+After completing the configuration, the user enters the main قرائت RFID (RFID reading) page.
 
-Pressing the handheld device's trigger once starts continuous RFID scanning. The trigger does not need to remain pressed while scanning.
+Pressing the دستگاه هندهلد trigger (**کلید ماشه / گان**) once starts continuous RFID scanning (خواندن پیوسته). The trigger (ماشه) does not need to remain pressed while scanning.
 
-The RFID indicator displays the current scanning status.
+The نشانگر RFID (RFID indicator) at the top of the screen displays the current scanning status.
 
-By touching the RFID indicator, the user can adjust the device's reading power from 1 to 100 percent. The power is generally set to 100 percent for inventory counting.
+By touching the نشانگر RFID, the user can adjust the device's reading power (**توان / پاور دستگاه**) from 1 to 100 percent. The power is generally set to 100 percent for انبارگردانی.
 
-Note: In system terminology, a "tag" refers to the item's identification medium, which may be either an RFID tag or a barcode.
+Note: In system terminology, a "تگ" (tag) refers to the item's identification medium, which may be either a تگ RFID or a بارکد (barcode).
 
-### 4.2. Stopping the Scan
+### 4.2. Stopping the Scan (توقف اسکن و تگ‌های ثبت‌نشده)
 
-Press the trigger again to stop scanning.
+Press the ماشه (trigger) again to stop scanning (توقف قرائت).
 
 After scanning stops:
 
-- The RFID indicator changes to show that reading has stopped.
-- The total number of physically scanned tags is displayed.
+- The نشانگر RFID changes to show that reading has stopped.
+- The total number of physically scanned tags (تعداد کل تگ‌های فیزیکی خوانده‌شده) is displayed.
 
-Tags that do not belong to the project's database are separated and displayed under **Unregistered Tags**.
+Tags that do not belong to the project's database are separated and displayed under **برچسب‌های ثبت‌نشده / تگ‌های رجیسترنشده** (Unregistered Tags).
 
-### 4.3. Viewing Scanned Results
+### 4.3. Viewing Scanned Results (مشاهده نتایج و اعمال فیلتر)
 
-The handheld application provides three separate tabs:
+The دستگاه هندهلد application provides three separate tabs (برگه‌ها / زبانه‌ها):
 
-- **Read:** Displays information about tags read during the current operation.
-- **RFID Inventory:** Displays RFID system inventory information.
-- **Accounting:** Displays accounting inventory information.
+- **خوانده‌شده‌ها (Read):** Displays information about tags read during the current operation.
+- **موجودی RFID (RFID Inventory):** Displays موجودی سیستمی RFID information.
+- **حسابداری (Accounting):** Displays موجودی حسابداری information.
 
-The filter option displays the product codes represented among the scanned results.
+Touching the آیکون فیلتر (filter option) displays the product codes (کدهای محصول) represented among the scanned results.
 
-Selecting a technical code filters all three tabs to the selected product. This allows the user to view the related scanned, RFID inventory, and accounting information together.
+Selecting a کد فنی (technical code) filters all three tabs (خوانده‌شده‌ها، موجودی RFID، حسابداری) simultaneously to the selected product. This allows the user to view the related scanned, موجودی RFID, and موجودی حسابداری information together.
 
-## 5. Additional Information
+## 5. Additional Information (اطلاعات تکمیلی)
 
-### 5.1. Additional Information Page
+### 5.1. Additional Information Page (صفحه اطلاعات تکمیلی)
 
-After completing the scanning process, the user proceeds to the **Additional Information** page.
+After completing the scanning process, the user proceeds to the **اطلاعات تکمیلی** (Additional Information) page.
 
-This page provides options for recording supplementary information associated with the inventory counting results.
+This page provides options for recording supplementary information associated with the انبارگردانی results.
 
 The available information includes:
 
-- Warehouse placement.
-- Description.
+- جانمایی / محل قرارگیری کالا در انبار (Warehouse placement).
+- توضیحات (Description).
 
-### 5.2. Warehouse Placement
+### 5.2. Warehouse Placement (ثبت یا اصلاح جانمایی کالا)
 
-The user can modify or record the warehouse placement of an item during inventory counting.
+The user can modify or record the جانمایی / محل قرارگیری کالا در انبار during انبارگردانی.
 
 This allows the placement information associated with an item to be corrected when necessary.
 
-### 5.3. Description
+### 5.3. Description (ثبت توضیحات)
 
-The user can enter an additional description for an inventory record on the Additional Information page.
+The user can enter an additional توضیحات (description) for an انبارگردانی record on the اطلاعات تکمیلی page.
 
-## 6. Saving and Synchronizing Inventory Data
+## 6. Saving and Synchronizing Inventory Data (ذخیره آفلاین و ارسال اطلاعات به سرور)
 
-### 6.1. Saving Inventory Data
+### 6.1. Saving Inventory Data (ذخیره آفلاین در دستگاه هندهلد)
 
-After completing the inventory counting process and entering any required additional information, the user can save the operation.
+After completing the انبارگردانی process and entering any required اطلاعات تکمیلی, the user can save (ذخیره) the operation.
 
-Inventory counting supports offline data collection after the operation code has been created online and the required information has been received by the handheld device.
+انبارگردانی supports offline data collection (عملیات در حالت آفلاین / بدون اینترنت) **only after** the کد عملیات has been created online (به‌صورت آنلاین) and the required information has been received (دریافت کامل اطلاعات) by the دستگاه هندهلد.
 
-During the offline stage, inventory data is stored locally on the handheld device. Saving the operation does not immediately transfer the data to the server.
+During the offline stage (مثلاً در سوله یا انبار بدون اینترنت), inventory data is stored locally in the حافظه دستگاه هندهلد. Saving the operation does not immediately transfer the data to the server.
 
-### 6.2. Sending Information to the Server
+### 6.2. Sending Information to the Server (ارسال اطلاعات به سرور)
 
-After connecting to Wi-Fi and establishing access to the server:
+After connecting to Wi-Fi (شبکه بی‌سیم) and establishing access to the server:
 
-1. Open the handheld application in online mode.
-2. Return to the main screen.
-3. Select **Send Information**.
+1. Open the دستگاه هندهلد application in online mode (حالت آنلاین).
+2. Return to the صفحه اصلی (main screen).
+3. Select **ارسال اطلاعات** (Send Information).
 
-The collected inventory counting data is then transferred to the server.
+The collected انبارگردانی data is then transferred to the server.
 
-## 7. Inventory Counting Reports in the Web Application
+## 7. Inventory Counting Reports in the Web Application (گزارش‌های انبارگردانی در نرم‌افزار وب)
 
-### 7.1. Accessing Inventory Counting Reports
+### 7.1. Accessing Inventory Counting Reports (مسیر دسترسی به گزارش‌ها)
 
-In the web application, inventory counting reports are available under:
+In the نرم‌افزار وب (web application), انبارگردانی reports are available under:
 
-**Warehouse Operations → Inventory Counting**
+**عملیات‌های انبار ← انبارگردانی** (Warehouse Operations → Inventory Counting)
 
 Two report options are available:
 
-1. **Inventory Operation Report**
-2. **Inventory Discrepancies Report**
+1. **گزارش عملیات انبارگردانی** (Inventory Operation Report)
+2. **گزارش مغایرت‌های انبارگردانی** (Inventory Discrepancies Report)
 
-The visibility of these report links depends on the user's access permissions. If these options are not visible in your menu, contact your supervisor to review and enable your access permissions.
+The visibility of these report links depends on the user's access permissions (سطح دسترسی). If these options are not visible in your menu, contact your supervisor (سرپرست) to review and enable your access permissions.
 
-### 7.2. Inventory Operation Report
+### 7.2. Inventory Operation Report (گزارش عملیات انبارگردانی)
 
-The Inventory Operation Report displays information collected during an inventory counting operation.
+The گزارش عملیات انبارگردانی displays information collected during an انبارگردانی operation.
 
-The operation code is the main filter.
+The کد عملیات (operation code) is the main filter.
 
 Additional filters include:
 
-- Warehouse.
-- Date.
-- Product.
+- انبار (Warehouse).
+- تاریخ (Date).
+- کالا (Product).
 
-For example, when an operation covers multiple warehouses or takes place over several days, the user can select a particular warehouse or date to narrow the results.
+For example, when an operation covers multiple انبارها or takes place over several days, the user can select a particular انبار or تاریخ to narrow the results.
 
-The user can also select a product and run the search to display only the information and serial numbers associated with that product and the selected operation.
+The user can also select a کالا and run the جست‌وجو (search) to display only the information and شماره سریال‌ها associated with that product and the selected کد عملیات.
 
-This report focuses on displaying the information collected during the inventory counting operation.
+This report focuses on displaying the information collected during the انبارگردانی operation.
 
-## 8. Inventory Discrepancy Report
+## 8. Inventory Discrepancy Report (گزارش مغایرت‌های انبارگردانی)
 
-### 8.1. Purpose of the Report
+### 8.1. Purpose of the Report (کاربرد گزارش مغایرت)
 
-The Inventory Discrepancy Report compares tags identified by handheld devices with three inventory references:
+The گزارش مغایرت‌های انبارگردانی compares tags identified by دستگاه هندهلد with three inventory references:
 
-1. RFID System Inventory.
-2. Accounting Inventory.
-3. Physical Count.
+1. موجودی سیستمی RFID (RFID System Inventory).
+2. موجودی حسابداری (Accounting Inventory).
+3. شمارش فیزیکی (Physical Count).
 
-The report identifies discrepancies between scanned results and these references. It also provides information about the serial numbers associated with the discrepancies.
+The report identifies discrepancies (مغایرت‌ها) between scanned results and these references. It also provides information about the شماره سریال‌ها associated with the discrepancies.
 
-Unlike the Inventory Operation Report, which displays the information collected during the operation, the discrepancy report provides comparison and discrepancy identification capabilities.
+Unlike the گزارش عملیات انبارگردانی, which displays the information collected during the operation, the گزارش مغایرت‌های انبارگردانی provides comparison and discrepancy identification capabilities.
 
-### 8.2. Searching the Report
+### 8.2. Searching the Report (جست‌وجو در گزارش مغایرت)
 
 The report can be searched using information such as:
 
-- Operation code.
-- Date range.
-- Warehouse or warehouses.
+- کد عملیات (Operation code).
+- بازه تاریخ (Date range).
+- انبار یا انبارها (Warehouse or warehouses).
 
-After selecting the required filters and running the search, the results are displayed in an aggregated table grouped by product code.
+After selecting the required filters and running the جست‌وجو (search), the results are displayed in an aggregated table grouped by کد کالا (product code).
 
-### 8.3. Aggregated Inventory Results
+### 8.3. Aggregated Inventory Results (نمایش اطلاعات تجمیعی موجودی)
 
-The report displays inventory information for each product, including:
+The report displays inventory information for each کالا, including:
 
-- RFID system inventory.
-- Accounting inventory.
-- Physical count.
-- Number and quantity of identified items.
-- Discrepancies between scanned results and the inventory references.
+- موجودی سیستمی RFID.
+- موجودی حسابداری.
+- شمارش فیزیکی.
+- تعداد و مقدار شناسایی‌شده (Number and quantity of identified items).
+- مغایرت‌ها (Discrepancies) between scanned results and the three inventory references.
 
-The discrepancy information includes comparisons between identified items and each of the three inventory references.
+The discrepancy information includes comparisons between identified items and each of the three inventory references (سیستم RFID، حسابداری، شمارش فیزیکی).
 
-### 8.4. Extra Serials
+### 8.4. Extra Serials (سریال‌های اضافه / مغایرت اضافی)
 
-An extra serial is a serial number that is physically identified during inventory counting but is not expected to be present according to RFID system inventory.
+An extra serial (سریال اضافه) is a شماره سریال that is physically identified during انبارگردانی but is not expected to be present according to موجودی سیستمی RFID.
 
-For example, an outbound document may already have been registered for a serial number. If the corresponding tag is subsequently scanned during inventory counting, the serial is identified as an extra item.
+For example, an outbound document (سند خروج) may already have been registered for a شماره سریال. If the corresponding tag is subsequently scanned during انبارگردانی, the serial is identified as a کالای اضافه (extra item).
 
-### 8.5. Missing Serials
+### 8.5. Missing Serials (سریال‌های کسری / مغایرت کسری)
 
-A missing serial is a serial number that is expected to be present according to registered inventory movements but is not identified during the physical inventory counting operation.
+A missing serial (سریال کسری) is a شماره سریال that is expected to be present according to registered inventory movements (ورود و خروج ثبت‌شده) but is not identified during the انبارگردانی (handheld counting) operation.
 
-For example, an inbound movement may have been registered without a subsequent outbound movement. The serial is therefore expected to be in the warehouse. If its tag is not scanned during inventory counting, the serial is identified as missing.
+For example, an inbound movement (سند ورود) may have been registered without a subsequent outbound movement (سند خروج). The serial is therefore expected to be in the انبار. If its tag is not scanned during انبارگردانی, the serial is identified as کسری (missing).
 
-### 8.6. Serial-Level Discrepancy Information
+### 8.6. Serial-Level Discrepancy Information (جزئیات مغایرت در سطح سریال)
 
-The discrepancy report identifies the individual serial numbers associated with extra and missing items.
+The گزارش مغایرت identifies the individual شماره سریال‌ها associated with کالاهای اضافه و کسری.
 
-Consequently, the report does not only display an aggregated discrepancy quantity. It also provides the list of serial numbers associated with each discrepancy.
+Consequently, the report does not only display an aggregated discrepancy quantity. It also provides the list of شماره سریال‌ها associated with each discrepancy.
 
-### 8.7. Serial History
+### 8.7. Serial History (مشاهده سوابق و تاریخچه سریال)
 
-The discrepancy report provides a **Records** (سوابق) option for discrepancy records.
+The گزارش مغایرت provides a **سوابق** (Records) option for discrepancy records.
 
-Selecting this option loads information such as:
+Selecting **سوابق** loads information such as:
 
-- Production date.
-- Location.
-- Serial history.
-- Previous inventory counting operations in which the serial was present.
+- تاریخ تولید (Production date).
+- موقعیت مکانی / لوکیشن (Location).
+- تاریخچه کامل سریال (Serial history).
+- انبارگردانی‌های قبلی (Previous انبارگردانی operations in which the serial was present).
 
 This information helps the user investigate the circumstances associated with a discrepancy and identify its possible cause.
 
-The report allows users to document discrepancy details with specific descriptions and supports the process of identifying and resolving inventory discrepancies.
+The report allows users to document discrepancy details with specific descriptions (ثبت مغایرت با توضیحات مشخص) and supports the process of identifying and resolving inventory discrepancies (رفع مغایرت).
 
-## 9. Importing Accounting Inventory and Physical Count from Excel
+## 9. Importing Accounting Inventory and Physical Count from Excel (ورود موجودی حسابداری و شمارش فیزیکی با اکسل)
 
-### 9.1. Excel File Structure
+### 9.1. Excel File Structure (ساختار فایل‌های اکسل)
 
-Accounting inventory and physical count information can be imported through Excel files.
+موجودی حسابداری and شمارش فیزیکی information can be imported through فایل‌های اکسل (Excel files).
 
 Both files use the same structure and contain two columns:
 
-- Product Code.
-- Amount (quantity or measurement, such as length/meterage).
+- **کد کالا** (Product Code).
+- **مقدار** (Amount — quantity or measurement, such as length/meterage / تعداد یا متراژ).
 
-The accounting inventory file contains the accounting amount or measurement for each product code.
+The فایل اکسل حسابداری contains the accounting amount or measurement for each کد کالا.
 
-The physical count file contains the physically counted amount or measurement for each product code.
+The فایل اکسل شمارش فیزیکی contains the physically counted amount or measurement for each کد کالا.
 
-### 9.2. Uploading the Accounting Inventory File
+### 9.2. Uploading the Accounting Inventory File (بارگذاری اکسل حسابداری)
 
-To upload accounting inventory:
+To upload موجودی حسابداری:
 
-1. Enter or select the required inventory operation code.
-2. Select **Upload Accounting Excel**.
-3. Choose the prepared accounting Excel file.
+1. Enter or select the required کد عملیات انبارگردانی.
+2. Select **بارگذاری اکسل حسابداری** (Upload Accounting Excel).
+3. Choose the prepared فایل اکسل حسابداری.
 4. Wait for the file to be processed.
 
-After successful processing, the application displays a success message.
+After successful processing, the application displays a پیام موفقیت عملیات (success message).
 
-### 9.3. Uploading the Physical Count File
+### 9.3. Uploading the Physical Count File (بارگذاری اکسل شمارش فیزیکی)
 
-To upload physical count information:
+To upload شمارش فیزیکی information:
 
-1. Select the physical count upload option.
-2. Choose the prepared physical count Excel file.
+1. Select the physical count Excel upload option (گزینه بارگذاری فایل شمارش فیزیکی).
+2. Choose the prepared فایل اکسل شمارش فیزیکی.
 3. Wait for the file to be processed.
 
-The physical count file follows the same two-column structure as the accounting inventory file.
+The فایل اکسل شمارش فیزیکی follows the same two-column structure (**کد کالا** و **مقدار**) as the accounting inventory file.
 
-After successful processing, the application displays a success message.
+After successful processing, the application displays a پیام موفقیت عملیات (success message).
 
-### 9.4. Using Imported Information in Discrepancy Reports
+### 9.4. Using Imported Information in Discrepancy Reports (استفاده در گزارش مغایرت)
 
-After uploading the accounting inventory and physical count files, the user can run the report search again.
+After uploading the موجودی حسابداری and شمارش فیزیکی Excel files, the user can run the report جست‌وجو (search) again.
 
-The discrepancy report uses the imported accounting inventory and physical count information alongside the tags scanned by the handheld RFID reader.
+The گزارش مغایرت uses the imported موجودی حسابداری and شمارش فیزیکی information alongside the tags scanned by the دستگاه هندهلد.
 
-This allows the user to compare the scanned items with both accounting inventory and physical count quantities.
+This allows the user to compare the scanned items with both موجودی حسابداری and شمارش فیزیکی quantities.

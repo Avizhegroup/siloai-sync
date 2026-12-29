@@ -1,4 +1,4 @@
-namespace SiloAI.Application.Shared.Contracts.Rag;
+﻿namespace SiloAI.Application.Shared.Contracts.Rag;
 
 public record RagSearchHit(
     Guid ChunkId,
