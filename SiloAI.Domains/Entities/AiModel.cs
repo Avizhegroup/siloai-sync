@@ -28,7 +28,13 @@ public enum AiModelKind
     /// Native reranking model that scores retrieved passages against a question. Assignable to
     /// <see cref="UsageFeature.Reranking"/>. When no model is assigned, search keeps its hybrid order.
     /// </summary>
-    Reranking = 7
+    Reranking = 7,
+
+    /// <summary>
+    /// Decision model: reads a state and typed questions (noul, choice, score) and answers each with
+    /// probabilities instead of free text. Assignable to <see cref="UsageFeature.DecisionMaking"/>.
+    /// </summary>
+    DecisionMaking = 8
 }
 
 /// <summary>

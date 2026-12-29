@@ -14,6 +14,7 @@ lets an **admin** operate it. It was created for the Silo WMS (warehouse managem
 | **Image generation** | Instructions + text + images in → generated image out (no RAG) | `api/image-generation` |
 | **Image analysis** | Instructions + optional text + images in → text out (no RAG) | `api/image-analysis` |
 | **Video generation** | Text prompt (+ reference image / video / remix, as the model entry allows) in → video out; asynchronous jobs, play and download | `api/video-generation*` |
+| **Decision making** | A state and typed questions in → answers with probabilities out | `api/decisions` |
 | **Speech** | Speech-to-text and text-to-speech (admin panel; voice chat for customers) | `api/speech/*`, `api/rag/chat/voice` |
 | **Billing** | Every model call is priced and debited from the customer's credit through an append-only ledger | `admin/financial/*` |
 | **Admin panel** | Blazor Server UI to manage workspaces, customers, API keys, models, pricing, knowledge, instructions | the `SiloAI.UI` project |
@@ -271,6 +272,7 @@ instructions for image tasks (one key per analysis job).
 | Image | `api/image/ocr` | API key only |
 | Image generation / analysis | `api/image-generation`, `api/image-analysis` | JWT or API key |
 | Video generation | `api/video-generation` (`options`, `POST`, `GET`, `GET {id}`, `GET {id}/content`, `DELETE {id}`) | JWT or API key |
+| Decision making | `api/decisions` (see `docs/Decision-Making.md`) | JWT or API key |
 | Speech | `api/speech/{transcribe,synthesize}` | admin JWT (customers use voice chat) |
 
 Every response of a model-using endpoint carries `price` (`toman`, `usd`, exchange rate) when billed to a
@@ -294,7 +296,7 @@ Pages: `/` home, `/dashboard`, `/chat` (customer picker in a bar: `DataScopePick
 workspace + optional customer in the form, list in a modal), `/workspaces` (admin only: CRUD),
 `/customers` (workspace field), `/api-keys`, `/ai-models`, `/financial`, `/image-generation`,
 `/video-generation` (admin only: prompt, model-driven options, jobs, player, download),
-`/image-analysis`, `/speech`, account pages.
+`/image-analysis`, `/speech`, `/decision-making` (admin only: try decision models), account pages.
 
 Reusable components: `DataScopePicker` (panel-wide customer/account choice, Chat page),
 `WorkspaceSelect` (workspace field of a form; `AutoSelectFirst` for new records), `CustomerSelect`
@@ -366,12 +368,19 @@ project: handler logic that needs EF is kept thin and delegates decisions to pur
 | Instruction handlers | `SiloAI.Application.Api/Features/RagInstructions/*` |
 | Customer handlers | `SiloAI.Application.Api/Features/Customer/*` |
 | Indexing / search / chat | `SiloAI.Agent/Rag/*`, `SiloAI.Agent/Chat/*` |
+| Decision making | `docs/Decision-Making.md`; `SiloAI.Agent/DecisionMaking/*`, `SiloAI.Application.Api/Features/DecisionMaking/*` |
+| Retrieval sufficiency | `docs/Retrieval-Sufficiency.md`; `SiloAI.Agent/Rag/Sufficiency/*` |
 | Reranking of search results | `docs/Reranking.md`; `SiloAI.Agent/Rag/LlmRagRerankService.cs`, `RerankInvoker.cs`, `SiloAI.Application.Shared/Features/Rag/RerankRules.cs` |
 | Pricing and ledger | `SiloAI.Application.Api/Services/*` |
 | Video generation | `docs/Video-Generation.md`; `SiloAI.Application.Api/Services/Video*.cs`, `Features/VideoGeneration/*`, `SiloAI.Agent/VideoGeneration/*` |
 | Entities, context, migrations | `SiloAI.Domains/*` |
 | Design system | `DESIGN.md`, `SiloAI.UI/wwwroot/styles/*` |
 | Tests | `SiloAI.Tests/*` |
+
+## RAG retrieval sufficiency
+
+Optional (off by default): the decision model judges whether the retrieved chunks together can answer the
+question. See [Retrieval sufficiency](docs/Retrieval-Sufficiency.md).
 
 ## RAG chat reranking
 

@@ -984,3 +984,8 @@ Review the stage that produced the problem:
 | Ownership/scope | `SiloAI.Application.Shared/Features/RelatedAccounts/RelatedAccountRules.cs` |
 | Pricing formula | `SiloAI.Application.Shared/Features/Financial/ChargeResult.cs` |
 | Database entities | `SiloAI.Domains/Entities/RagDocument.cs`, `RagDocumentChunk.cs`, `RagInstruction.cs` |
+
+## Retrieval sufficiency evaluation
+
+When `RAG:RetrievalSufficiency:Enabled` is true, the 0.3 cut-off described in this document no longer decides
+which evidence the RAG chat evaluates. See [Retrieval sufficiency](Retrieval-Sufficiency.md).

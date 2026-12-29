@@ -121,3 +121,8 @@ reconciliation. The provider may still charge the operator. Billing failures do 
 
 There is **no schema change**: model kinds and usage features are stored as plain integers, so the new
 members need no migration.
+
+## Retrieval sufficiency evaluation
+
+When `RAG:RetrievalSufficiency:Enabled` is true, the 0.3 cut-off described in this document no longer decides
+which evidence the RAG chat evaluates. See [Retrieval sufficiency](Retrieval-Sufficiency.md).

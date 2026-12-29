@@ -70,6 +70,10 @@
                                 {
                                     <span class="small text-muted">@VideoSummary(m)</span>
                                 }
+                                else if (m.Kind == AiModelKind.DecisionMaking)
+                                {
+                                    <span class="small text-muted">پرسش‌های noul، choice و score</span>
+                                }
                                 else if (m.Kind == AiModelKind.Reranking)
                                 {
                                     <span class="small text-muted">مدل اختصاصی بازرتبه‌بندی نتایج جستجوی RAG</span>
@@ -200,6 +204,15 @@
                         تا مرتبط‌ترین بخش‌ها اول بیایند. شناسه یک مدل اختصاصی Rerank پشتیبانی‌شده توسط ارائه‌دهنده را وارد کنید؛
                         سپس در تب «تخصیص مدل به مشتریان» (مدل پیش‌فرض یا اختصاصی هر مشتری) آن را به قابلیت «بازرتبه‌بندی نتایج جستجو» اختصاص دهید.
                         تا وقتی مدلی اختصاص داده نشود، جستجو مثل قبل (برداری + کلمه‌ای) کار می‌کند.
+                    </div>
+                }
+                else if (_form.Kind == AiModelKind.DecisionMaking)
+                {
+                    <div class="alert alert-info mt-3 mb-0" role="note">
+                        <i class="bi bi-info-circle me-2"></i>
+                        مدل تصمیم‌گیری، وضعیت و پرسش‌های ساختارمند را می‌خواند و برای هر پرسش پاسخ همراه با احتمال می‌دهد.
+                        شناسه مدل ارائه‌دهنده را وارد کنید (مثلاً <span class="mono" dir="ltr">openai/gpt-6-luna-decisions</span>)
+                        و در تب «تخصیص مدل به مشتریان» آن را به قابلیت «تصمیم‌گیری» اختصاص دهید.
                     </div>
                 }
                 else if (_form.Kind == AiModelKind.VideoGeneration)
@@ -402,7 +415,7 @@
                                 }
                                 <TelerikDropDownList TItem="AiModelDto"
                                                      TValue="Guid?"
-                                                     Data="@(_normalModels ?? new List<AiModelDto>())"
+                                                     Data="@ModelsFor(assignment.Feature)"
                                                      TextField="@nameof(AiModelDto.Name)"
                                                      ValueField="@nameof(AiModelDto.Id)"
                                                      Value="@assignment.AiModelId"

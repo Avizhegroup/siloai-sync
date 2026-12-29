@@ -106,8 +106,10 @@ public class UpsertAiModelCommandHandler(AiApiContext context) : IRequestHandler
             // A reranking model reads text (the question and the passages) and answers with text (the
             // scores), priced per token: it never takes other inputs.
             var isRerank = input.Kind == AiModelKind.Reranking;
-            model.SupportsTextInput = isVideo || isRerank;
-            model.SupportsTextOutput = isRerank;
+            // A decision model reads text (state and questions) and answers with typed text, priced per token.
+            var isDecision = input.Kind == AiModelKind.DecisionMaking;
+            model.SupportsTextInput = isVideo || isRerank || isDecision;
+            model.SupportsTextOutput = isRerank || isDecision;
             model.SupportsImageInput = isVideo && input.SupportsImageInput;
             model.SupportsVideoInput = isVideo && input.SupportsVideoInput;
             model.SupportsVideoOutput = isVideo;

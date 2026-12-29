@@ -109,6 +109,8 @@ public class ChatAgentService(
                 // Innermost: swaps in the retrieval-augmented text for the current turn only, so
                 // the saved history keeps the plain question (see TurnMessageSubstitution).
                 .Use(inner => new TurnMessageSubstitutingChatClient(inner))
+                // Does nothing unless the current turn evaluates retrieval sufficiency.
+                .Use(inner => new RetrievalSufficiencyChatClient(inner))
                 .Build();
 
             var contextProviders = includeAutoRagContext

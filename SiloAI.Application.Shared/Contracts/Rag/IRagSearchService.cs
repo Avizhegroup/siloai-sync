@@ -11,6 +11,10 @@ public record RagSearchHit(
     double Similarity,
     double? RerankScore = null);
 
+/// <param name="Hits">What <see cref="IRagSearchService.SearchAsync"/> returns (rerank cut-off applied).</param>
+/// <param name="Candidates">The bounded, ranked set before the rerank score cut-off.</param>
+public record RagSearchResult(IReadOnlyList<RagSearchHit> Hits, IReadOnlyList<RagSearchHit> Candidates);
+
 /// <summary>
 /// Semantic retrieval over the RAG knowledge base. The implementation embeds the user
 /// query and ranks chunks by SQL Server 2025 <c>VECTOR_DISTANCE('cosine', …)</c>.
@@ -36,4 +40,15 @@ public interface IRagSearchService
         string? key,
         CancellationToken cancellationToken,
         bool? rerank = null);
+
+    /// <summary>
+    /// <see cref="SearchAsync"/> plus the candidates before the rerank cut-off, for retrieval sufficiency
+    /// evaluation. Implementations without a cut-off return the hits as candidates.
+    /// </summary>
+    async Task<RagSearchResult> SearchWithCandidatesAsync(
+        string query, int topK, RagDocType? docType, string? key, CancellationToken cancellationToken)
+    {
+        var hits = await SearchAsync(query, topK, docType, key, cancellationToken);
+        return new(hits, hits);
+    }
 }

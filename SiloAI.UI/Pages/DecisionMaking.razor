@@ -1,0 +1,93 @@
+@page "/decision-making"
+@using Telerik.Blazor.Components
+@attribute [Authorize(Policy = UiPolicies.AdminOnly)]
+
+<PageTitle>تصمیم‌گیری — پنل مدیریت هوش مصنوعی سیلو</PageTitle>
+
+<h2>تصمیم‌گیری</h2>
+<p class="text-muted">وضعیت و پرسش‌های ساختارمند به مدل داده می‌شود و پاسخ هر پرسش همراه با احتمال برمی‌گردد.</p>
+
+<div class="card-ai mt-3">
+    <div class="card-ai-header">
+        <span><i class="bi bi-signpost-split me-2"></i>درخواست</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="LoadSample" disabled="@_isSending">نمونه</button>
+    </div>
+    <div class="p-4">
+        <label class="form-label">وضعیت (state) — متن یا JSON</label>
+        <TelerikTextArea @bind-Value="_state" Rows="4" Enabled="@(!_isSending)" Width="100%" />
+
+        @foreach (var question in _questions)
+        {
+            <div class="row g-3 mt-2" @key="question">
+                <div class="col-md-3">
+                    <label class="form-label">شناسه پرسش</label>
+                    <TelerikTextBox @bind-Value="question.Id" Enabled="@(!_isSending)" Width="100%" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">نوع</label>
+                    <TelerikDropDownList TItem="TypeOption" TValue="string" Data="@Types"
+                                         TextField="@nameof(TypeOption.Text)" ValueField="@nameof(TypeOption.Value)"
+                                         @bind-Value="question.Type" Enabled="@(!_isSending)" Width="100%" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">دستورالعمل</label>
+                    <TelerikTextBox @bind-Value="question.Instructions" Enabled="@(!_isSending)" Width="100%" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label">معیارها</label>
+                    <TelerikTextArea @bind-Value="question.Criteria" Rows="3" Enabled="@(!_isSending)" Width="100%" />
+                    <div class="form-text">@CriteriaHint(question.Type)</div>
+                </div>
+                <div class="col-12 text-end">
+                    <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => RemoveQuestion(question)"
+                            disabled="@(_isSending || _questions.Count == 1)">
+                        <i class="bi bi-trash me-1"></i>حذف پرسش
+                    </button>
+                </div>
+            </div>
+        }
+
+        <div class="mt-4 d-flex gap-2">
+            <button type="button" class="btn btn-primary" @onclick="SendAsync" disabled="@_isSending">
+                <i class="bi bi-stars me-1"></i>اجرا
+            </button>
+            <button type="button" class="btn btn-outline-primary" @onclick="AddQuestion" disabled="@_isSending">
+                <i class="bi bi-plus-lg me-1"></i>پرسش جدید
+            </button>
+        </div>
+    </div>
+</div>
+
+@if (_result is not null)
+{
+    <div class="card-ai mt-3">
+        <div class="card-ai-header">
+            <span><i class="bi bi-card-checklist me-2"></i>نتیجه</span>
+            <span class="small text-muted mono" dir="ltr">@_result.Model · in: @_result.TokenUsage.InputTokenCount · out: @_result.TokenUsage.OutputTokenCount</span>
+        </div>
+        <TelerikGrid Data="@_result.Answers.ToList()" Class="grid-flush">
+            <GridColumns>
+                <GridColumn Title="پرسش">
+                    <Template Context="row">
+                        <span class="mono" dir="ltr">@(((KeyValuePair<string, DecisionAnswerDto>)row).Key)</span>
+                    </Template>
+                </GridColumn>
+                <GridColumn Title="پاسخ">
+                    <Template Context="row">
+                        <span class="mono" dir="auto">@Describe(((KeyValuePair<string, DecisionAnswerDto>)row).Value)</span>
+                    </Template>
+                </GridColumn>
+                <GridColumn Title="احتمال‌ها">
+                    <Template Context="row">
+                        <span class="mono small" dir="ltr">@Probabilities(((KeyValuePair<string, DecisionAnswerDto>)row).Value)</span>
+                    </Template>
+                </GridColumn>
+            </GridColumns>
+        </TelerikGrid>
+    </div>
+}
+
+@if (_isSending)
+{
+    <TelerikLoaderContainer LoaderType="@LoaderType.InfiniteSpinner" Text="در حال تصمیم‌گیری..." />
+}

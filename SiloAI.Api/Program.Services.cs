@@ -1,4 +1,5 @@
 ﻿using SiloAI.Agent.Chat;
+using SiloAI.Agent.DecisionMaking;
 using SiloAI.Agent.Rag;
 using SiloAI.Agent.Tasks;
 using SiloAI.Api.Auth;
@@ -51,6 +52,8 @@ public static partial class Program
         services.AddScoped<AiCostCalculator>();
 
         services.AddRagServices(configuration);
+
+        services.AddDecisionServices(configuration);
 
         services.AddApplicationAiApiServices(configuration);
 

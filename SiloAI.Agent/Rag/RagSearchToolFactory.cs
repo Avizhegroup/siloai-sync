@@ -52,7 +52,19 @@ public class RagSearchToolFactory(IServiceScopeFactory scopeFactory)
 
             using var scope = serviceScopeFactory.CreateScope();
             var ragSearchService = scope.ServiceProvider.GetRequiredService<IRagSearchService>();
-            var hits = await ragSearchService.SearchAsync(query, top, docType, key, cancellationToken);
+            IReadOnlyList<RagSearchHit> hits;
+
+            // With sufficiency evaluation active, the agent sees exactly what gets evaluated.
+            if (RetrievalEvidenceTurn.Current is { } turn)
+            {
+                var found = await ragSearchService.SearchWithCandidatesAsync(query, top, docType, key, cancellationToken);
+                hits = [.. found.Candidates.Take(top)];
+                turn.Add(hits);
+            }
+            else
+            {
+                hits = await ragSearchService.SearchAsync(query, top, docType, key, cancellationToken);
+            }
 
             return hits
                 .Select(h => new RagSearchToolResult(h.FileName, h.ChunkIndex, h.Content, h.Similarity))

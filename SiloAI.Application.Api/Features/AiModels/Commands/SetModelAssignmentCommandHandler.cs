@@ -15,6 +15,11 @@ public class SetModelAssignmentCommandHandler(AiApiContext context) : IRequestHa
         if (!model.IsActive)
             throw new InvalidOperationException("Cannot assign an inactive model.");
 
+        var mismatch = DecisionRules.ValidateAssignment(model.Kind, input.Feature);
+
+        if (mismatch is not null)
+            throw new InvalidOperationException(mismatch);
+
         var existing = await context.CustomerModelAssignments
             .FirstOrDefaultAsync(a => a.CustomerId == input.CustomerId && a.Feature == input.Feature, cancellationToken);
 

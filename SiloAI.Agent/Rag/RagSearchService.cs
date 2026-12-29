@@ -27,8 +27,16 @@ public class RagSearchService(
         string? key,
         CancellationToken cancellationToken,
         bool? rerank = null)
+        => (await RetrieveAsync(query, topK, docType, key, cancellationToken, rerank)).Hits;
+
+    public Task<RagSearchResult> SearchWithCandidatesAsync(
+        string query, int topK, RagDocType? docType, string? key, CancellationToken cancellationToken)
+        => RetrieveAsync(query, topK, docType, key, cancellationToken, rerank: null);
+
+    private async Task<RagSearchResult> RetrieveAsync(
+        string query, int topK, RagDocType? docType, string? key, CancellationToken cancellationToken, bool? rerank)
     {
-        if (string.IsNullOrWhiteSpace(query)) return [];
+        if (string.IsNullOrWhiteSpace(query)) return new([], []);
 
         var top = Math.Clamp(topK, 1, 100);
 
@@ -54,7 +62,7 @@ public class RagSearchService(
 
             if (documentIdsFiltered.Count == 0)
             {
-                return [];
+                return new([], []);
             }
 
             filter = scope.SearchableChunks(documentIdsFiltered);
@@ -79,7 +87,7 @@ public class RagSearchService(
 
         if (chunkResults.Count == 0)
         {
-            return [];
+            return new([], []);
         }
 
         // Single batched lookup for FileName/Category instead of one query per hit.
@@ -117,6 +125,8 @@ public class RagSearchService(
         // well they answer the question (null = not configured / failed / off: keep the order above).
         var selected = ordered.Take(top).Select(r => (Candidate: r, RerankScore: (double?)null)).ToList();
 
+        var candidates = selected;
+
         if (rerank != false && options.RerankEnabled && ordered.Count >= 2)
         {
             var pool = ordered.Take(RerankRules.PoolSize(ordered.Count, top, options.RerankCandidates)).ToList();
@@ -127,10 +137,15 @@ public class RagSearchService(
             if (reranked is not null)
             {
                 selected = SelectRerankedCandidates(pool, reranked);
+                candidates = RankedCandidates(pool, reranked);
             }
         }
 
-        var hits = selected
+        return new(ToHits(selected), ToHits(candidates));
+
+        static List<RagSearchHit> ToHits(
+            List<((RagDocumentChunk Chunk, RagDocument Document, double Distance, double Similarity, double FinalScore) Candidate, double? RerankScore)> items)
+            => items
             .Select(s => new RagSearchHit(
                 ChunkId: s.Candidate.Chunk.Id,
                 DocumentId: s.Candidate.Chunk.DocumentId,
@@ -142,9 +157,15 @@ public class RagSearchService(
                 Similarity: s.Candidate.Similarity,
                 RerankScore: s.RerankScore))
             .ToList();
-
-        return hits;
     }
+
+    /// <summary>The reranker's order and scores without any score cut-off.</summary>
+    internal static List<(T Candidate, double? RerankScore)> RankedCandidates<T>(
+        IReadOnlyList<T> pool, IReadOnlyList<RerankedItem> reranked)
+        => reranked
+            .Where(item => item.Index >= 0 && item.Index < pool.Count)
+            .Select(item => (Candidate: pool[item.Index], RerankScore: (double?)item.Score))
+            .ToList();
 
     internal static List<(T Candidate, double? RerankScore)> SelectRerankedCandidates<T>(
         IReadOnlyList<T> pool, IReadOnlyList<RerankedItem> reranked)

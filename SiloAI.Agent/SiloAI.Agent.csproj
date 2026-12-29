@@ -13,6 +13,10 @@
     </ItemGroup>
 
     <ItemGroup>
+      <EmbeddedResource Include="Contents\Instructions\Decision\retrieval-sufficiency.json" LogicalName="retrieval-sufficiency.json" />
+    </ItemGroup>
+
+    <ItemGroup>
       <InternalsVisibleTo Include="SiloAI.Tests" />
     </ItemGroup>
 

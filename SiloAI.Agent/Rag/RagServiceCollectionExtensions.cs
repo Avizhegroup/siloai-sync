@@ -61,6 +61,9 @@ public static class RagServiceCollectionExtensions
 
         services.AddScoped<IRagSearchService, RagSearchService>();
 
+        services.Configure<RetrievalSufficiencyOptions>(configuration.GetSection(RetrievalSufficiencyOptions.SectionName));
+        services.AddSingleton<IRetrievalSufficiencyEvaluator, RetrievalSufficiencyEvaluator>();
+
         services.AddScoped<RagContextProviderFactory>();
 
         services.AddScoped<RagSearchToolFactory>();

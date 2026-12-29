@@ -294,6 +294,12 @@ Spec: `--silo-ink` bg (optionally gradient to `--silo-ink-deep`), `--radius-md`,
 
 ---
 
+### 3.18 Decision-making page (`/decision-making`)
+No new styles: a page header (§3.2), a `.card-ai` request form whose questions repeat as `row g-3` blocks, and a
+result `.card-ai` with a `.grid-flush` Telerik grid. Question ids, answers and probabilities use `.mono`.
+
+---
+
 ## 4. File architecture
 
 ```

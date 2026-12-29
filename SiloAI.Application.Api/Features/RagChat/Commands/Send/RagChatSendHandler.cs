@@ -1,5 +1,6 @@
 ﻿using SiloAI.Application.Api.Services;
 using SiloAI.Agent.Chat;
+using SiloAI.Agent.Rag;
 using SiloAI.Application.Shared.Contracts.AiModels;
 using System.Text;
 using Microsoft.Extensions.AI;
@@ -16,7 +17,8 @@ public class RagChatSendHandler(
     IPricingEngine pricingEngine,
     ICreditLedgerService ledgerService,
     IAiModelResolver modelResolver,
-    ICustomerContext caller) : IRequestHandler<RagChatSendCommand, RagChatResponse>
+    ICustomerContext caller,
+    IRetrievalSufficiencyEvaluator? sufficiency = null) : IRequestHandler<RagChatSendCommand, RagChatResponse>
 {
     /// <summary>AiChatSession.ChatType of a conversation that uses the knowledge base (RAG).</summary>
     internal const string RagChatType = "Rag";
@@ -105,14 +107,28 @@ public class RagChatSendHandler(
         IReadOnlyList<RagSearchHit> hits = [];
         string messageText;
 
+        // Set only when this turn's evidence is evaluated; lives until the agent has answered.
+        RetrievalEvidenceTurn? evidenceTurn = null;
+
         if (useRag)
         {
             var topK = 20;
 
             // Both send endpoints share this search. The default reranks when configured;
             // do not run a second reranker here or alter the fallback ordering.
-            hits = await search.SearchAsync(
-                request.Message, topK, request.DocType, request.Key, cancellationToken);
+            RagSearchResult? retrieval = null;
+
+            if (sufficiency is { Options.Enabled: true })
+            {
+                retrieval = await search.SearchWithCandidatesAsync(
+                    request.Message, topK, request.DocType, request.Key, cancellationToken);
+                hits = retrieval.Hits;
+            }
+            else
+            {
+                hits = await search.SearchAsync(
+                    request.Message, topK, request.DocType, request.Key, cancellationToken);
+            }
 
             // Materialized above — no extra DB round-trip here.
             var systematicInstructions = instructions.FirstOrDefault(p => p.IsSystematic);
@@ -122,8 +138,32 @@ public class RagChatSendHandler(
                 throw new ConversationNotFoundException();
             }
 
+            SufficiencyResult? evaluation = null;
+            var correlationId = request.ConversationId?.ToString() ?? $"new-{Guid.NewGuid():N}";
+
+            if (retrieval is not null)
+            {
+                var evidence = retrieval.Candidates.Take(Math.Max(1, sufficiency!.Options.MaxChunks)).ToList();
+
+                evaluation = await sufficiency.EvaluateAsync(request.Message, evidence, correlationId, cancellationToken);
+
+                // Sufficient, incomplete and conflicting evidence reaches the agent as evaluated.
+                // Irrelevant or unevaluated evidence keeps the normal (cut-off) hits.
+                if (evaluation.Verdict is EvidenceVerdict.Sufficient or EvidenceVerdict.Incomplete or EvidenceVerdict.Conflicting)
+                    hits = evidence;
+            }
+
             messageText = BuildAugmentedMessage(
                 request.Message, hits, request.IsMainChat, systematicInstructions.Content);
+
+            // Not started in this method's callee: an AsyncLocal set there would not reach the agent run.
+            if (evaluation is not null
+                && (evaluation.Status != SufficiencyStatus.Failed
+                    || sufficiency!.Options.FailurePolicy == SufficiencyFailurePolicy.Cautious))
+            {
+                evidenceTurn = RetrievalEvidenceTurn.Begin(
+                    sufficiency!, request.Message, correlationId, hits, evaluation);
+            }
         }
         else
         {
@@ -156,8 +196,13 @@ public class RagChatSendHandler(
             Datetime = DateTime.Now
         };
 
-        var result = await agentService.SendWithAgentSessionAsync(existingSessionJson, query, cancellationToken, modelText: messageText,
-            modelExtraContents: modelExtraContents);
+        ChatAgentResponse result;
+
+        using (evidenceTurn)
+        {
+            result = await agentService.SendWithAgentSessionAsync(existingSessionJson, query, cancellationToken, modelText: messageText,
+                modelExtraContents: modelExtraContents);
+        }
 
         var now = DateTime.Now;
 

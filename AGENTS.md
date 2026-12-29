@@ -11,7 +11,7 @@ SiloAI is a multi-tenant AI platform built with C#, ASP.NET Core, Entity Framewo
 - `SiloAI.Domains`: EF Core entities, `AiApiContext`, migrations, and the model snapshot.
 - `SiloAI.Application.Shared`: public DTOs, MediatR messages, contracts, exceptions, and pure domain rules.
 - `SiloAI.Application.Api`: MediatR handlers and application services.
-- `SiloAI.Agent`: chat, RAG, OCR, image, video, speech, embeddings, and reranking implementations.
+- `SiloAI.Agent`: chat, RAG, OCR, image, video, speech, embeddings, reranking, and decision-making implementations.
 - `SiloAI.Api`: ASP.NET Core controllers, authentication, middleware, filtering, and dependency injection.
 - `SiloAI.UI`: RTL/Persian Blazor Server administration UI using Telerik and Bootstrap.
 - `SiloAI.Identity.Server` and `SiloAI.Identity.Client`: admin JWT server and client.
@@ -81,6 +81,8 @@ Do not commit API keys, customer secrets, database passwords, or generated crede
 - Keep server-side resolution for workspace, customer, and related account on every RAG request.
 - Instructions-only chats must not perform RAG retrieval or reranking.
 - Reranking configuration and fallback behavior are documented in `docs/Reranking.md`.
+- Retrieval sufficiency (optional) is documented in `docs/Retrieval-Sufficiency.md`; keep the tool's results identical to what gets evaluated, and keep its prompt in `SiloAI.Agent/Contents/Instructions/Decision`.
+- Decision making is documented in `docs/Decision-Making.md`. Customer-facing callers send `DecisionCommand` (it bills); `IDecisionService` alone does not. A decision model serves only the `DecisionMaking` feature.
 - Agent prompt instructions live in `SiloAI.Agent/Contents/Instructions`; knowledge and prompt-loading behavior must remain isolated from customer code or ownership data.
 - Use `docs/RAG-mechanism.md` for the repository architecture guide and `docs/RAG-Chat-Guide.md` for external RAG integration.
 
@@ -102,6 +104,8 @@ Do not commit API keys, customer secrets, database passwords, or generated crede
 - Request identity: `SiloAI.Application.Shared/Contracts/Customers/ICustomerContext.cs`
 - RAG search and chat: `SiloAI.Agent/Rag`, `SiloAI.Agent/Chat`
 - Reranking: `SiloAI.Agent/Rag/LlmRagRerankService.cs`, `SiloAI.Agent/Rag/RerankInvoker.cs`
+- Decision making: `SiloAI.Agent/DecisionMaking`, `SiloAI.Application.Api/Features/DecisionMaking`, `SiloAI.Application.Shared/Features/DecisionMaking`
+- Retrieval sufficiency: `SiloAI.Agent/Rag/Sufficiency`
 - Pricing and ledger: `SiloAI.Application.Api/Services`, `docs/Financial-Ledger.md`
 - UI design system: `DESIGN.md`, `SiloAI.UI/wwwroot/styles`
 - Tests: `SiloAI.Tests`

@@ -656,6 +656,53 @@ public class RerankTests
         Assert.Equal(withFiles ? 1 : 0, command.Attachments.Count);
     }
 
+    private sealed class CandidateSearch : IRagSearchService
+    {
+        public Task<IReadOnlyList<RagSearchHit>> SearchAsync(
+            string query, int topK, RagDocType? docType, string? key, CancellationToken cancellationToken, bool? rerank = null)
+            => Task.FromResult<IReadOnlyList<RagSearchHit>>([]);
+
+        public Task<RagSearchResult> SearchWithCandidatesAsync(
+            string query, int topK, RagDocType? docType, string? key, CancellationToken cancellationToken)
+            => Task.FromResult(new RagSearchResult(
+                [], [new RagSearchHit(Guid.NewGuid(), Guid.NewGuid(), "low.txt", null, 0, "low scored", 0.5, 0.5, 0.1)]));
+    }
+
+    private sealed class CapturingSufficiency : IRetrievalSufficiencyEvaluator
+    {
+        public IReadOnlyList<RagSearchHit>? Evidence { get; private set; }
+        public RetrievalSufficiencyOptions Options { get; } = new() { Enabled = true };
+
+        public Task<SufficiencyResult> EvaluateAsync(
+            string question, IReadOnlyList<RagSearchHit> evidence, string correlationId, CancellationToken cancellationToken)
+        {
+            Evidence = evidence;
+            throw new SearchReachedException();
+        }
+    }
+
+    [Fact]
+    public async Task The_chat_evaluates_candidates_below_the_rerank_cut_off()
+    {
+        var cache = new ChatAgentCache();
+        await cache.GetOrCreateInstructionsAsync((int)RagDocType.Support, 0,
+            () => Task.FromResult<IReadOnlyList<CachedRagInstruction>>(
+                [new CachedRagInstruction("{CHUNKS} {QUESTION}", true, DateTime.UnixEpoch)]));
+        await using var db = new AiApiContext(new DbContextOptions<AiApiContext>());
+        var caller = new Caller(null);
+        var agent = new ChatAgentService(
+            Options.Create(new OpenAIOptions { ApiKey = "test-key", Endpoint = "https://localhost:12345" }),
+            null!, new RagSearchToolFactory(null!), null!, db, cache, caller);
+        var sufficiency = new CapturingSufficiency();
+        var handler = new RagChatSendHandler(agent, new CandidateSearch(), null!, db, cache, new FakePricing(),
+            new FakeLedger(), new FakeResolver(RerankModel(AiModelKind.Normal)), caller, sufficiency);
+
+        await Assert.ThrowsAsync<SearchReachedException>(() => handler.Handle(
+            new RagChatSendCommand { Message = "question", DocType = RagDocType.Support }, default));
+
+        Assert.Equal("low.txt", Assert.Single(sufficiency.Evidence!).FileName);
+    }
+
     // ---------- source contracts ----------
 
     private static string? Read(params string[] parts)

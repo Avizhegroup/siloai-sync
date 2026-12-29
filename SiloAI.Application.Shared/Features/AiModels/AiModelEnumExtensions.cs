@@ -11,6 +11,7 @@ public static class AiModelKindExtensions
         AiModelKind.TextToSpeech => "مدل متن به گفتار",
         AiModelKind.VideoGeneration => "مدل تولید ویدئو",
         AiModelKind.Reranking => "مدل بازرتبه‌بندی (Rerank)",
+        AiModelKind.DecisionMaking => "مدل تصمیم‌گیری",
         _ => kind.ToString()
     };
 }
