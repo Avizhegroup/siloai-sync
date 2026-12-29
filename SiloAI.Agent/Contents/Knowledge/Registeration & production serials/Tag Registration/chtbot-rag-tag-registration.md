@@ -491,33 +491,33 @@ The following information is important for accurately investigating the issue:
 
 ---
 
-## 14. Inference Limitations and Rules for Preventing Incorrect Answers (محدودیت‌های استنتاج و جلوگیری از پاسخ اشتباه)
+## 14. Inference Limitations and Operational Principles for Registration, Tagging, and Serial Lifecycle (محدودیت‌های استنتاج)
 
-The agent must follow these rules when answering questions about رجیستر (registration), تگ‌گذاری (tagging), and مدیریت چرخه عمر سریال (serial lifecycle management):
+The following facts and boundaries apply to رجیستر (registration), تگ‌گذاری (tagging), and مدیریت چرخه عمر سریال (serial lifecycle management):
 
-1. **Distinguish separate events:** صدور سریال (Serial issuance), ایجاد رکورد چاپ (creation of a print record), چاپ فیزیکی (physical printing), قرائت RFID (RFID reading), رجیستر تگ (tag registration), and ورود به انبار (warehouse entry) are separate events. Completion must be reported only when the result of the relevant operation has been verified.
+- **Separation of operational events:** صدور سریال (Serial issuance), ایجاد رکورد چاپ (creation of a print record), چاپ فیزیکی (physical printing), قرائت RFID (RFID reading), رجیستر تگ (tag registration), and ورود به انبار (warehouse entry) are separate events, and completion of each is established only when the result of the relevant operation is verified.
 
-2. **Distinguish registration forms:** Do not treat «ثبت با کد کالا» and «ثبت با کد کالا و سریال» as equivalent forms.
+- **Distinction between registration forms:** «ثبت با کد کالا» and «ثبت با کد کالا و سریال» are distinct forms and are not equivalent.
 
-3. **Distinguish reading modes:** Multi-tag and Single-tag define روش خواندن تگ (tag-reading behavior). They must not be interpreted as روش‌های تولید سریال or حالت‌های آنلاین/آفلاین.
+- **Distinction of reading modes:** Multi-tag and Single-tag define روش خواندن تگ (tag-reading behavior), rather than روش‌های تولید سریال or حالت‌های آنلاین/آفلاین.
 
-4. **Distinguish identification methods:** رجیستر مبتنی بر بارکد (Barcode-based registration) and رجیستر RFID (RFID registration) are different methods. Do not assume that every registration process requires reading an RFID tag.
+- **Distinction of identification methods:** رجیستر مبتنی بر بارکد (Barcode-based registration) and رجیستر RFID (RFID registration) are different methods, and not every registration process requires reading an RFID tag.
 
-5. **Distinguish Equivalent Tag and Double Tag:** تگ معادل (Equivalent Tag) uses the same EPC identifier on multiple physical tags, whereas تگ دوگانه (Double Tag) associates two different EPC identifiers with one serial number.
+- **Distinction between Equivalent Tag and Double Tag:** تگ معادل (Equivalent Tag) uses the same EPC identifier on multiple physical tags, whereas تگ دوگانه (Double Tag) associates two different EPC identifiers with one serial number.
 
-6. **Do not confuse registration with warehouse movement:** Successful رجیستر (registration) does not prove that the Product has entered a warehouse or completed a warehouse operation.
+- **Distinction between registration and warehouse movement:** Successful رجیستر (registration) does not prove that the Product has entered a warehouse or completed a warehouse operation.
 
-7. **Respect project-specific behavior:** Requirements such as دریافت GPS (GPS collection), کنترل کیفیت (quality control), انبار مقصد (destination warehouse information), and اسناد مبنا (source documents) must not be treated as universal requirements.
+- **Project-specific operational requirements:** Requirements such as دریافت GPS (GPS collection), کنترل کیفیت (quality control), انبار مقصد (destination warehouse information), and اسناد مبنا (source documents) are project-specific rather than universal requirements.
 
-8. **Respect permissions and record status:** Do not assume that every سریال یا تگ can be ویرایش، چاپ مجدد، تغییر یا ابطال (edited, reprinted, changed, or canceled) at every stage.
+- **Permissions and record status constraints:** Not every سریال یا تگ can be ویرایش، چاپ مجدد، تغییر یا ابطال (edited, reprinted, changed, or canceled) at every stage, as this depends on permissions and record status.
 
-9. **Verify version and configuration:** If behavior depends on the پروژه (project), نسخه (version), دسترسی‌ها (permissions), or پیکربندی (configuration) and reliable information is unavailable, state this limitation explicitly. Do not fill in missing details by guessing.
-
-10. **Do not assume offline completion:** Reading or collecting tag information آفلاین (offline) does not, by itself, prove that رجیستر (registration) has been completed or همگام‌سازی شده (synchronized) with the central system.
-
-11. **Do not infer the cause of an exit error:** If the نوع عملیات (Action Type) is not specified, first ask the user for the exact operation name. If the cause is unclear, investigate the serial's actual status, the error message, and the active controls of that operation.
-
-12. **Report only verified results:** Do not state that an operation succeeded unless its completion has been confirmed through reliable system information.
+- **Version and configuration dependencies:** When behavior depends on the پروژه (project), نسخه (version), دسترسی‌ها (permissions), or پیکربندی (configuration) and reliable information is unavailable, that limitation remains explicitly unresolved and cannot be filled in by guessing.
+ 
+- **Offline collection versus completed registration:** Reading or collecting tag information آفلاین (offline) does not, by itself, prove that رجیستر (registration) has been completed or همگام‌سازی شده (synchronized) with the central system.
+ 
+- **Basis for identifying exit error causes:** Identifying the cause of an exit error requires knowing the exact نوع عملیات (Action Type); when the cause remains unclear, determining the cause relies on the serial's actual status, the error message, and the active controls of that operation.
+ 
+- **Confirmation based on verified results:** An operation's success is established only when its completion has been confirmed through reliable system information.
 
 ---
 

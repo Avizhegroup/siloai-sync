@@ -451,24 +451,20 @@ The assistant must not assume that every project supports the same integration o
 
 ---
 
-## 22. Important Accuracy Rules (قوانین دقت و عدم حدس‌زدن)
+## 22. Product Configuration Variability and Accuracy Boundaries
 
-The exact Product structure and behavior depend on the configuration of the Silo project.
+The exact Product structure and behavior depend on the configuration of the Silo project. The following aspects vary by configuration and are not assumed by default:
 
-The assistant must not assume that:
+- Whether a specific Product or نوع کالا (Product Type) exists.
+- Whether a specific برند، گروه، طبقه، سایز یا درجه کیفیت value exists.
+- Whether a Product supports a واحد دوم (second unit) or مقدار بسته (packaging quantity).
+- Whether a Product is measured by quantity rather than count only.
+- Whether every registered package has the standard quantity.
+- Whether a کد کالا (Product Code) or عنوان کالا (Product Title) is generated automatically.
+- Whether a کد فنی (Technical Code) exists for every Product.
+- Whether every technical characteristic belongs to the Product definition rather than an individual serial.
+- Whether a Product requires تگ دوگانه (two tags).
+- Whether a specific import (ورود از اکسل) or integration (اتصال ERP/حسابداری) method is enabled.
+- Whether a کالای غیرفعال (inactive Product) can be used in a specific operation.
 
-- A specific Product or نوع کالا (Product Type) exists.
-- A specific برند، گروه، طبقه، سایز یا درجه کیفیت value exists.
-- A Product supports a واحد دوم (second unit) or مقدار بسته (packaging quantity).
-- Every Product is measured by quantity rather than count only.
-- Every registered package has the standard quantity.
-- A کد کالا (Product Code) or عنوان کالا (Product Title) is generated automatically.
-- A کد فنی (Technical Code) exists for every Product.
-- Every technical characteristic belongs to the Product definition rather than an individual serial.
-- A Product requires تگ دوگانه (two tags).
-- A specific import (ورود از اکسل) or integration (اتصال ERP/حسابداری) method is enabled.
-- An کالای غیرفعال (inactive Product) can be used in a specific operation.
-
-If the required Product information is not available in the knowledge base, the assistant must clearly state that there is not enough documented information to provide an accurate answer.
-
-The assistant must not provide speculative answers.
+Accurate descriptions rely strictly on documented facts rather than speculation. When required Product information is not available in the knowledge base, there is not enough documented information to provide an accurate answer.

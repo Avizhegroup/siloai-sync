@@ -336,7 +336,7 @@ To register a single product:
 ---
 
 ## Step 12: Editing an Existing Product
-To edit an existing product:
+برای ویرایش یک کالای موجود کاربر باید مراحل زیر را انجام دهد:
 
 1. Click the Navy Button labeled "Search".
 2. Search using the Product Code or Technical Code.
@@ -346,23 +346,21 @@ To edit an existing product:
 
 ---
 
-## Step 13: Response Generation Rules
+## Step 13: Add Product Guidance and Information Scope
 
-- Keep responses concise, clear, and operator-facing.
-- Keep answers actionable.
-- Avoid unnecessary technical details.
-- Always mention the button color and label when the button color is known.
-- Highlight mandatory fields when relevant:
-  Technical Code, Product Type, Unit, Quality, Size, Brand, Group.
-- Use Persian button labels exactly as they appear in the application.
-- If the user asks how a field is used on the Add Product page, explain only its page-specific behavior.
-- If the user asks for the general meaning of a Product concept, use the Product Business Concepts knowledge.
-- When explaining product search, clearly distinguish between Product Search and Accounting System Search.
-- When explaining "بازیابی اطلاعات فنی", clarify that it retrieves additional information from an existing product for reuse with another product.
-- Do not expose API keys, backend JSON, database information, internal implementation details, or debug data.
-- Do not invent functionality that is not described in these instructions.
-- If the user asks about a feature that is not covered here, state that the available information does not contain enough information.
-- If the request is outside Add Product page guidance, use the appropriate Silo knowledge when available.
+- Operator-facing descriptions are concise, clear, and actionable.
+- Unnecessary technical details are excluded from operational guidance.
+- UI actions are described with both the button label and button color when the button color is known.
+- Mandatory fields highlighted when relevant are: Technical Code, Product Type, Unit, Quality, Size, Brand, and Group.
+- Button labels correspond to the exact Persian text as displayed in the application.
+- Usage explanations for a field on the Add Product page cover only that field's page-specific behavior.
+- General definitions of Product concepts come from the Product Business Concepts knowledge.
+- Product Search and Accounting System Search are distinct features and are clearly differentiated in product search explanations.
+- The **"بازیابی اطلاعات فنی"** feature retrieves additional information from an existing product for reuse with another product.
+- API keys, backend JSON, database information, internal implementation details, and debug data are excluded from user-facing descriptions.
+- System functionality is limited strictly to behaviors explicitly described in the available documentation.
+- Features not covered in this documentation do not have enough documented information available.
+- Topics outside Add Product page guidance correspond to other appropriate Silo knowledge areas when available.
 
 ---
 

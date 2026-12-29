@@ -506,7 +506,7 @@ Therefore, this capability must not be presented as a currently available and co
 
 ---
 
-## 8. Guidelines for the Agent When Answering User Questions (راهنمای پاسخگویی ایجنت)
+## 8. Guidelines for the Agent When Answering User Questions 
 
 ### 8.1. Questions About Source Documents (سؤال درباره سند مبنا)
 
@@ -526,29 +526,29 @@ Explain that تولید آفلاین (offline generation) requires an appropriat
 
 ---
 
-## 9. Inference Limitations and Rules for Preventing Incorrect Answers (محدودیت‌های استنتاج و جلوگیری از پاسخ اشتباه)
+## 9. Inference Limitations and Operational Accuracy Boundaries (محدودیت‌های استنتاج)
 
-1. تولید سریال در اندروید (Generating a serial on Android) does not, by itself, mean that چاپ مستقیم در اندروید (direct printing on Android) is supported.
+- تولید سریال در اندروید (Generating a serial on Android) does not, by itself, mean that چاپ مستقیم در اندروید (direct printing on Android) is supported.
 
-2. یک سریال may represent چند واحد کالا (multiple product units). Therefore, do not assume that تعداد سریال‌ها is equal to تعداد واحدهای کالا.
+- یک سریال may represent چند واحد کالا (multiple product units), so تعداد سریال‌ها is not necessarily equal to تعداد واحدهای کالا.
 
-3. The use of اسناد مبنا (source documents) and controls on مقدار باقیمانده (remaining quantities) must be verified against the actual configuration and implementation of the form.
+- The use of اسناد مبنا (source documents) and controls on مقدار باقیمانده (remaining quantities) depends on the actual configuration and implementation of the form and requires verification against them.
 
-4. Information received from another system may be acquired through an API, a Query, or a فایل اکسل (file). Do not treat all these methods as a single integration mechanism.
+- Information received from another system may be acquired through an API, a Query, or a فایل اکسل (file), which are distinct integration mechanisms rather than a single mechanism.
 
-5. **Silo Job** and **SQL Server Agent Job** are two different mechanisms. Their names must not be used interchangeably.
+- **Silo Job** and **SQL Server Agent Job** are two different mechanisms, and their names are not interchangeable.
 
-6. محاسبه میانگین وزن از وزن کل (Calculating average weight from total weight) does not determine the وزن واقعی (actual weight) of every individual unit; it produces a میانگین محاسبه‌شده (calculated average).
+- محاسبه میانگین وزن از وزن کل (Calculating average weight from total weight) does not determine the وزن واقعی (actual weight) of every individual unit; it produces a میانگین محاسبه‌شده (calculated average).
 
-7. Configuration-dependent capabilities, such as ثابت نگه داشتن تعداد روی یک (fixing the quantity at one), محاسبه وزن بر اساس وزن کل (calculating weight based on total weight), and اعمال کنترل‌های سند مبنا (enforcing source document controls), must not be presented as mandatory behavior for every form.
+- Configuration-dependent capabilities, such as ثابت نگه داشتن تعداد روی یک (fixing the quantity at one), محاسبه وزن بر اساس وزن کل (calculating weight based on total weight), and اعمال کنترل‌های سند مبنا (enforcing source document controls), are not mandatory behavior for every form.
 
-8. صدور سریال (Serial issuance), ایجاد رکورد چاپ (creation of a print record), چاپ فیزیکی (physical printing), قرائت تگ RFID (RFID reading), رجیستر تگ (tag registration), and ورود به انبار (warehouse entry) are separate events. Completion must be confirmed only on the basis of a reliable result for the relevant operation.
+- صدور سریال (Serial issuance), ایجاد رکورد چاپ (creation of a print record), چاپ فیزیکی (physical printing), قرائت تگ RFID (RFID reading), رجیستر تگ (tag registration), and ورود به انبار (warehouse entry) are separate events, and completion of each is confirmed solely on the basis of a reliable result for the relevant operation.
 
-9. Do not reduce رفتار آفلاین (offline behavior) to a single pattern without verification. The device may retain a request in queue for later processing or generate a serial locally in a specific scenario.
+- رفتار آفلاین (offline behavior) does not reduce to a single pattern without verification; depending on the scenario, the device may retain a request in queue for later processing or generate a serial locally.
 
-10. Distinguish **Silo Job** from **SQL Server Agent Job**. In the API-based integration path, Silo Job does not necessarily depend on SQL Server Agent. In the query-based path, either Silo Job or SQL Server Agent Job may be used, depending on the implementation.
+- **Silo Job** and **SQL Server Agent Job** are distinct mechanisms: in the API-based integration path, Silo Job does not necessarily depend on SQL Server Agent, whereas in the query-based path, either Silo Job or SQL Server Agent Job may be used depending on the implementation.
 
-11. If behavior depends on the پروژه (project), نسخه (version), دسترسی‌ها (permissions), or پیکربندی (configuration), and reliable information is unavailable, explicitly state this limitation. Do not fill in the missing details by guessing.
+- When behavior depends on the پروژه (project), نسخه (version), دسترسی‌ها (permissions), or پیکربندی (configuration) and reliable information is unavailable, that limitation remains explicitly unresolved and cannot be filled in by guessing.
 
 ---
 

@@ -315,17 +315,26 @@ This table lists the relationships documented in the system knowledge. It does n
 
 ---
 
-## 13. Final Rules for the Agent
+## 13. Core Principles for Data and Action Type Evaluation
 
-- Identify the actual action type first, then read the settings from the corresponding record.
-- Do not treat `Id` and `fld_ActionTypeId` as interchangeable.
-- Distinguish a destination, a destination type, and a tag's physical location.
-- For the product type JOIN, use `fld_ActionTypeProductType = ProductTypeCode`.
-- Determine whether a control is active only from the actual JSON data for the relevant action type.
-- Evaluate tag state, action type controls, and destination permissions independently.
-- Do not interpret document status values, numeric location-change settings, or JSON structures without supporting documentation.
-- Do not guess the meaning of `DocItemsCheck3`.
-- If duplicate codes or multiple matching records exist, evaluate their effect on the query.
-- Never invent an unverified table name, column name, identifier, relationship, or runtime behavior.
+- Action type settings are obtained by first identifying the actual action type and then reading the settings from its corresponding record.
 
-**Final Principle:** Conclusions must be based on the actual record, the correct relationship, and the documented meaning. If sufficient information is unavailable to verify a relationship or cause, explicitly preserve that uncertainty.
+- Id and fld_ActionTypeId are distinct identifiers and are not interchangeable.
+
+- A destination, a destination type, and a tag's physical location are distinct concepts.
+
+- The product type JOIN links records through fld_ActionTypeProductType = ProductTypeCode.
+
+- Whether a control is active is determined exclusively from the actual JSON data for the relevant action type.
+
+- Tag state, action type controls, and destination permissions are independent factors evaluated separately.
+
+- Document status values, numeric location-change settings, and JSON structures require supporting documentation for valid interpretation.
+
+- The meaning of DocItemsCheck3 is not assumed or guessed without supporting definition.
+
+- Duplicate codes or multiple matching records have an effect on query results and are accounted for in query evaluation.
+
+- System descriptions rely strictly on verified table names, column names, identifiers, relationships, and runtime behaviors.
+
+**Core Principle:** Valid conclusions are based on the actual record, the correct relationship, and the documented meaning. When sufficient information is unavailable to verify a relationship or cause, that uncertainty remains explicitly preserved.

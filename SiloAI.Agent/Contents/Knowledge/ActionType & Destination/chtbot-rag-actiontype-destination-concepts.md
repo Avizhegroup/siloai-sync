@@ -401,17 +401,18 @@ The نوع عملیات defined for each movement specifies how and under what c
 | Reference document | A document that may specify the items, quantities, or other information required for an operation |
 | Traceability | The ability to track the operational path and history of goods |
 
-## 12. Accuracy Rules for Answering Questions About These Concepts
+## 12. Conceptual Relationship Between Operations and Their Conditions
 
-When answering questions about نوع عملیات, انبار, نوع انبار, نوع کالا, and controls:
+The concepts of نوع عملیات, انبار, نوع انبار, and نوع کالا form the conceptual framework for understanding and evaluating operations in Silo.
 
-- Distinguish a specific warehouse or destination from its warehouse type.
-- Do not assume that every نوع عملیات is applicable to all types of goods.
-- Do not assume that every نوع عملیات necessarily requires a document.
-- Do not assume that every نوع عملیات necessarily causes physical movement of goods.
-- Explain active controls only according to the actual configuration and documented meanings.
-- Do not treat an active control alone as proof that an operation has been rejected.
-- Do not guess the names, behaviors, or activation conditions of unverified controls.
-- If the available information is insufficient for an accurate answer, explicitly state that sufficient documented information is not available.
+A نوع عملیات defines a particular operational activity and its associated conditions. Its applicability depends on the relationship between the source and destination, the type of goods involved, and the conditions configured for that operation.
 
-**Final Principle:** The concepts of نوع عملیات, انبار, نوع انبار, and نوع کالا form the conceptual framework for understanding operations in Silo. The controls associated with each نوع عملیات define the conditions used to evaluate whether that operation can be performed. Every answer must be based on documented concepts and the actual information relevant to the specific case.
+The relationship between these concepts includes the following aspects:
+
+- **Warehouse and Warehouse Type:** A specific warehouse or destination belongs to a warehouse type. The operation may be defined based on warehouse types rather than being limited to specific physical warehouses.
+- **Operation Type and Goods Type:** The applicability of an operation to goods depends on the types of goods associated with that operation. An operation may apply to specific goods types rather than all goods.
+- **Operation Type and Documents:** Document requirements vary between operations. Some operations involve reference documents and document-related validations, while others may not require a document.
+- **Operation Type and Goods Movement:** An operation may involve a change in the recorded destination of goods, a change in their operational status, or physical movement. These are related but distinct aspects of an operation.
+- **Operation Controls:** Controls associated with a نوع عملیات represent the conditions and validations configured for that operation. Their effects depend on their documented meanings, activation status, and the actual configuration of the relevant operation.
+
+The outcome of an operation is therefore determined by the relationship between its definition, the goods involved, the relevant source and destination, and the applicable configured conditions. An individual control or configuration value represents only one part of this operational context.

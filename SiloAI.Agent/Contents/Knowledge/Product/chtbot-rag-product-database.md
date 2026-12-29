@@ -882,51 +882,51 @@ tbl_Tags.TagRegisterUser
 
 ---
 
-# 19. Important Agent Rules
+# 19. Silo Product Database Structure and Verification Principles
 
-When answering questions about the Silo Product database structure, the Agent must follow these rules:
+The Silo Product database structure and its schema conventions follow these documented facts and principles:
 
-1. `dbo.tbl_Products` is the physical main Product table. Do not use `tbl_Product` as its physical name.
-2. A Product must exist before its Serial or Tag can be registered.
-3. Required Product Base Information must exist before the Product can be properly defined.
-4. `tbl_Products.ProductCode` is the main Product identifier associated with serialized/tagged units through `tbl_Tags.ProductCode`.
-5. The documented Tag business/composite key is `(tbl_Tags.ProductSerial, tbl_Tags.TagEpc)`. Do not use `tbl_Tags.Id` as a substitute relationship key.
-6. `ProductTechnicalCode` is distinct from `ProductCode` and Technical Data.
-7. Product Type classifies a Product from a business/process perspective and may affect applicable Action Types.
-8. Product base-information concepts include Brand, Group, Class, Size, Subgroup, Status, and other project-specific attributes.
-9. Use the documented physical relationships:
-   - `tbl_Products.fld_ProductBrand → tbl_ProductBrand.fld_ProductBrandCode`
-   - `tbl_Products.fld_ProductGroup → tbl_ProductGroup.fld_ProductGroupCode`
-   - `tbl_Products.fld_ProductSubGroup → tbl_ProductSubGroup.fld_ProductSubGroupCode`
-   - `tbl_Products.fld_ProductClass → tbl_ProductClass.fld_ProductClassCode`
-   - `tbl_Products.ProductType → tbl_ProductType.ProductTypeCode`
-   - `tbl_Products.ProductStatus → tbl_ProductStatus.ProductStatusCode`
-   - `tbl_Products.ProductSize → tbl_ProductPropertyC.fld_ProductPropertyCId`
-   - `tbl_Products.ProductRegUser → tbl_User.Id`
-10. The documented Product Subgroup parent relationship is `tbl_ProductSubGroup.fld_ProductGroupCode → tbl_ProductGroup.fld_ProductGroupCode`.
-11. Technical table names and user-facing terminology must be distinguished. Do not infer database names from displayed labels.
-12. User-facing terminology is documented as configurable through `Strings > Settings`; the physical schema must still be verified independently.
-13. `ProductProperties` and `ProductTechnicalData` are separate columns in `tbl_Products`. Do not assume they have identical contents or meanings.
-14. Technical Data may be used for label printing, reporting, and filtering where supported.
-15. Product deactivation is represented by `tbl_Products.fld_ProductIsActive`. Do not substitute a guessed `IsActive` column.
-16. A double-tag requirement is represented by `tbl_Products.fld_HasDoubleTag`. Verify actual Tag records when determining whether a specific Serial has two Tags.
-17. `tbl_Products.ProductUnit` represents the main Product unit.
-18. `tbl_Products.ProductValue` represents the value of one second unit.
-19. `tbl_Products.ProductCountInPack` represents the number of second units in a standard package or shipment.
-20. `tbl_Products.ProductPackValue` represents the configured standard quantity of a package or shipment.
-21. `tbl_Products.ProductPackWeight` represents the configured shipment weight.
-22. `tbl_Products.ProductPackVolume` represents the configured shipment volume.
-23. Product-level default shipment quantity must not be confused with `tbl_Tags.ProductCount`, which records quantity at the serialized/tagged-unit level.
-24. The relationship `ProductValue × ProductCountInPack = ProductPackValue` describes the expected packaging calculation when the Product's values and units are defined consistently; do not assume it holds for every record.
-25. Product import or synchronization through accounting systems, ERP, Web Services, or Excel must not be assumed to be enabled in every project.
-26. Destination can represent a physical location or a process-based/abstract position. Its detailed database structure is documented separately.
-27. Action represents an operation or movement related to goods. Action Type defines its behavior and controls; its detailed database structure is documented separately.
-28. Action Type may include QC, Freeze, GPS, photo receiving, or other process-specific controls. Do not assume every control is enabled for every Action Type.
-29. An Action Type may be associated with a Product Type, allowing different Product categories to have different operational behaviors.
-30. The conceptual Product structure is divided into Base Information, Shipment Information, and Dynamic Technical Data. These categories do not automatically correspond to separate database tables.
-31. When joining Product to base-information tables, use the documented business-code or relationship columns, not similarly named identity columns.
-32. When displaying classification values to users, retrieve the corresponding title column where available. Do not display an internal code as the business name when the title is available.
-33. The Product-level classification columns in `tbl_Products` and similarly named columns in `tbl_Tags` must not be assumed to be synchronized or interchangeable without verifying the relevant data and application behavior.
-34. Before generating SQL, validate every table, column, and join against the authoritative schema section beginning with `# Application sql server table definitions:`.
-35. Do not invent database columns, relationships, or physical table names. If the required mapping cannot be confirmed, do not generate SQL using a guessed schema.
-36. If the available documentation does not establish the requested behavior or schema detail, clearly state that the information is not sufficiently documented.
+- `dbo.tbl_Products` is the physical main Product table (rather than `tbl_Product`).
+- The existence of a Product is a prerequisite before its Serial or Tag can be registered.
+- Required Product Base Information is a prerequisite before a Product can be properly defined.
+- `tbl_Products.ProductCode` is the main Product identifier associated with serialized/tagged units through `tbl_Tags.ProductCode`.
+- The documented Tag business/composite key is `(tbl_Tags.ProductSerial, tbl_Tags.TagEpc)`, rather than `tbl_Tags.Id` as a substitute relationship key.
+- `ProductTechnicalCode` is distinct from `ProductCode` and Technical Data.
+- Product Type classifies a Product from a business/process perspective and may affect applicable Action Types.
+- Product base-information concepts include Brand, Group, Class, Size, Subgroup, Status, and other project-specific attributes.
+- The documented physical relationships are:
+  - `tbl_Products.fld_ProductBrand → tbl_ProductBrand.fld_ProductBrandCode`
+  - `tbl_Products.fld_ProductGroup → tbl_ProductGroup.fld_ProductGroupCode`
+  - `tbl_Products.fld_ProductSubGroup → tbl_ProductSubGroup.fld_ProductSubGroupCode`
+  - `tbl_Products.fld_ProductClass → tbl_ProductClass.fld_ProductClassCode`
+  - `tbl_Products.ProductType → tbl_ProductType.ProductTypeCode`
+  - `tbl_Products.ProductStatus → tbl_ProductStatus.ProductStatusCode`
+  - `tbl_Products.ProductSize → tbl_ProductPropertyC.fld_ProductPropertyCId`
+  - `tbl_Products.ProductRegUser → tbl_User.Id`
+- The documented Product Subgroup parent relationship is `tbl_ProductSubGroup.fld_ProductGroupCode → tbl_ProductGroup.fld_ProductGroupCode`.
+- Technical table names and user-facing terminology are distinct; database names are not inferred from displayed labels.
+- User-facing terminology is documented as configurable through `Strings > Settings`, while the physical schema requires independent verification.
+- `ProductProperties` and `ProductTechnicalData` are separate columns in `tbl_Products` and do not necessarily have identical contents or meanings.
+- Technical Data may be used for label printing, reporting, and filtering where supported.
+- Product deactivation is represented by `tbl_Products.fld_ProductIsActive` (not a guessed `IsActive` column).
+- A double-tag requirement is represented by `tbl_Products.fld_HasDoubleTag`, while whether a specific Serial actually has two Tags is determined by the actual Tag records.
+- `tbl_Products.ProductUnit` represents the main Product unit.
+- `tbl_Products.ProductValue` represents the value of one second unit.
+- `tbl_Products.ProductCountInPack` represents the number of second units in a standard package or shipment.
+- `tbl_Products.ProductPackValue` represents the configured standard quantity of a package or shipment.
+- `tbl_Products.ProductPackWeight` represents the configured shipment weight.
+- `tbl_Products.ProductPackVolume` represents the configured shipment volume.
+- Product-level default shipment quantity is distinct from `tbl_Tags.ProductCount`, which records quantity at the serialized/tagged-unit level.
+- The relationship `ProductValue × ProductCountInPack = ProductPackValue` describes the expected packaging calculation when the Product's values and units are defined consistently, though it does not necessarily hold for every record.
+- Product import or synchronization through accounting systems, ERP, Web Services, or Excel is not necessarily enabled in every project.
+- Destination can represent a physical location or a process-based/abstract position. Its detailed database structure is documented separately.
+- Action represents an operation or movement related to goods. Action Type defines its behavior and controls; its detailed database structure is documented separately.
+- Action Type may include QC, Freeze, GPS, photo receiving, or other process-specific controls, and not every control is enabled for every Action Type.
+- An Action Type may be associated with a Product Type, allowing different Product categories to have different operational behaviors.
+- The conceptual Product structure is divided into Base Information, Shipment Information, and Dynamic Technical Data. These categories do not automatically correspond to separate database tables.
+- Joins between Product and base-information tables use the documented business-code or relationship columns rather than similarly named identity columns.
+- User-facing displays of classification values retrieve the corresponding title column where available as the business name, rather than displaying an internal code.
+- The Product-level classification columns in `tbl_Products` and similarly named columns in `tbl_Tags` are not assumed to be synchronized or interchangeable without verifying the relevant data and application behavior.
+- Accurate SQL queries rely on tables, columns, and joins validated against the authoritative schema section beginning with `# Application sql server table definitions:`.
+- Database columns, relationships, and physical table names are strictly limited to confirmed mappings; unconfirmed mappings cannot support valid SQL generation from a guessed schema.
+- Behaviors or schema details not established by the available documentation lack sufficient documented information.

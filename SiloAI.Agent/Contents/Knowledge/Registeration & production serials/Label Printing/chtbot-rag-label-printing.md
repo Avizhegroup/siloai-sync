@@ -325,7 +325,7 @@ This comparison reflects the capabilities described during the session. Any subs
 
 ---
 
-## 11. Guidelines for the Agent When Answering User Questions (راهنمای پاسخگویی ایجنت)
+## 11. Guidelines for the Agent When Answering User Questions
 
 ### 11.1. Questions About Zebra Printers (سؤال درباره پرینتر زبرا)
 
@@ -364,25 +364,17 @@ Explain that چاپ مجدد (reprinting) is used for a سریال (serial) that
 
 ---
 
-## 12. Inference Limitations and Rules for Preventing Incorrect Answers (محدودیت‌های استنتاج و جلوگیری از پاسخ اشتباه)
+## 12. Inference Limitations and Operational Accuracy Boundaries (محدودیت‌های استنتاج)
 
-1. آماده‌سازی عملیات چاپ (Preparing a print operation) does not, by itself, mean that چاپ فیزیکی (physical printing) has succeeded.
-
-2. تولید سریال در اندروید (Generating a serial on Android) does not, by itself, mean that چاپ مستقیم در اندروید (direct printing on Android) is supported.
-
-3. The existence of a قالب ZPL does not mean that all مدل‌های پرینتر (printer models) are compatible with ZPL.
-
-4. A printer's support for ZPL does not imply support for ZMin (پشتیبانی از ZPL به معنای پشتیبانی از ZMin نیست).
-
-5. The paths and folder names listed in this document (`PrintFormats`، `ZPLFormats`، `ZMinFormats`، `Reports`) are those mentioned during the session. To provide the complete path on a specific server, the installation environment must be inspected.
-
-6. Capabilities that are planned or have known technical gaps, such as چاپ مستقیم از اندروید به جت پرینتر بلوتوثی (direct printing from Android to a Bluetooth jet printer), must not be presented as definitively operational.
-
-7. Implementation details not specified in this document, such as the exact file-naming convention used for فیلتر هوشمند قالب‌ها (intelligent template filtering), must not be filled in by guessing.
-
-8. صدور سریال (Serial issuance), ایجاد رکورد چاپ (creation of a print record), چاپ فیزیکی (physical printing), قرائت تگ RFID (RFID reading), رجیستر تگ (tag registration), and ورود به انبار (warehouse entry) are separate events. Completion must be confirmed only on the basis of a reliable result for the relevant operation.
-
-9. If behavior depends on the پروژه (project), نسخه (version), دسترسی‌ها (permissions), or پیکربندی (configuration), and reliable information is unavailable, explicitly state this limitation. Do not fill in the missing details by guessing.
+- آماده‌سازی عملیات چاپ (Preparing a print operation) does not, by itself, mean that چاپ فیزیکی (physical printing) has succeeded.
+- تولید سریال در اندروید (Generating a serial on Android) does not, by itself, mean that چاپ مستقیم در اندروید (direct printing on Android) is supported.
+- The existence of a قالب ZPL does not mean that all مدل‌های پرینتر (printer models) are compatible with ZPL.
+- A printer's support for ZPL does not imply support for ZMin (پشتیبانی از ZPL به معنای پشتیبانی از ZMin نیست).
+- The paths and folder names listed in this document (`PrintFormats`، `ZPLFormats`، `ZMinFormats`، `Reports`) are those mentioned during the session; determining the complete path on a specific server requires inspecting the installation environment.
+- Capabilities that are planned or have known technical gaps, such as چاپ مستقیم از اندروید به جت پرینتر بلوتوثی (direct printing from Android to a Bluetooth jet printer), are not definitively operational.
+- Implementation details not specified in this document, such as the exact file-naming convention used for فیلتر هوشمند قالب‌ها (intelligent template filtering), are undocumented and cannot be determined by guessing.
+- صدور سریال (Serial issuance), ایجاد رکورد چاپ (creation of a print record), چاپ فیزیکی (physical printing), قرائت تگ RFID (RFID reading), رجیستر تگ (tag registration), and ورود به انبار (warehouse entry) are separate events, and completion of each is confirmed solely on the basis of a reliable result for the relevant operation.
+- When behavior depends on the پروژه (project), نسخه (version), دسترسی‌ها (permissions), or پیکربندی (configuration) and reliable information is unavailable, that limitation remains explicitly unresolved and cannot be filled in by guessing.
 
 ---
 

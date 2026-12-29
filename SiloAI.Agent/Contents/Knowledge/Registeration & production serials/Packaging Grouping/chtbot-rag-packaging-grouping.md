@@ -65,7 +65,7 @@ This section describes the expected logic for مقادیر تجمیعی (aggrega
 
 ---
 
-## 3. Guidelines for the Agent When Answering User Questions (راهنمای پاسخگویی ایجنت)
+## 3. Guidelines for the Agent When Answering User Questions
 
 ### 3.1. Questions About One Serial Representing Multiple Product Units (سؤال درباره یک سریال معادل چند واحد کالا)
 
@@ -78,11 +78,11 @@ To provide an accurate answer, determine whether the user is asking about:
 
 ---
 
-## 4. Inference Limitations and Rules for Preventing Incorrect Answers (محدودیت‌های استنتاج و جلوگیری از پاسخ اشتباه)
+## 4. Inference Limitations and Operational Accuracy Boundaries (محدودیت‌های استنتاج)
 
-1. The existence of a سریال برای یک بسته (serial for a package) does not, by itself, prove that ارتباط در سطح سریال با تمام اجزای داخل آن بسته (serial-level relationships with all components inside that package) has also been recorded.
+- The existence of a سریال برای یک بسته (serial for a package) does not, by itself, prove that ارتباط در سطح سریال با تمام اجزای داخل آن بسته (serial-level relationships with all components inside that package) has also been recorded.
 
-2. If behavior depends on the پروژه (project), نسخه (version), دسترسی‌ها (permissions), or پیکربندی (configuration), and reliable information is unavailable, explicitly state this limitation. Do not fill in the missing details by guessing.
+- When behavior depends on the پروژه (project), نسخه (version), دسترسی‌ها (permissions), or پیکربندی (configuration) and reliable information is unavailable, that limitation remains explicitly unresolved and cannot be filled in by guessing.
 
 ---
 

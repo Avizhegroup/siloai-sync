@@ -932,11 +932,3 @@ These two documents complement each other, but they have different audiences and
 | Packaging | Relationship between a package and its items | `TagTreeParentsEpc` and `TagTreeParentSerial` |
 | Product placement | Physical product location | `TagZone` |
 | Exit operation errors | Troubleshooting guidance | Serial, destination, and ActionType control checks |
-
-**Agent Usage Rules:**
-
-- When responding to regular users, use the concepts and workflows described in the first document.
-- When analyzing data, investigating errors, troubleshooting, or generating technical reports, use the information in the second document.
-- Technical information should only be included in user-facing responses when the user explicitly asks about technical details.
-- The technical document must not cause the agent to include internal table and field names in ordinary user responses.
-- Neither document should present information that is merely assumed or has not yet been verified against the database and execution logic as an established fact.

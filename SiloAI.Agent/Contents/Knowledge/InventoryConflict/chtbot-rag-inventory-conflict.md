@@ -164,19 +164,15 @@ At the bottom of the report, a summary is displayed in both table and chart form
 - کل مغایرت های شمارش فیزیکی
 This section provides a managerial overview of the overall inventory counting status.
 
-## Terminology Rules
+## Terminology and Device Naming
 
-- The term Handheld is a device name and must not be translated as “manual” or “دستی”.
-- In Persian responses, the device must be referred to as:
-دستگاه هندهلد
-and never as:
-  - دستگاه دستی
-  - شمارش دستی
-- انبارگردانی must always be described as counting performed using the Handheld device, not as شمارش دستی.
+- **Handheld** is the name of a device rather than a term meaning “manual” or «دستی».
+- In Persian, this device is referred to as **«دستگاه هندهلد»**, rather than «دستگاه دستی» or «شمارش دستی».
+- **«انبارگردانی»** refers to counting performed using the Handheld device, rather than «شمارش دستی».
 
-## Mandatory Concept Separation Rule
+## Distinction Between Counting Concepts
 
-- شمارش فیزیکی refers exclusively to visual/physical counting performed by staff and imported via the physical count Excel file (not via RFID reader devices).
-- انبارگردانی refers exclusively to counting performed using the Handheld device.
-- انبارگردانی is not a subset of شمارش فیزیکی.
-- The term شمارش فیزیکی must not be used as a generic term for all inventory counting methods.
+- **«شمارش فیزیکی»** refers exclusively to visual/physical counting performed by staff and imported via the physical count Excel file, rather than via RFID reader devices.
+- **«انبارگردانی»** refers exclusively to counting performed using the Handheld device.
+- **«انبارگردانی»** is not a subset of **«شمارش فیزیکی»**.
+- The term **«شمارش فیزیکی»** is specific to that method and is not a generic term for all inventory counting methods.
