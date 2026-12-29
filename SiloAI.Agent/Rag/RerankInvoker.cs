@@ -1,4 +1,4 @@
-﻿using System.Net.Http.Headers;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
@@ -7,16 +7,16 @@ using SiloAI.Application.Shared.Contracts.AiModels;
 namespace SiloAI.Agent.Rag;
 
 /// <summary>Calls a Liara/Cohere-compatible native rerank endpoint.</summary>
-public sealed class HttpRerankInvoker(HttpClient client, IOptions<OpenAIOptions> openAi, IOptions<RagOptions> rag) : IRerankInvoker
+public sealed class HttpRerankInvoker(HttpClient client, IOptions<OpenAIOptions> openAi, IOptions<RetrievalSufficiencyOptions> sufficiency) : IRerankInvoker
 {
     public async Task<RerankInvocation> InvokeAsync(
         ResolvedAiModel model, string query, IReadOnlyList<string> documents, int topK, CancellationToken cancellationToken)
     {
             var endpoint = openAi.Value.Endpoint.TrimEnd('/') + "/rerank";
-        var apiKey = string.IsNullOrWhiteSpace(rag.Value.RerankApiKey) ? openAi.Value.ApiKey : rag.Value.RerankApiKey;
+        var apiKey = string.IsNullOrWhiteSpace(sufficiency.Value.RerankApiKey) ? openAi.Value.ApiKey : sufficiency.Value.RerankApiKey;
 
         if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || string.IsNullOrWhiteSpace(apiKey))
-            throw new InvalidOperationException("An HTTPS RAG:RerankEndpoint (or OpenAI:Endpoint) and API key are required for reranking.");
+            throw new InvalidOperationException("An HTTPS OpenAI:Endpoint and API key are required for reranking.");
 
         using var request = new HttpRequestMessage(HttpMethod.Post, uri);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);

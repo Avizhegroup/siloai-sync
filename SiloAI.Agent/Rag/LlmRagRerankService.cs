@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SiloAI.Application.Shared.Contracts.AiModels;
@@ -23,15 +23,15 @@ public sealed class LlmRagRerankService(
     IPricingEngine pricingEngine,
     ICreditLedgerService ledgerService,
     ICustomerContext caller,
-    IOptions<RagOptions> ragOptions,
+    IOptions<RetrievalSufficiencyOptions> sufficiencyOptions,
     ILogger<LlmRagRerankService> logger) : IRagRerankService
 {
     public async Task<IReadOnlyList<RerankedItem>?> RerankAsync(
         string query, IReadOnlyList<string> passages, int topK, CancellationToken cancellationToken)
     {
-        var options = ragOptions.Value;
+        var options = sufficiencyOptions.Value;
 
-        if (!options.RerankEnabled || passages.Count < 2 || topK < 1 || string.IsNullOrWhiteSpace(query))
+        if (!options.Enabled || passages.Count < 2 || topK < 1 || string.IsNullOrWhiteSpace(query))
             return null;
 
         // The billing identity: the key's customer; an admin (no customer) is not billed.

@@ -213,7 +213,8 @@ related account.
 
 **Search** (`RagSearchService`): embed the question, cosine similarity (`VECTOR_DISTANCE`) over chunks
 filtered by `DataScope.SearchableChunks()` and optionally `docType` / `key`, top-K (default 5, 1–20),
-blended with a keyword score (hybrid). **Optional rerank stage:** when a model of kind `Reranking` is
+blended with a keyword score (hybrid). **Optional rerank stage:** when `RAG:RetrievalSufficiency:Enabled`
+is true and a model of kind `Reranking` is
 assigned to `UsageFeature.Reranking`, the best candidates go to the native rerank HTTP endpoint through
 `IRagRerankService`. The returned scores are 0–1; successful reranking discards hits scoring below 0.3,
 which can leave no hits, and retained hits carry `RerankScore`. Failure retains the hybrid order without
@@ -379,11 +380,12 @@ project: handler logic that needs EF is kept thin and delegates decisions to pur
 
 ## RAG retrieval sufficiency
 
-Optional (off by default): the decision model judges whether the retrieved chunks together can answer the
-question. See [Retrieval sufficiency](docs/Retrieval-Sufficiency.md).
+`RAG:RetrievalSufficiency:Enabled` centrally controls reranking for shared searches and decision-model
+evaluation of evidence in RAG chat. It defaults to off when absent; the API's checked-in configuration
+enables it. Requests cannot override it. See [Retrieval sufficiency](docs/Retrieval-Sufficiency.md).
 
 ## RAG chat reranking
 
-Both `api/rag/chat/send` and `api/rag/chat/send-with-files` use the same scoped RAG search and
-optionally rerank results when a reranking model is assigned. Instructions-only chats do not retrieve
-or rerank. See [Reranking](docs/Reranking.md) for configuration, fallback behavior and billing.
+Both `api/rag/chat/send` and `api/rag/chat/send-with-files` use the same scoped RAG search and rerank
+results when the central setting is enabled and a reranking model is assigned. Instructions-only chats
+do not retrieve or rerank. See [Reranking](docs/Reranking.md) for configuration, fallback behavior and billing.

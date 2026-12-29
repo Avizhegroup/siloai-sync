@@ -12,8 +12,9 @@ The library is consumed by the Blazor UI module (`Silo.Modules.Ai`) and the API 
 - **Session-aware multi-turn conversations** that can be persisted to and restored from the database.
 
 RAG chat's JSON and multipart send endpoints share the same scoped search. It optionally reranks the
-initial results and any agent-initiated searches when a reranking model is configured; it does not
-rerank instructions-only chat. See [Reranking](../docs/Reranking.md) for settings and billing.
+initial results and any agent-initiated searches when retrieval sufficiency is enabled and a reranking model
+is configured; it does not rerank instructions-only chat. The same switch enables decision evaluation in
+RAG chat. See [Reranking](../docs/Reranking.md) for settings and billing.
 
 ---
 

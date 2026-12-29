@@ -1,4 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SiloAI.Agent.Chat;
@@ -239,7 +241,7 @@ public class RerankTests
 
     private static Rig MakeRig(
         string answer = """{"results":[{"index":1,"relevance_score":0.9},{"index":2,"relevance_score":0.5}]}""",
-        ResolvedAiModel? model = null, bool configured = true, int? customer = 5, Exception? failure = null, RagOptions? options = null,
+        ResolvedAiModel? model = null, bool configured = true, int? customer = 5, Exception? failure = null, RetrievalSufficiencyOptions? options = null,
         IRerankInvoker? nativeInvoker = null)
     {
         var resolver = new FakeResolver(configured ? model ?? RerankModel() : null);
@@ -249,7 +251,7 @@ public class RerankTests
 
         var service = new LlmRagRerankService(
             resolver, nativeInvoker ?? invoker, pricing, ledger, new Caller(customer),
-            Options.Create(options ?? new RagOptions()),
+            Options.Create(options ?? new RetrievalSufficiencyOptions { Enabled = true }),
             NullLogger<LlmRagRerankService>.Instance);
 
         return new Rig(service, invoker, pricing, ledger, resolver);
@@ -271,7 +273,7 @@ public class RerankTests
     {
         var invoker = new HttpRerankInvoker(new HttpClient(new NativeResponseHandler()),
             Options.Create(new OpenAIOptions { Endpoint = "https://example.test/v1", ApiKey = "test-key" }),
-            Options.Create(new RagOptions()));
+            Options.Create(new RetrievalSufficiencyOptions()));
         var rig = MakeRig(nativeInvoker: invoker);
         var result = await rig.Service.RerankAsync("question", ["first", "second"], 2, default);
         Assert.NotNull(result);
@@ -391,7 +393,7 @@ public class RerankTests
     [Fact]
     public async Task The_master_switch_and_trivial_inputs_skip_the_model()
     {
-        var off = MakeRig(options: new RagOptions { RerankEnabled = false });
+        var off = MakeRig(options: new RetrievalSufficiencyOptions { Enabled = false });
         Assert.Null(await off.Service.RerankAsync("q", Passages, 2, default));
         Assert.Equal(0, off.Invoker.Calls);
 
@@ -499,7 +501,7 @@ public class RerankTests
     [Fact]
     public async Task Long_passages_are_cut_before_they_are_sent()
     {
-        var rig = MakeRig(options: new RagOptions { RerankMaxPassageChars = 5 });
+        var rig = MakeRig(options: new RetrievalSufficiencyOptions { Enabled = true, RerankMaxPassageChars = 5 });
 
         await rig.Service.RerankAsync("q", ["abcdefghij", "klmnopqrst"], 2, default);
 
@@ -562,13 +564,66 @@ public class RerankTests
     }
 
     [Fact]
-    public void Reranking_is_on_by_default_but_needs_a_model_and_the_defaults_are_modest()
+    public void Retrieval_sufficiency_is_off_by_default_and_reranking_defaults_are_modest()
     {
-        var options = new RagOptions();
+        var options = new RetrievalSufficiencyOptions();
 
-        Assert.True(options.RerankEnabled);
+        Assert.False(options.Enabled);
         Assert.Equal(30, options.RerankCandidates);
         Assert.Equal(1000, options.RerankMaxPassageChars);
+    }
+
+    [Theory]
+    [InlineData(false, 0, false)]
+    [InlineData(false, 2, false)]
+    [InlineData(true, 1, false)]
+    [InlineData(true, 2, true)]
+    public void Shared_search_obeys_master_switch_and_candidate_count(bool enabled, int count, bool expected)
+        => Assert.Equal(expected, RagSearchService.ShouldRerank(enabled, count));
+
+    [Fact]
+    public void Nested_configuration_binds_all_shared_options()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["RAG:RetrievalSufficiency:Enabled"] = "true",
+            ["RAG:RetrievalSufficiency:RerankCandidates"] = "42",
+            ["RAG:RetrievalSufficiency:RerankMaxPassageChars"] = "456",
+            ["RAG:RetrievalSufficiency:RerankApiKey"] = "override",
+            ["RAG:RetrievalSufficiency:RerankEndpoint"] = "https://example.test",
+            ["RAG:RetrievalSufficiency:MaxChunks"] = "12"
+        }).Build();
+        var services = new ServiceCollection();
+        services.AddRagServices(configuration);
+        using var provider = services.BuildServiceProvider();
+        var options = provider.GetRequiredService<IOptions<RetrievalSufficiencyOptions>>().Value;
+
+        Assert.True(options.Enabled);
+        Assert.Equal(42, options.RerankCandidates);
+        Assert.Equal(456, options.RerankMaxPassageChars);
+        Assert.Equal("override", options.RerankApiKey);
+        Assert.Equal("https://example.test", options.RerankEndpoint);
+        Assert.Equal(12, options.MaxChunks);
+    }
+
+    [Theory]
+    [InlineData("RerankEnabled")]
+    [InlineData("RerankCandidates")]
+    [InlineData("RerankMaxPassageChars")]
+    [InlineData("RerankEndpoint")]
+    [InlineData("RerankApiKey")]
+    public void Legacy_root_rerank_settings_fail_with_migration_guidance(string key)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [$"RAG:{key}"] = "old-value"
+        }).Build();
+
+        var error = Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddRagServices(configuration));
+
+        Assert.Contains($"RAG:{key}", error.Message);
+        Assert.Contains("RAG:RetrievalSufficiency", error.Message);
+        Assert.DoesNotContain("old-value", error.Message);
     }
 
     [Fact]
@@ -580,8 +635,21 @@ public class RerankTests
         Assert.Equal(7.5, (hit with { RerankScore = 7.5 }).RerankScore);
         Assert.Null(new RagSearchHitDto().RerankScore);
         Assert.Null(new RagChatCitationDto().RerankScore);
-        Assert.True(new SearchRagDocumentsQuery().Rerank);
-        Assert.True(new RagSearchRequest().Rerank);
+    }
+
+    [Fact]
+    public void Search_contracts_expose_no_per_request_rerank_or_sufficiency_switch()
+    {
+        Assert.Null(typeof(RagSearchRequest).GetProperty("Rerank"));
+        Assert.Null(typeof(SearchRagDocumentsQuery).GetProperty("Rerank"));
+        Assert.DoesNotContain(typeof(IRagSearchService).GetMethod(nameof(IRagSearchService.SearchAsync))!.GetParameters(),
+            parameter => parameter.Name == "rerank");
+
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        var request = System.Text.Json.JsonSerializer.Deserialize<RagSearchRequest>(
+            "{\"query\":\"question\",\"rerank\":false}", options)!;
+        Assert.Equal("question", request.Query);
+        Assert.DoesNotContain("rerank", System.Text.Json.JsonSerializer.Serialize(request, options), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -609,14 +677,31 @@ public class RerankTests
 
     private sealed class RecordingChatSearch : IRagSearchService
     {
-        public (string Query, int TopK, RagDocType? DocType, string? Key, CancellationToken Token, bool? Rerank)? Call { get; private set; }
+        public (string Query, int TopK, RagDocType? DocType, string? Key, CancellationToken Token)? Call { get; private set; }
 
         public Task<IReadOnlyList<RagSearchHit>> SearchAsync(
-            string query, int topK, RagDocType? docType, string? key, CancellationToken cancellationToken, bool? rerank = null)
+            string query, int topK, RagDocType? docType, string? key, CancellationToken cancellationToken)
         {
-            Call = (query, topK, docType, key, cancellationToken, rerank);
+            Call = (query, topK, docType, key, cancellationToken);
             throw new SearchReachedException();
         }
+    }
+
+    [Fact]
+    public async Task Search_query_forwards_scope_and_cancellation_without_a_rerank_override()
+    {
+        var search = new RecordingChatSearch();
+        var handler = new SearchRagDocumentsQueryHandler(search);
+        var query = new SearchRagDocumentsQuery
+        {
+            Query = "question", TopK = 7, DocType = RagDocType.Support, Key = "scope"
+        };
+        using var cts = new CancellationTokenSource();
+
+        await Assert.ThrowsAsync<SearchReachedException>(() => handler.Handle(query, cts.Token));
+
+        var call = Assert.IsType<(string Query, int TopK, RagDocType? DocType, string? Key, CancellationToken Token)>(search.Call);
+        Assert.Equal(("question", 7, RagDocType.Support, "scope", cts.Token), call);
     }
 
     [Theory]
@@ -646,20 +731,19 @@ public class RerankTests
 
         await Assert.ThrowsAsync<SearchReachedException>(() => handler.Handle(command, cts.Token));
 
-        var call = Assert.IsType<(string Query, int TopK, RagDocType? DocType, string? Key, CancellationToken Token, bool? Rerank)>(search.Call);
+        var call = Assert.IsType<(string Query, int TopK, RagDocType? DocType, string? Key, CancellationToken Token)>(search.Call);
         Assert.Equal("question", call.Query);
         Assert.Equal(20, call.TopK);
         Assert.Equal(RagDocType.Support, call.DocType);
         Assert.Equal("scope", call.Key);
         Assert.Equal(cts.Token, call.Token);
-        Assert.Null(call.Rerank);
         Assert.Equal(withFiles ? 1 : 0, command.Attachments.Count);
     }
 
     private sealed class CandidateSearch : IRagSearchService
     {
         public Task<IReadOnlyList<RagSearchHit>> SearchAsync(
-            string query, int topK, RagDocType? docType, string? key, CancellationToken cancellationToken, bool? rerank = null)
+            string query, int topK, RagDocType? docType, string? key, CancellationToken cancellationToken)
             => Task.FromResult<IReadOnlyList<RagSearchHit>>([]);
 
         public Task<RagSearchResult> SearchWithCandidatesAsync(
@@ -668,10 +752,10 @@ public class RerankTests
                 [], [new RagSearchHit(Guid.NewGuid(), Guid.NewGuid(), "low.txt", null, 0, "low scored", 0.5, 0.5, 0.1)]));
     }
 
-    private sealed class CapturingSufficiency : IRetrievalSufficiencyEvaluator
+    private sealed class CapturingSufficiency(bool enabled = true) : IRetrievalSufficiencyEvaluator
     {
         public IReadOnlyList<RagSearchHit>? Evidence { get; private set; }
-        public RetrievalSufficiencyOptions Options { get; } = new() { Enabled = true };
+        public RetrievalSufficiencyOptions Options { get; } = new() { Enabled = enabled };
 
         public Task<SufficiencyResult> EvaluateAsync(
             string question, IReadOnlyList<RagSearchHit> evidence, string correlationId, CancellationToken cancellationToken)
@@ -679,6 +763,30 @@ public class RerankTests
             Evidence = evidence;
             throw new SearchReachedException();
         }
+    }
+
+    [Fact]
+    public async Task Disabled_sufficiency_uses_normal_chat_search_without_decision_evaluation()
+    {
+        var cache = new ChatAgentCache();
+        await cache.GetOrCreateInstructionsAsync((int)RagDocType.Support, 0,
+            () => Task.FromResult<IReadOnlyList<CachedRagInstruction>>(
+                [new CachedRagInstruction("{CHUNKS} {QUESTION}", true, DateTime.UnixEpoch)]));
+        await using var db = new AiApiContext(new DbContextOptions<AiApiContext>());
+        var caller = new Caller(null);
+        var agent = new ChatAgentService(
+            Options.Create(new OpenAIOptions { ApiKey = "test-key", Endpoint = "https://localhost:12345" }),
+            null!, new RagSearchToolFactory(null!), null!, db, cache, caller);
+        var search = new RecordingChatSearch();
+        var sufficiency = new CapturingSufficiency(enabled: false);
+        var handler = new RagChatSendHandler(agent, search, null!, db, cache, new FakePricing(),
+            new FakeLedger(), new FakeResolver(RerankModel(AiModelKind.Normal)), caller, sufficiency);
+
+        await Assert.ThrowsAsync<SearchReachedException>(() => handler.Handle(
+            new RagChatSendCommand { Message = "question", DocType = RagDocType.Support }, default));
+
+        Assert.NotNull(search.Call);
+        Assert.Null(sufficiency.Evidence);
     }
 
     [Fact]
@@ -716,15 +824,15 @@ public class RerankTests
     }
 
     [Fact]
-    public void Search_reranks_the_best_candidates_through_the_service_unless_the_caller_opts_out()
+    public void Search_reranks_the_best_candidates_when_centrally_enabled()
     {
         var search = Read("SiloAI.Agent", "Rag", "RagSearchService.cs");
 
-        if (search is null) return;
+        Assert.NotNull(search);
 
         Assert.Contains("IRagRerankService rerankService", search);
-        Assert.Contains("rerank != false", search);
-        Assert.Contains("options.RerankEnabled", search);
+        Assert.DoesNotContain("bool? rerank", search);
+        Assert.Contains("ShouldRerank(sufficiency.Enabled", search);
         Assert.Contains("RerankRules.PoolSize", search);
         Assert.Contains("rerankService.RerankAsync", search);
         Assert.Contains("if (reranked is not null)", search);
@@ -743,7 +851,7 @@ public class RerankTests
     }
 
     [Fact]
-    public void The_models_page_offers_the_reranking_kind_and_the_search_api_can_opt_out()
+    public void The_models_page_offers_the_reranking_kind_without_search_overrides()
     {
         var page = Read("SiloAI.UI", "Pages", "AiModels.razor");
         var code = Read("SiloAI.UI", "Pages", "AiModels.razor.cs");
@@ -751,12 +859,15 @@ public class RerankTests
         var assignments = Read("SiloAI.Application.Api", "Features", "AiModels", "Queries", "GetModelAssignmentsQueryHandler.cs");
         var controller = Read("SiloAI.Api", "Controllers", "RagDocumentsController.cs");
 
-        if (page is null || code is null || handler is null || assignments is null || controller is null) return;
-
+        Assert.NotNull(page);
+        Assert.NotNull(code);
+        Assert.NotNull(handler);
+        Assert.NotNull(assignments);
+        Assert.NotNull(controller);
         Assert.Contains("AiModelKind.Reranking", page);
         Assert.Contains("AiModelKind.Reranking", code);
-        Assert.Contains("request.Rerank", handler);
-        Assert.Contains("Rerank = request.Rerank", controller);
+        Assert.DoesNotContain("request.Rerank", handler);
+        Assert.DoesNotContain("request.Rerank", controller);
         Assert.Contains("UsageFeature.Reranking", assignments);
     }
 

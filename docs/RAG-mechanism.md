@@ -1,11 +1,13 @@
 # RAG Search and Retrieval-Augmented Generation Mechanism
 
-This document describes the implemented RAG pipeline in SiloAI for both developers and operators. It covers document indexing, SQL Server vector storage, search-time scope filtering, hybrid ranking, reranking, prompt construction, final LLM generation, conversation persistence, attachment handling, and billing.
+This document describes the implemented RAG pipeline in SiloAI for both developers and operators. It covers document indexing, SQL Server vector storage, search-time scope filtering, hybrid ranking, reranking, retrieval sufficiency evaluation, prompt construction, final LLM generation, conversation persistence, attachment handling, and billing.
 
 Related documents:
 
 - [`RAG-Chat-Guide.md`](RAG-Chat-Guide.md) — public HTTP API integration guide.
 - [`Reranking.md`](Reranking.md) — reranking configuration and troubleshooting.
+- [`Retrieval-Sufficiency.md`](Retrieval-Sufficiency.md) — retrieval sufficiency summary and settings.
+- [`Decision-Making.md`](Decision-Making.md) — the decision-model service and `api/decisions`.
 - [`AGENTS.md`](../AGENTS.md) — repository-wide coding-agent conventions.
 - [`DESIGN.md`](../DESIGN.md) — admin UI design system.
 
@@ -24,7 +26,10 @@ flowchart LR
     QE --> VS[Filtered vector search]
     VS --> H[Hybrid vector + keyword ranking]
     H --> RR[Optional reranking model]
-    RR --> K[Top-K grounded passages]
+    RR --> SE{"RAG chat with sufficiency evaluation on?"}
+    SE -->|No| K[Top-K passages]
+    SE -->|Yes| DM[Decision model judges the candidates together]
+    DM --> K
     K --> P[Instructions + chunks + question]
     P --> LLM[Support-chat / RAG chat model]
     LLM --> O[Answer, citations, usage]
@@ -33,7 +38,7 @@ flowchart LR
 There are two independently important pipelines:
 
 1. **Indexing:** documents become chunks and vectors.
-2. **Querying:** a question becomes a query vector, retrieves passages, may be reranked, and is sent to the final chat model.
+2. **Querying:** a question becomes a query vector, retrieves passages, may be reranked, may be checked for sufficiency (RAG chat only), and is sent to the final chat model.
 
 The main implementation files are:
 
@@ -46,6 +51,8 @@ The main implementation files are:
 | Search and hybrid ranking | `SiloAI.Agent/Rag/RagSearchService.cs` |
 | Reranking service | `SiloAI.Agent/Rag/LlmRagRerankService.cs` |
 | Native rerank HTTP call | `SiloAI.Agent/Rag/RerankInvoker.cs` |
+| Sufficiency evaluation | `SiloAI.Agent/Rag/Sufficiency/*` |
+| Decision-model call and billing | `SiloAI.Application.Api/Features/DecisionMaking/DecisionCommandHandler.cs` |
 | Final chat generation | `SiloAI.Application.Api/Features/RagChat/Commands/Send/RagChatSendHandler.cs` |
 | Agent/session/model loop | `SiloAI.Agent/Chat/ChatAgentService.cs` |
 | Scope rules | `SiloAI.Application.Shared/Features/RelatedAccounts/RelatedAccountRules.cs` |
@@ -60,7 +67,7 @@ RAG data is stored in these principal tables:
 | `tbl_RagDocumentChunks` | Chunk text, chunk position, token estimate, document/workspace/related-account scope, and SQL Server `VECTOR` embedding |
 | `tbl_RagInstructions` | Workspace or customer-specific instructions selected for a chat |
 | `tbl_AiChatSessions` | Server-side serialized agent session, owner, mode and turn index |
-| `tbl_UsageRecords` | Usage and billing history for chat, embedding and reranking calls |
+| `tbl_UsageRecords` | Usage and billing history for chat, embedding, reranking and decision-making calls |
 | `tbl_LedgerAccounts` / ledger transactions | Customer credit and append-only financial movements |
 
 ### 2.1 Workspace and related-account scope
@@ -290,6 +297,7 @@ sequenceDiagram
     participant Instructions
     participant Search as RagSearchService
     participant Rerank
+    participant Suff as Sufficiency evaluator
     participant Agent as ChatAgentService
     participant Model as Final chat model
     participant DB
@@ -302,8 +310,12 @@ sequenceDiagram
     Handler->>Search: Retrieve up to 20 scoped chunks
     Search->>Rerank: Optional reranking
     Rerank-->>Search: Ranked passages or fallback
-    Search-->>Handler: Final hits
-    Handler->>Handler: Build augmented message
+    Search-->>Handler: Hits, plus pre-cut-off candidates when evaluation is on
+    opt Sufficiency evaluation on
+        Handler->>Suff: Question and candidates
+        Suff-->>Handler: Sufficient, insufficient or failed
+    end
+    Handler->>Handler: Choose evidence and build augmented message
     Handler->>Agent: Run turn with session state
     Agent->>Model: Instructions + user turn + chunks + attachments
     Model-->>Agent: Answer and usage
@@ -386,7 +398,7 @@ For a user search, `RagSearchService`:
 7. retrieves a wider vector candidate pool;
 8. adds keyword matching;
 9. optionally reranks candidates;
-10. returns the final hits.
+10. returns the final hits and, through `SearchWithCandidatesAsync`, also the ranked candidates from before the 0.3 cut-off.
 
 ```mermaid
 flowchart TD
@@ -404,9 +416,10 @@ flowchart TD
     ORD --> RR{Reranking enabled and valid?}
     RR -->|Yes| RM[Native rerank model]
     RR -->|No| TOP[Take top K]
-    RM --> SCORE{Scores >= 0.3}
+    RM --> SCORE{"Score >= 0.3?"}
     SCORE -->|Yes| TOP
-    SCORE -->|No| NONE[No reranked hits]
+    SCORE -->|No| DROP[Left out of hits]
+    RM --> CAND[All ranked candidates, no cut-off]
 ```
 
 ### 7.1 Candidate pool size
@@ -534,16 +547,16 @@ The native invoker sends:
 }
 ```
 
-The query is truncated to 1,000 characters by default rules. Passages use `RAG:RerankMaxPassageChars`, default 1,000 characters.
+The query is truncated to 1,000 characters by default rules. Passages use `RAG:RetrievalSufficiency:RerankMaxPassageChars`, default 1,000 characters.
 
 The invoker uses:
 
 - `OpenAI:Endpoint + "/rerank"`;
 - bearer authentication;
-- `RAG:RerankApiKey` if configured;
+- `RAG:RetrievalSufficiency:RerankApiKey` if configured;
 - otherwise `OpenAI:ApiKey`.
 
-`RAG:RerankEndpoint` is a supported configuration concept but the current invoker does not use it directly.
+`RAG:RetrievalSufficiency:RerankEndpoint` is a supported configuration concept but the current invoker does not use it directly.
 
 ### 8.3 Rerank response
 
@@ -571,7 +584,7 @@ The service sorts by descending score and preserves the original pool index for 
 
 ### 8.4 0.3 cut-off
 
-A successful rerank then discards every result below `0.3`:
+A successful rerank then removes every result below `0.3` from the **hits**:
 
 ```text
 keep = rerankedItem.score >= 0.3
@@ -581,12 +594,17 @@ This cut-off is applied after reranking in `RagSearchService`. A score exactly `
 
 If every reranked result is below `0.3`, search returns no hits. It does not fall back to the original hybrid order after a successful rerank. Provider scores are not assumed to be calibrated probabilities.
 
+`SearchWithCandidatesAsync` returns the same hits and, in addition, `Candidates`: every reranked result in score order, without the cut-off (at most `topK`). RAG chat uses the candidates only when sufficiency evaluation is enabled (section 9). The cut-off still applies to:
+
+- the standalone search endpoint;
+- tool searches in a turn without an active evaluation;
+- the evidence given to the chat model when the initial evaluation says irrelevant or fails.
+
 ### 8.5 Reranking fallback conditions
 
 Reranking returns `null` and search keeps hybrid order when:
 
-- `RAG:RerankEnabled` is false;
-- the search explicitly passes `rerank: false`;
+- `RAG:RetrievalSufficiency:Enabled` is false;
 - fewer than two candidates exist;
 - no reranking model is assigned;
 - the assigned model kind is not `Reranking`;
@@ -598,7 +616,57 @@ Reranking returns `null` and search keeps hybrid order when:
 
 Reranking never makes a search fail because of reranking-specific errors. Billing or configuration failures are handled as independent fallbacks.
 
-## 9. Final chat answer construction
+## 9. Retrieval sufficiency evaluation
+
+`RAG:RetrievalSufficiency:Enabled` defaults to false when absent (the API's checked-in configuration enables it). It gates reranking for all shared search consumers and decision evaluation only for RAG-mode chat, including main chat. Instructions-only chat does neither; standalone search does not call the decision model. The evaluation decides whether the retrieved chunks, **taken together**, can answer the question. It does not write or verify answers.
+
+```mermaid
+flowchart TD
+    S["Search: hits and candidates"] --> ON{"Feature enabled?"}
+    ON -->|No| LEG["Use hybrid hits"]
+    ON -->|Yes| ANY{"Any candidate with text?"}
+    ANY -->|No| INS[Insufficient, no model call]
+    ANY -->|Yes| DEC["One DecisionCommand: verdict, conflict, missing"]
+    DEC --> R{Result}
+    R -->|Sufficient| A["Candidates, no note"]
+    R -->|"Incomplete or conflicting"| B["Candidates plus insufficiency note"]
+    R -->|Irrelevant| C["Cut-off hits plus insufficiency note"]
+    R -->|Failed| P{FailurePolicy}
+    P -->|Continue| CUT["Use normal cut-off hits"]
+    P -->|Cautious| CAU["Cut-off hits plus not-verified note"]
+    INS --> C
+```
+
+### 9.1 What the decision model receives
+
+The evaluator sends the existing `DecisionCommand`, so model assignment, credit check and billing are the ones in `Decision-Making.md`. The model is the one assigned to `UsageFeature.DecisionMaking`, customer-specific first, then the global default.
+
+- **State:** the current question and at most `MaxChunks` candidates, each with rank, file name and full chunk text. Rerank scores are not sent.
+- **`verdict` (choice):** `sufficient`, `incomplete`, `irrelevant` or `conflicting`.
+- **`conflict` (noul):** probability of a contradiction. `0.5` or more makes the result conflicting.
+- **`missing` (choice):** the kind of information that is missing.
+
+The wording is in `SiloAI.Agent/Contents/Instructions/Decision/retrieval-sufficiency.json`, embedded in the assembly. The decision model returns no free text, so the reason and missing information are fixed descriptions.
+
+### 9.2 Result status
+
+| Status | Meaning |
+|---|---|
+| Sufficient | verdict `sufficient` without a conflict |
+| Insufficient | incomplete, irrelevant, conflicting, or nothing retrieved |
+| Failed | timeout, provider error, invalid output, refused or missing verdict, no assigned model, no credit |
+
+A failure is never treated as sufficient or insufficient; `FailurePolicy` decides what happens.
+
+### 9.3 Additional searches in the same turn
+
+While a turn is evaluated, `search_knowledge_base` returns the pre-cut-off candidates. They are merged with the earlier evidence: the best result of each search first, newest search first, without duplicate chunks, at most `MaxChunks`.
+
+The merged set is evaluated once before the next model call, not once per chunk or per search. At most `MaxEvaluationsPerTurn` evaluations happen, the initial one included. After that, new evidence is not evaluated and the old note is dropped.
+
+The note is added to the model call only and is not saved in the conversation.
+
+## 10. Final chat answer construction
 
 The chat handler performs up-front RAG search independently of the agent framework. The agent's automatic context provider is disabled to prevent a duplicate retrieval pass.
 
@@ -607,7 +675,8 @@ flowchart TD
     QUERY[Plain user question] --> SEARCH[Up-front scoped search]
     QUERY --> ATT{Attachments?}
 
-    SEARCH --> HIT{Hits found?}
+    SEARCH --> EV["Sufficiency evaluation if enabled (section 9)"]
+    EV --> HIT{Evidence found?}
     HIT -->|Yes| CHUNK[Format numbered chunks]
     HIT -->|No| NONE[Add no-knowledge-found marker]
 
@@ -626,23 +695,22 @@ flowchart TD
     AGENT --> FINAL[Final LLM answer]
 ```
 
-### 9.1 Up-front chat search
+### 10.1 Up-front chat search
 
-RAG chat calls:
+RAG chat calls `SearchAsync`, or `SearchWithCandidatesAsync` when sufficiency evaluation is enabled, with:
 
 ```text
-SearchAsync(query = request.Message,
+Search(query = request.Message,
            topK = 20,
            docType = request.DocType,
-           key = request.Key,
-           rerank = default)
+           key = request.Key)
 ```
 
 The JSON `topK`/multipart `TopK` field is currently not used by this up-front chat call: the handler uses fixed `topK = 20`. The standalone document-search endpoint does use the request's `TopK`.
 
-The fixed chat search is reranked once by the shared search service. The handler does not rerank the same hits again.
+The fixed chat search is reranked once by the shared search service. The handler does not rerank the same hits again. With evaluation enabled, the chunks placed in the message are chosen as described in section 9, so they can include chunks scored below 0.3.
 
-### 9.2 Augmented message
+### 10.2 Augmented message
 
 For normal chat (`IsMainChat = false`), each chunk is formatted as:
 
@@ -662,7 +730,7 @@ When no hit is returned, the model receives:
 (هیچ قطعه‌ای از پایگاه دانش برای این پرسش پیدا نشد.)
 ```
 
-### 9.3 Attachments
+### 10.3 Attachments
 
 `send-with-files` supports up to five attachments and validates size/type limits.
 
@@ -675,7 +743,7 @@ When no hit is returned, the model receives:
 
 The attachment reader is the same for text/JSON and multipart paths, and the chat handler revalidates attachments so no caller can bypass limits.
 
-### 9.4 Agent search tool
+### 10.4 Agent search tool
 
 RAG conversations are also given a callable `search_knowledge_base` tool.
 
@@ -687,7 +755,8 @@ The tool:
 - is bound to the conversation's DocType and Key;
 - cannot choose another scope;
 - calls the same `RagSearchService` and therefore the same reranking behavior;
-- lets the model search again after the initial 20-hit augmentation if context is insufficient or the conversation has moved on.
+- returns the pre-cut-off candidates, and records them for re-evaluation, when the turn is being evaluated (section 9.3);
+- lets the model search again after the initial augmentation if context is insufficient or the conversation has moved on.
 
 ```mermaid
 sequenceDiagram
@@ -708,7 +777,7 @@ sequenceDiagram
 
 A tool follow-up is not added again to the response citations unless the initial citations are separately returned by the handler. The initial up-front hits are what `RagChatResponse.Citations` contains.
 
-## 10. Final LLM call and usage
+## 11. Final LLM call and usage
 
 The final chat model is resolved from the database per customer and feature:
 
@@ -726,6 +795,7 @@ The model call receives:
 - current-turn attachments, if any;
 - the prior session state;
 - optionally a callable RAG search tool;
+- the sufficiency note as a system message, when there is one (not saved);
 - function-invocation support for tool calls.
 
 The provider response returns usage:
@@ -737,9 +807,9 @@ The provider response returns usage:
 
 Missing usage counters are treated as zero.
 
-## 11. Citations and response shape
+## 12. Citations and response shape
 
-For normal chat, the response builds at most one citation from each initial up-front hit:
+For normal chat, the response builds at most one citation from each chunk placed in the first message (with evaluation enabled, this can include chunks below the 0.3 cut-off; chunks found later by the tool are not cited):
 
 | Field | Meaning |
 |---|---|
@@ -754,7 +824,7 @@ For normal chat, the response builds at most one citation from each initial up-f
 
 Main chat omits citations entirely. Standalone search responses expose `ChunkId`, `DocumentId`, file/category metadata, chunk content and both vector distance/similarity plus optional rerank score.
 
-## 12. Standalone RAG search endpoint
+## 13. Standalone RAG search endpoint
 
 The search query handler calls the same `RagSearchService` used by chat.
 
@@ -763,21 +833,19 @@ A search request accepts:
 - `Query`;
 - `TopK`;
 - optional `DocType`;
-- optional `Key`;
-- optional `Rerank` override.
+- optional `Key`.
 
-The rerank override behavior is:
+Reranking is controlled centrally by `RAG:RetrievalSufficiency:Enabled`; there is no request override.
+Clients should remove the former `rerank` field: it is ignored, so `false` no longer prevents a reranking
+call or its associated charges when the setting is enabled.
 
-- `false` — skip reranking for this request;
-- `true` or `null` — rerank when configured and eligible.
+Standalone search does not run decision-based evidence evaluation or construct a final chat LLM. It charges reranking if reranking runs and is billable, but it is otherwise a retrieval-only operation.
 
-Standalone search does not construct or call a final chat LLM. It charges reranking if reranking runs and is billable, but it is otherwise a retrieval-only operation.
-
-## 13. Billing calculations
+## 14. Billing calculations
 
 SiloAI snapshots each charge in the usage record and ledger record.
 
-### 13.1 General formula
+### 14.1 General formula
 
 The provider-independent formula is:
 
@@ -795,7 +863,7 @@ Cached tokens are never allowed to exceed input tokens.
 
 The current FX rate is the latest row whose `EffectiveFrom <= now`. The customer's multiplier and model prices come from database records. Missing FX, customer or model configuration fails instead of silently falling back.
 
-### 13.2 Final RAG chat charge
+### 14.2 Final RAG chat charge
 
 After the final chat model returns:
 
@@ -808,7 +876,7 @@ idempotencyKey = ragchat:{conversationId}:{turnIndex}
 
 The turn index is advanced even if an attempt is duplicate or session persistence was lost after a previously committed charge. This prevents later turns from reusing an existing idempotency key incorrectly.
 
-### 13.3 Reranking charge
+### 14.3 Reranking charge
 
 Reranking resolves a model for:
 
@@ -834,7 +902,7 @@ rerank:{usageRecordId:N}
 
 A reranking call is billed even if reranked results are unusable or the final result list becomes empty, provided billable token usage is reported.
 
-### 13.4 Search-unit billing limitation
+### 14.4 Search-unit billing limitation
 
 If the provider reports `search_units` or does not report billable token usage:
 
@@ -845,7 +913,17 @@ If the provider reports `search_units` or does not report billable token usage:
 
 Billing failures do not remove reranked or hybrid search results.
 
-### 13.5 Embedding charge
+### 14.5 Decision-making charge
+
+Each sufficiency evaluation that calls the model is a `UsageFeature.DecisionMaking` usage record, priced from the decision model's tokens, so one chat turn can add up to `MaxEvaluationsPerTurn` records.
+
+- The idempotency key is `decision:{guid}`, new for every evaluation.
+- It is not included in the chat response's `price`, and the record has no conversation ID.
+- Admin calls are not billed.
+- Reported usage is billed even if the answer is unusable. If no usage is reported, an error is logged and nothing is charged.
+- A timeout that happens after the provider has answered does not cancel the charge.
+
+### 14.6 Embedding charge
 
 Customer document upload charges the estimated chunk token count under `UsageFeature.Embedding`:
 
@@ -856,7 +934,7 @@ costUsd = estimatedChunkTokens / 1,000,000 × embeddingInputPricePerMillionUSD
 
 The idempotency key is `embed:{documentId:N}:{chunkCount}`. A retried upload response cannot charge twice.
 
-### 13.6 When billing does not occur
+### 14.7 When billing does not occur
 
 There is no customer charge for:
 
@@ -866,9 +944,10 @@ There is no customer charge for:
 - document list/get/delete operations;
 - rerank calls with no customer;
 - search-unit-only rerank providers under the current billing implementation;
-- rerank calls skipped by policy or configuration.
+- rerank calls skipped by policy or configuration;
+- decision calls with no customer, or a sufficiency result for empty retrieval (no model is called).
 
-## 14. Failure and fallback behavior
+## 15. Failure and fallback behavior
 
 ```mermaid
 flowchart TD
@@ -885,9 +964,11 @@ flowchart TD
     CUTOFF -->|No passing results| NORR[Return no reranked hits]
     CUTOFF -->|Passing results| RRHITS[Return reranked hits]
 
-    HYHITS --> PROMPT[Augment final prompt]
-    RRHITS --> PROMPT
-    EMPTY --> PROMPT
+    HYHITS --> SUF["Sufficiency evaluation if enabled (section 9)"]
+    RRHITS --> SUF
+    NORR --> SUF
+    EMPTY --> SUF
+    SUF --> PROMPT[Augment final prompt]
     PROMPT --> LLM{Final model call}
     LLM -->|Success| ANSWER[Answer and usage]
     LLM -->|Failure| ERROR[Request/model error]
@@ -897,12 +978,13 @@ Important fallback distinctions:
 
 - no candidates: return no hits and tell the chat model no passage was found;
 - reranking unavailable: retain the hybrid vector + keyword order;
-- reranking succeeds but no item reaches 0.3: return no hits, even though hybrid candidates existed;
+- reranking succeeds but no item reaches 0.3: search returns no hits, though with evaluation enabled the candidates can still be judged and used;
+- sufficiency evaluation fails: chat continues according to `FailurePolicy` and a warning is logged;
 - reranking billing fails: search/rerank results remain available;
 - chat LLM fails: the RAG pipeline may have succeeded, but no answer is returned;
 - attachment model capability fails: return `400 Bad Request` before the provider call.
 
-## 15. Configuration reference
+## 16. Configuration reference
 
 | Setting | Default | Effect |
 |---|---:|---|
@@ -912,19 +994,26 @@ Important fallback distinctions:
 | `RAG:SupportedExtensions` | `.txt`, `.md` | allowed extraction formats |
 | `RAG:HybridKeywordWeight` | 0.25 | keyword portion of hybrid score |
 | `RAG:HybridCandidateMultiplier` | 4 | vector candidate multiplier |
-| `RAG:RerankEnabled` | true | master reranking switch |
-| `RAG:RerankCandidates` | 30 | rerank candidate pool target |
-| `RAG:RerankMaxPassageChars` | 1000 | rerank passage truncation |
-| `RAG:RerankEndpoint` | null | documented concept, not directly used by current invoker |
-| `RAG:RerankApiKey` | null | optional reranking key; falls back to `OpenAI:ApiKey` |
+| `RAG:RetrievalSufficiency:Enabled` | false | master switch for reranking and RAG chat decision evaluation |
+| `RAG:RetrievalSufficiency:RerankCandidates` | 30 | rerank candidate pool target |
+| `RAG:RetrievalSufficiency:RerankMaxPassageChars` | 1000 | rerank passage truncation |
+| `RAG:RetrievalSufficiency:RerankEndpoint` | null | documented concept, not directly used by current invoker |
+| `RAG:RetrievalSufficiency:RerankApiKey` | null | optional reranking key; falls back to `OpenAI:ApiKey` |
+| `RAG:RetrievalSufficiency:MaxChunks` | 20 | most chunks per evaluation |
+| `RAG:RetrievalSufficiency:TimeoutSeconds` | 15 | evaluation timeout |
+| `RAG:RetrievalSufficiency:MaxEvaluationsPerTurn` | 3 | evaluation limit per chat turn |
+| `RAG:RetrievalSufficiency:FailurePolicy` | `Continue` | `Continue` or `Cautious` |
+| `DecisionMaking:Endpoint` / `ApiKey` | empty | optional; fall back to `OpenAI:*` |
+| `DecisionMaking:TimeoutSeconds` | 60 | decision HTTP call timeout |
 | `OpenAI:ApiKey` | required | embedding/chat/rerank credential unless override |
 | `OpenAI:Endpoint` | provider endpoint | chat/embedding/rerank base endpoint |
 
 The embedding and chat models are resolved from database assignments, not just `OpenAI:*` settings.
+Legacy root-level `RAG:Rerank*` settings must be migrated; see `Reranking.md` for the mapping and startup validation.
 
-## 16. Operational debugging
+## 17. Operational debugging
 
-### 16.1 No search hits
+### 17.1 No search hits
 
 Check:
 
@@ -937,11 +1026,11 @@ Check:
 7. the embedding model is active and the default RAG model;
 8. embedding dimensions match the SQL `VECTOR(N)` column and configured model.
 
-### 16.2 Rerank requested but no rerank scores
+### 17.2 Rerank requested but no rerank scores
 
 Check:
 
-1. `RAG:RerankEnabled`;
+1. `RAG:RetrievalSufficiency:Enabled`;
 2. at least two candidates exist;
 3. the customer assignment resolves a reranking model;
 4. the model kind is `AiModelKind.Reranking`;
@@ -950,7 +1039,13 @@ Check:
 7. the provider returned valid distinct indices and scores;
 8. provider result count equals `top_n`.
 
-### 16.3 Unexpected results
+### 17.3 Sufficiency evaluation
+
+Search the logs for `Retrieval sufficiency`. Entries carry the conversation ID (a generated ID for a new chat), chunk count, result, duration, tokens and the number of additional searches, without question or chunk text.
+
+If nothing is logged, check that the feature is enabled and the conversation is in RAG mode. If the result is `Failed`, check the decision-making assignment, the model kind, credit, the endpoint and the timeout.
+
+### 17.4 Unexpected results
 
 Review the stage that produced the problem:
 
@@ -962,7 +1057,7 @@ Review the stage that produced the problem:
 - duplicate or missing charge → idempotency key and ledger status;
 - customer-specific instruction missing → workspace/customer/DocType/IsActive rules.
 
-## 17. Code map
+## 18. Code map
 
 | Area | Location |
 |---|---|
@@ -977,6 +1072,10 @@ Review the stage that produced the problem:
 | Rerank service | `SiloAI.Agent/Rag/LlmRagRerankService.cs` |
 | Native rerank HTTP | `SiloAI.Agent/Rag/RerankInvoker.cs` |
 | Search tool | `SiloAI.Agent/Rag/RagSearchToolFactory.cs` |
+| Sufficiency evaluator and options | `SiloAI.Agent/Rag/Sufficiency/RetrievalSufficiency*.cs` |
+| Per-turn evidence and note | `SiloAI.Agent/Rag/Sufficiency/RetrievalEvidenceTurn.cs` |
+| Sufficiency prompt | `SiloAI.Agent/Contents/Instructions/Decision/retrieval-sufficiency.json` |
+| Decision service | `SiloAI.Agent/DecisionMaking/*` |
 | Automatic context provider | `SiloAI.Agent/Rag/RagContextProviderFactory.cs` |
 | Chat handler | `SiloAI.Application.Api/Features/RagChat/Commands/Send/RagChatSendHandler.cs` |
 | Final agent/session | `SiloAI.Agent/Chat/ChatAgentService.cs` |
@@ -984,8 +1083,3 @@ Review the stage that produced the problem:
 | Ownership/scope | `SiloAI.Application.Shared/Features/RelatedAccounts/RelatedAccountRules.cs` |
 | Pricing formula | `SiloAI.Application.Shared/Features/Financial/ChargeResult.cs` |
 | Database entities | `SiloAI.Domains/Entities/RagDocument.cs`, `RagDocumentChunk.cs`, `RagInstruction.cs` |
-
-## Retrieval sufficiency evaluation
-
-When `RAG:RetrievalSufficiency:Enabled` is true, the 0.3 cut-off described in this document no longer decides
-which evidence the RAG chat evaluates. See [Retrieval sufficiency](Retrieval-Sufficiency.md).

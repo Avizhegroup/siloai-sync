@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
@@ -40,7 +40,7 @@ public class NativeRerankInvokerTests
         var handler = new RecordingHandler("""{"results":[{"index":1,"relevance_score":0.91},{"index":0,"relevance_score":0.13}],"meta":{"billed_units":{"input_tokens":42}}}""");
         var invoker = new HttpRerankInvoker(new HttpClient(handler),
             Options.Create(new OpenAIOptions { Endpoint = "https://example.test/v1", ApiKey = "test-key" }),
-            Options.Create(new RagOptions()));
+            Options.Create(new RetrievalSufficiencyOptions()));
 
         var result = await invoker.InvokeAsync(Model, "پرسش", ["first", "second"], 2, default);
 
@@ -59,6 +59,19 @@ public class NativeRerankInvokerTests
         Assert.Equal(new[] { 0.91, 0.13 }, parsed.Select(i => i.Score));
     }
 
+    [Fact]
+    public async Task Nested_rerank_key_overrides_the_openai_key()
+    {
+        var handler = new RecordingHandler("{}");
+        var invoker = new HttpRerankInvoker(new HttpClient(handler),
+            Options.Create(new OpenAIOptions { Endpoint = "https://example.test/v1", ApiKey = "default-key" }),
+            Options.Create(new RetrievalSufficiencyOptions { RerankApiKey = "specific-key" }));
+
+        await invoker.InvokeAsync(Model, "q", ["a", "b"], 2, default);
+
+        Assert.Equal("Bearer specific-key", handler.Authorization);
+    }
+
    [Fact]
     public async Task Deserializes_provider_response_with_document_and_usage_details()
     {
@@ -71,7 +84,7 @@ public class NativeRerankInvokerTests
         var handler = new RecordingHandler(json);
         var invoker = new HttpRerankInvoker(new HttpClient(handler),
             Options.Create(new OpenAIOptions { Endpoint = "https://example.test/v1", ApiKey = "test-key" }),
-            Options.Create(new RagOptions()));
+            Options.Create(new RetrievalSufficiencyOptions()));
 
         var invocation = await invoker.InvokeAsync(Model, "query", ["a", "b"], 2, default);
         var dto = JsonSerializer.Deserialize<RerankResponseDto>(invocation.Text)!;
@@ -100,7 +113,7 @@ public class NativeRerankInvokerTests
     {
         var invoker = new HttpRerankInvoker(new HttpClient(new RecordingHandler(json)),
             Options.Create(new OpenAIOptions { Endpoint = "https://example.test/v1", ApiKey = "test-key" }),
-            Options.Create(new RagOptions()));
+            Options.Create(new RetrievalSufficiencyOptions()));
 
         var result = await invoker.InvokeAsync(Model, "query", ["a", "b"], 2, default);
 
@@ -113,7 +126,7 @@ public class NativeRerankInvokerTests
         var handler = new RecordingHandler("sensitive response", HttpStatusCode.Unauthorized);
         var invoker = new HttpRerankInvoker(new HttpClient(handler),
             Options.Create(new OpenAIOptions { Endpoint = "https://example.test/v1", ApiKey = "key" }),
-            Options.Create(new RagOptions()));
+            Options.Create(new RetrievalSufficiencyOptions()));
 
         var error = await Assert.ThrowsAsync<HttpRequestException>(() => invoker.InvokeAsync(Model, "q", ["a", "b"], 2, default));
         Assert.Equal(HttpStatusCode.Unauthorized, error.StatusCode);

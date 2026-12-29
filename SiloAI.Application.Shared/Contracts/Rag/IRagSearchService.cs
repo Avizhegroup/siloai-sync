@@ -1,4 +1,4 @@
-namespace SiloAI.Application.Shared.Contracts.Rag;
+﻿namespace SiloAI.Application.Shared.Contracts.Rag;
 
 public record RagSearchHit(
     Guid ChunkId,
@@ -29,17 +29,12 @@ public interface IRagSearchService
     /// <param name="docType">When specified, restricts results to documents with this type.</param>
     /// <param name="key">When specified (and non-empty), restricts results to documents with this key.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <param name="rerank">
-    /// null = rerank when a reranking model is assigned (the default); false = never; true = same as null
-    /// (reranking still needs an assigned model). See <see cref="IRagRerankService"/>.
-    /// </param>
     Task<IReadOnlyList<RagSearchHit>> SearchAsync(
         string query,
         int topK,
         RagDocType? docType,
         string? key,
-        CancellationToken cancellationToken,
-        bool? rerank = null);
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// <see cref="SearchAsync"/> plus the candidates before the rerank cut-off, for retrieval sufficiency

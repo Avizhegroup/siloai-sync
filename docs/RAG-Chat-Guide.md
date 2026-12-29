@@ -54,10 +54,11 @@ deletes the old chunks/embeddings first and re-runs the same pipeline.
      optionally filtered by `docType` and/or `key`, returning the top `K` most similar chunks
      (`topK`, default 5, clamped between 1 and 20). Only chunks of the caller's **workspace** are
      searched (plus the caller related account's own), see section 7.
-   - When the platform has a **reranking model** assigned (AI Models page → feature «بازرتبه‌بندی نتایج
+   - When `RAG:RetrievalSufficiency:Enabled` is true and the platform has a **reranking model** assigned (AI Models page → feature «بازرتبه‌بندی نتایج
      جستجو»), the best candidates are then reordered by how well they answer the question and the top `K`
      of that order are kept; each citation then also carries `rerankScore`. Without one, nothing changes.
-     See `docs/Reranking.md`.
+     RAG chat also uses the assigned decision model to evaluate evidence sufficiency; see
+     `docs/Retrieval-Sufficiency.md` and `docs/Reranking.md` for fallbacks.
 3. **Load active instructions.** Any active `RagInstruction` records matching the requested
    `docType` that apply to the caller (the workspace-wide instructions of its workspace plus the
    ones limited to its customer, see section 7) are appended to the system prompt, letting you
@@ -481,9 +482,13 @@ chat pipeline would retrieve.
 | `topK`    | int     | no       | `10`    | Number of results to return.                     |
 | `docType` | enum?   | no       | `null`  | Optional filter by document type.                |
 | `key`     | string? | no       | `null`  | Optional filter by partition/tenant key.         |
-| `rerank`  | bool?   | no       | `null`  | `false` skips the reranking model for this request (faster, free); `null`/`true` rerank when a reranking model is assigned. |
 
-**Output:** array of `RagSearchHitDto` (best first; reordered by the reranking model when one is assigned):
+Reranking is controlled by `RAG:RetrievalSufficiency:Enabled`, not by the request. Clients should remove
+any former `rerank` field; it is ignored. In particular, `rerank: false` no longer prevents a reranking
+call or its associated charges when the central setting is enabled. Standalone search does not run the
+chat decision-evaluation stage.
+
+**Output:** array of `RagSearchHitDto` (best first; reordered when reranking is enabled and a model is assigned):
 
 | Field        | Type   | Description                                     |
 |--------------|--------|----------------------------------------------------|

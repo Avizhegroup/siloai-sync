@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -142,8 +142,7 @@ public class RagDocumentsController(
             Query = request.Query,
             TopK = request.TopK,
             DocType = request.DocType,
-            Key = request.Key,
-            Rerank = request.Rerank
+            Key = request.Key
         }, cancellationToken);
 
         return Ok(result);

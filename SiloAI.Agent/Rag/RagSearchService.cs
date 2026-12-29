@@ -14,6 +14,7 @@ public class RagSearchService(
     IEmbeddingService embeddings,
     VectorStoreCollection<Guid, RagDocumentChunk> chunkCollection,
     IOptions<RagOptions> ragOptions,
+    IOptions<RetrievalSufficiencyOptions> sufficiencyOptions,
     ICustomerContext caller,
     IRagRerankService rerankService) : IRagSearchService
 {
@@ -25,16 +26,15 @@ public class RagSearchService(
         int topK,
         RagDocType? docType,
         string? key,
-        CancellationToken cancellationToken,
-        bool? rerank = null)
-        => (await RetrieveAsync(query, topK, docType, key, cancellationToken, rerank)).Hits;
+        CancellationToken cancellationToken)
+        => (await RetrieveAsync(query, topK, docType, key, cancellationToken)).Hits;
 
     public Task<RagSearchResult> SearchWithCandidatesAsync(
         string query, int topK, RagDocType? docType, string? key, CancellationToken cancellationToken)
-        => RetrieveAsync(query, topK, docType, key, cancellationToken, rerank: null);
+        => RetrieveAsync(query, topK, docType, key, cancellationToken);
 
     private async Task<RagSearchResult> RetrieveAsync(
-        string query, int topK, RagDocType? docType, string? key, CancellationToken cancellationToken, bool? rerank)
+        string query, int topK, RagDocType? docType, string? key, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(query)) return new([], []);
 
@@ -127,9 +127,10 @@ public class RagSearchService(
 
         var candidates = selected;
 
-        if (rerank != false && options.RerankEnabled && ordered.Count >= 2)
+        var sufficiency = sufficiencyOptions.Value;
+        if (ShouldRerank(sufficiency.Enabled, ordered.Count))
         {
-            var pool = ordered.Take(RerankRules.PoolSize(ordered.Count, top, options.RerankCandidates)).ToList();
+            var pool = ordered.Take(RerankRules.PoolSize(ordered.Count, top, sufficiency.RerankCandidates)).ToList();
 
             var reranked = await rerankService.RerankAsync(
                 query, pool.Select(r => r.Chunk.Content).ToList(), top, cancellationToken);
@@ -158,6 +159,9 @@ public class RagSearchService(
                 RerankScore: s.RerankScore))
             .ToList();
     }
+
+    internal static bool ShouldRerank(bool enabled, int candidateCount)
+        => enabled && candidateCount >= 2;
 
     /// <summary>The reranker's order and scores without any score cut-off.</summary>
     internal static List<(T Candidate, double? RerankScore)> RankedCandidates<T>(

@@ -6,8 +6,9 @@ the best candidates and scores how well each one answers it, and the passages ar
 It improves the answers of the chat (and the result of `POST api/rag/documents/search`) without changing
 the documents, the index or the embedding model.
 
-Reranking is **optional and off until a model is configured**. Without an assigned reranking model, search
-behaves exactly as before (vector similarity blended with keyword matching).
+Reranking requires `RAG:RetrievalSufficiency:Enabled` and an assigned reranking model. Without either,
+search retains its vector similarity and keyword ordering. The option defaults to false when absent;
+the API's checked-in configuration explicitly sets it to true.
 
 ## 1. How it fits into search
 
@@ -16,14 +17,14 @@ question ─► embedding ─► vector search (top ≈ 4×K candidates)
                               │
                               ▼  blended with keyword score  (existing "hybrid" ordering)
                               │
-                              ▼  best N candidates (RAG:RerankCandidates, default 30)
+                              ▼  best N candidates (RAG:RetrievalSufficiency:RerankCandidates, default 30)
                         native rerank API ── scores each passage 0–1 ──► reorder ─► top K ──► score ≥ 0.3
 ```
 
 After a successful rerank, search discards results with a score below **0.3**; a score of exactly 0.3 is
-kept. If none pass, search returns no hits and chat has no initial retrieved chunks or citations. This
-cutoff applies to every consumer of the shared search service. It does not apply when reranking is disabled,
-skipped or fails, in which case the original hybrid results remain. Scores are model-dependent and are not
+kept. If none pass, normal search returns no hits; RAG chat can still evaluate and use the pre-cutoff
+candidates. The cutoff applies to normal hits returned by the shared search service. It does not apply
+when reranking is disabled, skipped or fails, in which case the original hybrid results remain. Scores are model-dependent and are not
 necessarily calibrated probabilities: small provider scores, including those in the supplied example, may
 cause every result to be filtered. Calibrate this cutoff against representative queries and models.
 
@@ -40,8 +41,8 @@ continues to omit citations.
 ## 2. Setting it up (admin)
 
 1. Configure `OpenAI:Endpoint` with the HTTPS API base URL; the invoker appends `/rerank`. The current
-   invoker does not use `RAG:RerankEndpoint`. `OpenAI:ApiKey` is used by default; set the optional
-   `RAG:RerankApiKey` through environment variables or a secret store for a separate key.
+   invoker does not use `RAG:RetrievalSufficiency:RerankEndpoint`. `OpenAI:ApiKey` is used by default;
+   set `RAG:RetrievalSufficiency:RerankApiKey` through environment variables or a secret store for a separate key.
 2. **AI Models page** → create a model of kind **«مدل بازرتبه‌بندی نتایج جستجو (Rerank)»**
    (`AiModelKind.Reranking`), with the exact native rerank model identifier supported by your Liara plan.
    A chat-completions model is not necessarily a rerank model.
@@ -49,17 +50,24 @@ continues to omit citations.
    (`UsageFeature.Reranking`), as the global default and/or per customer. A customer override wins.
    Restart the API after changing configuration; assignment changes need no migration or restart.
 
-Settings in `appsettings.json` (section `RAG`, all optional):
+Settings in `appsettings.json` (section `RAG:RetrievalSufficiency`, all optional):
 
 | Key | Default | Meaning |
 |---|---|---|
-| `RerankEnabled` | `true` | master switch; reranking still needs an assigned model |
+| `Enabled` | `false` | master switch for reranking everywhere and decision evaluation in RAG chat |
 | `RerankCandidates` | `30` | how many of the best candidates are sent to the model (never fewer than `topK`, at most 100) |
 | `RerankMaxPassageChars` | `1000` | passages longer than this are cut before they are sent |
 | `RerankEndpoint` | empty | currently not used by the invoker; `OpenAI:Endpoint` + `/rerank` is used instead |
 | `RerankApiKey` | empty | optional secret override; falls back to `OpenAI:ApiKey` |
 
 More candidates increase provider usage and may increase cost. Do not commit provider keys to configuration files.
+
+**Migration:** remove `RAG:RerankEnabled` and move `RAG:RerankCandidates`,
+`RAG:RerankMaxPassageChars`, `RAG:RerankEndpoint`, and `RAG:RerankApiKey` under
+`RAG:RetrievalSufficiency`. Set `Enabled` there explicitly. Move environment variables and secrets too
+(for example, `RAG__RerankApiKey` becomes `RAG__RetrievalSufficiency__RerankApiKey`). The API rejects
+old root-level keys at startup with migration guidance. Enabling this switch also enables decision
+evaluation in RAG chat; assign a DecisionMaking model as described in [Retrieval sufficiency](Retrieval-Sufficiency.md).
 
 ## 3. How the model is called
 
@@ -100,10 +108,12 @@ An admin without a customer is not charged. Customers blocked by their credit po
 engine cannot price search units; such calls are not charged to the customer and an error is logged for manual
 reconciliation. The provider may still charge the operator. Billing failures do not remove search results.
 
-## 6. Turning it off for one request
+## 6. Central control
 
-`POST api/rag/documents/search` accepts `"rerank": false` to skip the model for that request (faster, free);
-`null`/`true` mean "rerank when configured". The chat always uses the default.
+`RAG:RetrievalSufficiency:Enabled` controls reranking for all searches and decision evaluation for RAG chat.
+There is no per-request override. Clients should remove the former `rerank` request field; the API ignores
+it, so a previously sent `false` no longer prevents a reranking call or its associated charges when the
+central setting is enabled. Instructions-only chat still does not retrieve or rerank.
 
 ## 7. Code map
 

@@ -2,19 +2,27 @@ namespace SiloAI.Agent.Rag;
 
 public enum SufficiencyFailurePolicy
 {
-    /// <summary>Behave exactly as with the feature off.</summary>
+    /// <summary>Continue with normal search hits and no sufficiency note.</summary>
     Continue = 0,
 
     /// <summary>Same evidence, plus a note telling the agent that sufficiency was not verified.</summary>
     Cautious = 1
 }
 
-/// <summary>"RAG:RetrievalSufficiency". The model is the one assigned to the decision-making feature.</summary>
+/// <summary>"RAG:RetrievalSufficiency". Controls reranking and RAG chat evidence evaluation.</summary>
 public class RetrievalSufficiencyOptions
 {
     public const string SectionName = "RAG:RetrievalSufficiency";
 
     public bool Enabled { get; set; }
+
+    public int RerankCandidates { get; set; } = 30;
+
+    public int RerankMaxPassageChars { get; set; } = 1000;
+
+    public string? RerankEndpoint { get; set; }
+
+    public string? RerankApiKey { get; set; }
 
     /// <summary>Most chunks sent to the decision model (and shown to the agent) per evaluation.</summary>
     public int MaxChunks { get; set; } = 20;

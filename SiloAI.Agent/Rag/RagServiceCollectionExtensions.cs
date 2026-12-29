@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SiloAI.Application.Shared.Contracts.Rag;
 
@@ -16,16 +16,18 @@ public static class RagServiceCollectionExtensions
 
         var ragSection = configuration.GetSection(RagOptions.SectionName);
 
+        foreach (var key in new[] { "RerankEnabled", "RerankCandidates", "RerankMaxPassageChars", "RerankEndpoint", "RerankApiKey" })
+        {
+            if (ragSection[key] is not null)
+                throw new InvalidOperationException(
+                    $"RAG:{key} is obsolete. Move reranking settings to RAG:RetrievalSufficiency and use RAG:RetrievalSufficiency:Enabled as the master switch.");
+        }
+
         services.Configure<RagOptions>(o =>
         {
             o.ChunkSize = ParseInt(ragSection[nameof(RagOptions.ChunkSize)], o.ChunkSize);
             o.ChunkOverlap = ParseInt(ragSection[nameof(RagOptions.ChunkOverlap)], o.ChunkOverlap);
             o.MaxFileSize = ParseLong(ragSection[nameof(RagOptions.MaxFileSize)], o.MaxFileSize);
-            o.RerankEnabled = ParseBool(ragSection[nameof(RagOptions.RerankEnabled)], o.RerankEnabled);
-            o.RerankCandidates = ParseInt(ragSection[nameof(RagOptions.RerankCandidates)], o.RerankCandidates);
-            o.RerankMaxPassageChars = ParseInt(ragSection[nameof(RagOptions.RerankMaxPassageChars)], o.RerankMaxPassageChars);
-            o.RerankEndpoint = ragSection[nameof(RagOptions.RerankEndpoint)];
-            o.RerankApiKey = ragSection[nameof(RagOptions.RerankApiKey)];
             var exts = ragSection.GetSection(nameof(RagOptions.SupportedExtensions))
                 .GetChildren()
                 .Select(c => c.Value)
@@ -75,9 +77,6 @@ public static class RagServiceCollectionExtensions
 
     private static int ParseInt(string? value, int fallback) =>
         int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : fallback;
-
-    private static bool ParseBool(string? value, bool fallback) =>
-        bool.TryParse(value, out var v) ? v : fallback;
 
     private static long ParseLong(string? value, long fallback) =>
         long.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : fallback;
