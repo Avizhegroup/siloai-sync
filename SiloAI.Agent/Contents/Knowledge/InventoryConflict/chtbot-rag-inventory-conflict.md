@@ -1,49 +1,48 @@
 ﻿# Silo AI Knowledge(Rag) - Inventory Reconciliation Discrepancy Report
 
 ## System Navigation Path
-گزارش مغایرت‌های انبارگردانی ➔ انبارگردانی ➔ گزارشات انبار ➔ منو
+گزارش مغایرت‌های انبارگردانی ➔ انبارگردانی ➔ عملیات‌های انبار ➔ منو
 
 ## Purpose
 This report is designed to display and analyze inventory discrepancies based on:
 - کد عملیات
 - بازه زمانی
 - انبار
-The primary reference for all comparisons in this report is the RFID inventory recorded in the system.
-All other data sources are compared against this baseline.
+The primary baseline for comparisons in this report is the items scanned/identified by the handheld device during the inventory counting operation.
+The system compares these handheld-identified items against three references:
+- RFID inventory recorded in the system (based on registered inbound and outbound documents)
+- Accounting inventory
+- Physical count (شمارش فیزیکی)
 
 ## Inventory Counting Methods and Discrepancy Detection
 The system supports three methods for detecting discrepancies:
 
 ###  بارگذاری فایل اکسل حسابداری
 In this method:
-- The inventory اکسل file is extracted from the company’s accounting software.
-- The file is uploaded through the upload option in the report page.
-- The uploaded data is stored in the system and compared against the RFID inventory.
+- The inventory اکسل file is extracted from the company’s accounting software using a two-column structure: “کد کالا” and “مقدار” (quantity or measurement/meterage).
+- After selecting the target کد عملیات, the file is uploaded through the “بارگذاری اکسل حسابداری” option in the report page.
+- The uploaded data is stored per (کد عملیات + کد کالا) and compared against the items scanned by the handheld device.
 Important:
-- When an اکسل file is uploaded for the first time, its data is saved in the system. For future report generations,
-the system retrieves the stored data for comparison.
-- If a discrepancy is detected between the RFID inventory and the accounting data,
-the corresponding record will be highlighted in yellow/orange in the report table.
-
+- When an اکسل file is uploaded, its data is saved for that specific کد عملیات and کد کالا (if a record for that combination already exists—for example from a prior شمارش فیزیکی upload—it updates the same row without creating duplicates). For future report searches, the system retrieves the stored data for comparison.
+- If a discrepancy is detected between the handheld-scanned items and the accounting data, the corresponding record will be highlighted in yellow/orange in the report table.
 
 ### انبارگردانی با استفاده از دستگاه هندهلد
 In this method:
 - At a specific date and time, the operator performs the stocktaking process using a handheld device.
-- The handheld device scans the items available in the warehouse.
-- The system records the scanned data as the موجودی انبارگردانی.
-- This موجودی انبارگردانی is then compared with the RFID Inventory registered in the system for the same operation.
-- Any discrepancies between the موجودی انبارگردانی (resulting from the handheld scan) and the RFID Inventory are calculated and displayed.
-**Note**:In this process,the موجودی انبارگردانی is generated exclusively through the handheld device.
-- انبارگردانی (انبارگردانی با استفاده از دستگاه هندهلد) is a separate and independent process from شمارش فیزیکی using other Reader devices.
-These two methods must never be described interchangeably
+- The handheld device scans the tags (RFID tags or barcodes) of the items available in the warehouse.
+- The system records all scanned tags (even if unregistered at scan time, matching them with serials via Tag lookup during reporting) as the موجودی انبارگردانی.
+- This موجودی انبارگردانی is then compared against the RFID Inventory registered in the system, as well as the accounting inventory and شمارش فیزیکی, for the same operation.
+- Any discrepancies between the موجودی انبارگردانی (resulting from the handheld scan) and these references are calculated and displayed.
+**Note**: In this process, the موجودی انبارگردانی is generated exclusively through the handheld device.
+- انبارگردانی (performed using the handheld device) is a separate and independent process from شمارش فیزیکی (visual/manual counting by staff).
+These two methods must never be described interchangeably.
 
-
-### شمارش فیزیکی Using Other Reader Devices
+### شمارش فیزیکی (Visual/Physical Counting by Staff)
 In this method:
-- Other Reader devices (not handheld) perform item counting.
-- The counting results are exported as an Excel file.
-- The Excel file is uploaded using the “بارگذاری اکسل شمارش فیزیکی” option.
-The system compares the uploaded شمارش فیزیکی from these devices with the RFID inventory registered in the system for that operation.
+- Warehouse staff perform a visual/physical count of the items (not scanned with RFID reader devices).
+- The counting results are recorded in an Excel file following the same two-column structure as the accounting file: “کد کالا” and “مقدار” (quantity or measurement/meterage).
+- The Excel file is uploaded for the target کد عملیات using the physical count Excel upload option.
+The system stores the uploaded شمارش فیزیکی per (کد عملیات + کد کالا) and compares it against the items scanned by the handheld device for that operation.
 
 ## Report Page Structure
 At the top of the page, there are three main filter sections:
@@ -107,11 +106,11 @@ The table includes the following columns:
 - موجودی RFID برحسب متراژ (Based on Length/Meterage)
 - موجودی حسابداری (From uploaded فایل اکسل حسابداری)
 - شمارش فیزیکی (From بارگذاری اکسل شمارش فیزیکی)
-- تعداد شناسایی‌شده (Correctly identified by handheld device and matching system data)
+- تعداد شناسایی‌شده (Total items read/identified by the handheld device during the operation)
 - مقدار شناسایی‌شده
-- تعداد مغایرت RFID (Difference between RFID and handheld data)
-- مغایرت حسابداری (Difference between RFID and accounting file)
-- مغایرت شمارش فیزیکی (Difference between RFID and شمارش فیزیکی file)
+- تعداد مغایرت RFID (Difference between handheld-identified items and RFID system inventory)
+- مغایرت حسابداری (Difference between handheld-identified items and accounting Excel data)
+- مغایرت شمارش فیزیکی (Difference between handheld-identified items and شمارش فیزیکی Excel data)
 - مغایرت کسری
 - مغایرت اضافی
 
@@ -139,15 +138,15 @@ If we know that a specific serial is located in another warehouse, we can select
 choose the new destination warehouse, and register it to resolve the discrepancy.
 For example, if a serial is recorded in the product warehouse and shows a discrepancy,
 but we know it is in the Sold Warehouse, changing the انبار مقصد to the Sold Warehouse will resolve the discrepancy.
-- “سوابق” option for each serial, which navigates to the Shipment History Report page to view the complete serial history
+- Option to register a discrepancy with specific descriptions/notes explaining the shortage
+- “سوابق” option for each serial, which loads the serial's production date, location, complete serial history, and presence in previous inventory counting operations
 
 ### مغایرت اضافی
 Definition:
-Items that, according to RFID inventory, should not exist in the selected warehouse but are physically present.
-The process is identical to Shortage Discrepancy:
-- Clicking the surplus number opens the serial discrepancy دیالوگ.
-- Warehouse correction can be registered.
-- The discrepancy can be resolved.
+Items that, according to RFID inventory, should not exist in the warehouse (for example, an outbound document has already been registered for them in the system), yet their tags were physically scanned during inventory counting.
+Available Actions:
+- Clicking the surplus number opens the serial discrepancy دیالوگ listing the affected serial numbers.
+- Discrepancy descriptions/notes can be recorded, serial history (“سوابق”) can be checked, and the discrepancy can be resolved.
 
 ## Row Color Indicators
 - Red: Has مغایرت کسری  or مغایرت اضافی between RFID and انبارگردانی
@@ -165,19 +164,15 @@ At the bottom of the report, a summary is displayed in both table and chart form
 - کل مغایرت های شمارش فیزیکی
 This section provides a managerial overview of the overall inventory counting status.
 
-## Terminology Rules
+## Terminology and Device Naming
 
-- The term Handheld is a device name and must not be translated as “manual” or “دستی”.
-- In Persian responses, the device must be referred to as:
-دستگاه هندهلد
-and never as:
-  - دستگاه دستی
-  - شمارش دستی
-- انبارگردانی must always be described as counting performed using the Handheld device, not as شمارش دستی.
+- **Handheld** is the name of a device rather than a term meaning “manual” or «دستی».
+- In Persian, this device is referred to as **«دستگاه هندهلد»**, rather than «دستگاه دستی» or «شمارش دستی».
+- **«انبارگردانی»** refers to counting performed using the Handheld device, rather than «شمارش دستی».
 
-## Mandatory Concept Separation Rule
+## Distinction Between Counting Concepts
 
-- شمارش فیزیکی refers exclusively to the process performed using other Reader devices (non-handheld) and بارگذاری اکسل شمارش فیزیکی.
-- انبارگردانی refers exclusively to counting performed using the Handheld device.
-- انبارگردانی is not a subset of شمارش فیزیکی.
-- The term شمارش فیزیکی must not be used as a generic term for all inventory counting methods.
+- **«شمارش فیزیکی»** refers exclusively to visual/physical counting performed by staff and imported via the physical count Excel file, rather than via RFID reader devices.
+- **«انبارگردانی»** refers exclusively to counting performed using the Handheld device.
+- **«انبارگردانی»** is not a subset of **«شمارش فیزیکی»**.
+- The term **«شمارش فیزیکی»** is specific to that method and is not a generic term for all inventory counting methods.

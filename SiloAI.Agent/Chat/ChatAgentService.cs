@@ -1,4 +1,4 @@
-using System.ClientModel;
+﻿using System.ClientModel;
 using System.Text.Json;
 using DocumentFormat.OpenXml.Wordprocessing;
 using Microsoft.Agents.AI;
@@ -198,7 +198,7 @@ public class ChatAgentService(
             {
                 ResponseText = responseText
             },
-            SerializedSession = serializedSession,
+            SerializedSession = serializedSession,                                                                                                                                                                                                                                                                         
             TokenUsage = tokenUsage,
             PriceUsage = priceUsage
         };

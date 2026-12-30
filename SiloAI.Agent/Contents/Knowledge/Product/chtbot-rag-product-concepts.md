@@ -1,43 +1,44 @@
-﻿# Silo – Product and Product Management Business Concepts
+﻿# Silo – Product and Product Management Business Concepts (مفاهیم کسب‌وکاری کالا و مدیریت کالا)
 
-## 1. What is a Product?
+## 1. What is a Product? (کالا / محصول چیست؟)
 
-A **Product** in Silo represents a defined type of item that can be registered, identified, tracked, and managed within the system.
+A **کالا / محصول (Product)** in Silo represents a defined type of item that can be registered, identified, tracked, and managed within the system.
 
-Before a serial or tag can be registered, the corresponding Product must already exist in Silo.
+Before a سریال (serial) or تگ (tag) can be registered, the corresponding کالا / محصول (Product) must already exist in Silo (تعریف کالا پیش‌نیاز ثبت سریال و رجیستر تگ است).
 
 A Product contains the information needed to identify and classify the item and may also contain information about how that item is measured, packaged, or technically described.
 
 In simple terms:
 
-**Product = The definition and characteristics of an item managed in Silo**
+**Product (کالا / محصول) = The definition and characteristics of an item managed in Silo**
 
 ---
 
-## 2. Product Code
+## 2. Product Code (کد کالا)
 
-**Product Code** is the primary identifier of a Product.
+**کد کالا (Product Code)** is the primary identifier (شناسه اصلی) of a Product.
 
-It is used to identify the Product when registering or processing serialized items.
+It is used to identify the Product when registering or processing serialized items (اقلام دارای سریال).
 
-For example, when a new serial is registered, the Product Code determines which Product definition and related information are associated with that serial.
+The کد کالا (Product Code) connects a registered serial to the corresponding Product definition and its characteristics.
 
 Product-related information may include:
 
-- Product Type
-- Brand
-- Size
-- Group
-- Class
-- Other product characteristics
+- نوع کالا (Product Type)
+- برند (Brand)
+- سایز کالا (Size)
+- گروه کالا (Group)
+- طبقه کالا (Class)
+- واحد اندازه‌گیری (Unit of measurement)
+- Other Product characteristics
 
-The Product Code therefore provides the main connection between a Product and the serialized items associated with it.
+Whenever possible, the کد کالا (Product Code) should be consistent with the code used in the organization's سیستم حسابداری (accounting) or ERP system to maintain consistency between systems.
 
 ---
 
-## 3. Product Type
+## 3. Product Type (نوع کالا)
 
-**Product Type** is used to classify Products into business categories.
+**نوع کالا (Product Type)** is used to classify Products into business categories.
 
 For example:
 
@@ -45,428 +46,425 @@ For example:
 - کالای نیمه‌ساخته
 - محصول نهایی
 
-Product Type helps distinguish different categories of products and can also be used by Silo when determining how a product should be handled in different processes.
+نوع کالا (Product Type) helps distinguish different categories of Products and can also be used to determine which operations (عملیات‌ها) are applicable to a Product.
 
-The exact Product Types available depend on the configuration of the project.
+The exact Product Types available depend on the project configuration.
 
 ---
 
-## 4. Product Base Information
+## 4. Product Base Information (اطلاعات پایه کالا)
 
-A Product can have several basic classification attributes.
+A Product can have several basic classification attributes (ویژگی‌های پایه کالا).
 
 Common examples include:
 
-- Product Type
-- Brand
-- Group
-- Class
-- Size
-- Subgroup
-- Status
+- نوع کالا (Product Type)
+- برند (Brand)
+- گروه کالا (Group)
+- طبقه کالا (Class)
+- سایز کالا (Size)
+- زیرگروه کالا (Subgroup)
+- درجه کیفیت (Quality)
+- واحد اندازه‌گیری (Unit of measurement)
+- وضعیت (Status)
 
 These attributes help users classify, identify, search, and manage Products.
 
-The exact fields and terminology may vary depending on the project.
+The standard Product structure contains predefined attributes. Project-specific terminology may change how these attributes are presented, but this does not necessarily mean that new standard attributes have been added.
+
+Technical specifications that vary by Product can also be maintained separately as اطلاعات فنی (technical information).
 
 ---
 
-## 5. Project-Specific Product Terminology
+## 5. Project-Specific Product Terminology (اصطلاحات اختصاصی کالا در پروژه‌ها)
 
-Silo can use different business terminology for the same underlying product concept depending on the project.
+Silo can use different business terminology for the same underlying Product concept depending on the project.
 
-For example, a concept that is technically related to **Size** may be displayed as:
+For example, a concept related to **سایز کالا (Size)** may be displayed as:
 
 - سایز
 - عرض کالا
 - گراماژ
+- نوع سوخت
 
-depending on the project's terminology.
+The appropriate meaning depends on the project. For example, in an automotive project, some standard Product attributes may be presented using vehicle-related terms.
 
-Therefore, users may encounter different names for similar Product concepts in different Silo projects.
+The terminology shown to users does not necessarily change the underlying Product concept or structure.
 
-The terminology shown to users does not necessarily change the underlying Product concept.
+The assistant must interpret these terms according to the documented configuration of the relevant project.
 
 ---
 
-## 6. Product Search
+## 6. Product Search (جستجوی کالا)
 
-Silo provides Product search capabilities so users can find the required Product without manually browsing through all Products.
+Silo provides جستجوی کالا (Product search) capabilities so users can find the required Product without manually browsing through all Products.
 
 Depending on the available configuration, Products may be searched using information such as:
 
-- Product Code
-- Product Title
-- Technical Code
-- Product Type
-- Brand
+- کد کالا (Product Code)
+- عنوان کالا (Product Title)
+- کد فنی (Technical Code)
+- نوع کالا (Product Type)
+- برند (Brand)
 - Other Product attributes
 
-This is particularly useful when an operator needs to select the correct Product during an operational process.
+جستجوی کالا (Product search) is particularly useful when selecting the correct Product during ثبت سریال (serial registration) or other operational processes.
 
 ---
 
-## 7. Technical Code کدفنی
+## 7. Technical Code (کد فنی)
 
-A **Technical Code** is an additional identifier or code used to identify a Product.
+A **کد فنی (Technical Code)** is an additional identifier (شناسه کمکی / کد اختصاری) used to identify or search for a Product.
 
-It may be a shorter code than the official Product Code, or it may be a code that is more familiar and commonly used by the employees and operators of a specific organization.
+It may be shorter or more familiar to employees than the official کد کالا (Product Code).
 
-The Technical Code provides an additional and practical way to identify or search for a Product.
+For example, a Product may have a long official Product Code while employees commonly recognize it using a shorter کد فنی (Technical Code) such as `2142`.
+
+- **کد کالا (Product Code):** The primary identifier of the Product.
+- **کد فنی (Technical Code):** An additional identifier that may be more convenient or familiar to users.
+
+The Technical Code's format, required status, and usage depend on the project configuration. It is not necessarily shorter than the Product Code and does not necessarily represent a manufacturer part number or model number.
+
+### Important Distinction: Technical Code vs. Technical Information (تفاوت کد فنی و اطلاعات فنی)
+
+**کد فنی (Technical Code)** identifies or helps users find a Product.
+
+**اطلاعات فنی (Technical Information)** describes the Product's technical characteristics, such as voltage, power, length, width, or other specifications.
 
 For example:
 
-A Product may have a long official **Product Code**, while employees may commonly recognize and refer to the same Product using a shorter or more familiar Technical Code such as `2142`.
+- `2142` → کد فنی (Technical Code)
+- Length `100` and Width `50` → اطلاعات فنی (Technical Information)
 
-Therefore:
-
-**Product Code** → The primary identifier of the Product  
-**Technical Code** → An additional identifier that may be shorter, more familiar, or more commonly used by the organization's employees for identifying and searching for the Product
-
-A Technical Code may be used for:
-
-- Identifying a Product
-- Searching for a Product
-- Finding the required Product among similar Products
-- Providing a shorter identifier when applicable
-- Providing an identifier that is familiar to the organization's employees
-- Using a commonly recognized code when referring to a Product
-
-The Technical Code may be used in different Silo forms or processes for Product identification or search, depending on the project configuration.
-
-### Important Distinction: Technical Code vs. Technical Information
-
-The assistant must not treat **Technical Code** and **Technical Information** as the same concept.
-
-**Technical Code** is an identifier or code used to identify or search for a Product.
-
-**Technical Information** consists of technical characteristics and specifications of a Product, such as:
-
-- Voltage
-- Power
-- Body color
-- Length
-- Width
-- Other technical specifications
-
-For example:
-
-If a Product has Technical Code `2142` and its technical information includes Length `100` and Width `50`:
-
-- `2142` → Technical Code
-- Length `100` and Width `50` → Technical Information
-
-The Technical Code identifies or helps users find the Product, while Technical Information describes the Product's technical characteristics.
-
-### Project-Specific Usage
-
-The meaning, value, format, and usage of the Technical Code may depend on the Silo project and the terminology commonly used by the organization.
-
-The assistant must not assume that:
-
-- A Technical Code is always shorter than the Product Code.
-- A Technical Code is always more familiar than the Product Code.
-- A Technical Code always represents a manufacturer part number.
-- A Technical Code always represents a model number.
-- A Technical Code has the same format in every project.
-- A Technical Code is used in the same way in every project.
-
-If the required information about the Technical Code is not available in the knowledge base, the assistant must clearly state that there is not enough documented information to provide an accurate answer.
-
-### Related Product Features
-
-Features such as **"همانند"** or **"بازیابی اطلاعات فنی"** may be available in specific Silo forms or projects for working with Product information.
-
-The assistant must not describe these features as part of the definition of Technical Code itself.
-
-If the user asks specifically about **"بازیابی اطلاعات فنی"**, answer based on the documented functionality of that feature.
-
-If the user asks specifically about **"همانند"**, answer based on the documented functionality of that option.
-
-### Project-Specific Behavior
-
-The value, format, required status, and usage of the Technical Code may depend on the Silo project configuration.
-
-The assistant must not assume that:
-
-- A Technical Code exists for every Product.
-- The Technical Code always follows a specific format.
-- The Technical Code is always mandatory.
-- The Technical Code always represents a manufacturer part number or model number.
-- The Technical Code has the same usage in every Silo project.
-
-If the required information about Technical Code behavior is not available in the knowledge base, the assistant must clearly state that there is not enough documented information to provide an accurate answer.
+Features such as «همانند» and «بازیابی اطلاعات فنی» are separate Product-management features and should not be treated as part of the definition of کد فنی (Technical Code).
 
 ---
 
-## 8. Product Title
+## 8. Product Title (عنوان کالا / نام محصول)
 
-A Product may have a title or descriptive name that helps users identify it.
+A Product may have an **عنوان کالا / نام محصول (Product Title)** or descriptive name that helps users identify it.
 
-The Product Title can be based on the Product's characteristics and, depending on the project configuration, may be generated automatically.
+The عنوان کالا (Product Title) can be based on the Product's characteristics and, depending on the project configuration, may be generated automatically (تولید خودکار).
 
-This allows Products to have a consistent and understandable naming structure.
+A Product may also have an عنوان انگلیسی (English title) where supported.
 
 ---
 
-## 9. Automatic Product Code or Title Generation
+## 9. Automatic Product Code or Title Generation (تولید خودکار کد کالا یا عنوان کالا)
 
-Silo can support automatic generation of Product Codes or Product Titles based on predefined rules.
+Silo can support automatic generation (ساخت / تولید خودکار) of کد کالا (Product Codes) or عنوان کالا (Product Titles) based on predefined rules.
 
-Instead of manually entering the complete Product Code or Title, the user may select the required Product characteristics and the system can generate the corresponding value.
+Instead of manually entering the complete value, the user may select the required Product characteristics and the system can generate the corresponding code or title.
 
 For example, the generation process may use attributes such as:
 
-- Size
-- Brand
-- Class
-- Group
+- سایز کالا (Size)
+- برند (Brand)
+- طبقه کالا (Class)
+- گروه کالا (Group)
 - Other Product attributes
 
-This can help:
-
-- Reduce data-entry errors
-- Standardize Product naming
-- Standardize Product identification
-- Improve consistency between Product records
+This can help reduce data-entry errors and standardize Product identification and naming.
 
 The exact generation rules depend on the project configuration.
 
 ---
 
-## 10. Product Quantity
+## 10. Product Quantity (مقدار کالا / تعداد)
 
-**Quantity** represents the amount associated with a registered Product unit.
+**مقدار (Quantity)** represents the amount associated with a Product or its registered packaging unit.
 
-Depending on the Product and project, Quantity may represent:
+Depending on the Product and project, quantities may represent:
 
-- A number of items
-- A measurable amount
-- A quantity based on a specific unit
+- A number of pieces (تعداد عدد)
+- A number of cartons or other packages (تعداد کارتن یا بسته)
+- A measurable amount, such as square meters or weight (مقدار قابل اندازه‌گیری مانند متراژ / متر مربع یا وزن)
 
-For example:
+Some Products are managed by count only (فقط تعدادی). Others require both a count and a measurable quantity (هم تعداد و هم مقدار/متراژ).
 
-- A shipment may contain 100 pieces.
-- A pallet may contain a specific number of cartons.
-- A Product may be measured in square meters.
+For example, a tile pallet (پالت کاشی) may be tracked by the number of cartons (تعداد کارتن) it contains and the total area (متراژ کل) of the tiles.
 
-The meaning of Quantity depends on how the Product is defined and measured in the project.
+The meaning of مقدار (Quantity) depends on how the Product is defined and measured in the project.
 
 ---
 
-## 11. Default Quantity
+## 11. Default Quantity (مقدار پیش‌فرض)
 
-A Product can have a configured **Default Quantity**.
+A Product can have a configured **مقدار پیش‌فرض (Default Quantity)**.
 
-When a Product is selected during registration, the system may automatically provide the configured default quantity.
+When a serial or packaging unit is registered, the system may use this value as the initial quantity for that unit.
 
-The operator can then adjust the quantity when the actual amount differs from the standard value.
+The operator may adjust/modify the quantity (ویرایش یا تغییر مقدار) when the actual amount differs from the standard value, where the process permits it.
 
-For example, a standard pallet may normally contain a specific quantity, while a partially filled pallet may contain less.
+For example, a standard pallet may contain a defined quantity, while a partially filled pallet contains less.
 
-Therefore:
-
-**Default Quantity = The standard quantity normally associated with a Product unit**
+**مقدار پیش‌فرض (Default Quantity) = The standard quantity initially assigned to a registered unit.**
 
 It does not necessarily mean that every registered unit must have exactly that quantity.
 
 ---
 
-## 12. Primary Unit and Second Unit
+## 12. Primary Unit, Second Unit, and Packaging Quantity (واحد اصلی، واحد دوم و مقدار بسته)
 
-Some Products may need to be represented using more than one unit of measurement.
+Some Products need to be represented using two related units of measurement (دو واحد اندازه‌گیری).
 
 For example:
 
-### Tile
+- **واحد اصلی (Primary Unit):** Carton (کارتن)
+- **واحد دوم (Second Unit):** Square meter (متر مربع)
 
-- Primary Unit → cartons
-- Second Unit → square meters
+A Product may also define how many second units are contained in a standard package or handling unit.
 
-### Paper
+These concepts must be distinguished:
 
-- Primary Unit → rolls
-- Second Unit → weight or length
+- **مقدار هر واحد دوم (Value per Second Unit):** The amount represented by one second unit.
+- **تعداد در بسته (Count in Pack):** The number of second units in the standard package.
+- **مقدار بسته (Pack Value):** The total amount represented by one standard package or registered unit.
 
-This allows the same Product unit to be represented using two related measurements when required.
+### Example: Tiles (مثال کاشی)
 
-The availability and meaning of the Second Unit depend on the Product and project configuration.
+Suppose one carton contains `1.5 m²` of tiles and a standard pallet contains `45` cartons.
+
+- Value per carton (مقدار هر کارتن / واحد دوم): `1.5 m²`
+- Cartons per pallet (تعداد کارتن در بسته / پالت): `45`
+- Total standard pallet quantity (مقدار بسته / پالت استاندارد): `67.5 m²`
+
+Calculation:
+
+`1.5 × 45 = 67.5 m²`
+
+The system can use the standard مقدار بسته (Pack Value) as the initial quantity for a newly registered pallet. If the last pallet contains only `20 m²`, its actual quantity may differ from the standard value where the process allows an override.
+
+Other packaging defaults, such as وزن (weight) or حجم (volume), may also be configured where supported.
+
+The availability and meaning of these values depend on the Product and project configuration.
 
 ---
 
-## 13. Shipment / Load
+## 13. Shipment / Load (محموله / بار و رابطه تعداد سریال با مقدار کالا)
 
-A **Shipment / Load** represents the traceable unit that is registered as a serial and receives a tag.
+A **محموله / بار (Shipment / Load)** represents the traceable unit (واحد قابل ردیابی) that is registered as a serial and receives a tag.
 
 The physical meaning of this unit may differ between projects.
 
 For example, the registered unit may be:
 
-- A pallet
-- A box
-- A roll
+- A پالت (pallet)
+- A جعبه / کارتن (box)
+- A رول / طاقه (roll)
 - Another packaging or handling unit
 
-Therefore, Shipment / Load should be understood as the **traceable registered unit**, rather than assuming that it always represents a specific type of physical package.
+A registered unit may contain multiple smaller units and may represent a measurable quantity rather than a single physical item.
+
+Therefore, محموله / بار (Shipment / Load) should be understood as the **traceable registered unit (واحد ثبت‌شده قابل ردیابی)**, rather than assuming that it always represents a specific type of package.
+
+### Relationship Between Serial Count and Product Quantity (رابطه تعداد سریال و مقدار کالا)
+
+The number of registered serials (تعداد سریال‌های ثبت‌شده) is not necessarily equal to the number of physical product units.
+
+Each unique serial (سریال یکتا) represents one traceable registered unit, which may contain or represent a specific quantity of the Product.
+
+For example:
+
+- One tile pallet may have one serial representing 80 square meters (۸۰ متر مربع).
+- One stone block may have one serial representing 24 tons (۲۴ تن).
+- One box of blades may have one serial representing 40 pieces (۴۰ عدد).
+- One pump may have one serial representing one piece (۱ عدد).
+
+Therefore:
+
+- **تعداد سریال یکتا (Unique Serial Count)** represents the number of individually identified and traceable units.
+- **مقدار کالا (Product Quantity)** represents the actual amount of Product associated with each serial.
+- **مقدار کل کالا (Total Product Quantity)** is calculated by adding the quantities associated with the relevant serials.
+
+Depending on the project, a registered serial may represent a measurable quantity, or it may correspond to exactly one Product unit.
+
+The display of quantity and measurement fields may be configured according to project requirements.
 
 ---
 
-## 14. Dynamic Technical Information
+## 14. Dynamic Technical Information (اطلاعات فنی پویا)
 
-In addition to standard Product attributes, Silo can support **Dynamic Technical Information**.
-
-This information is used for technical characteristics that may differ between Products or projects.
+In addition to standard Product attributes, Silo can support **اطلاعات فنی پویا (Dynamic Technical Information)** for technical characteristics that vary between Products or projects.
 
 Examples include:
 
-- Voltage
-- Power
-- Body color
-- Technical specifications
-- Other Product-specific properties
+- ولتاژ (Voltage)
+- توان (Power)
+- رنگ بدنه (Body color)
+- طول و عرض (Length and width)
+- Other technical specifications
 
-This allows Products to have technical characteristics without requiring every possible characteristic to be part of the standard Product information.
+These characteristics describe the Product and may be used without making every possible technical characteristic part of the standard Product structure.
+
+**اطلاعات فنی در سطح کالا (Product-level technical information)** describes the Product definition and generally applies to units of that Product.
+
+This is different from information recorded for an individual serial or package (اطلاعات اختصاصی سریال). For example, a Product may have a standard manufacturing specification, while a particular serial may need to record which furnace (کوره) produced it.
+
+The assistant must not assume that every technical characteristic belongs to the Product definition; some information may be specific to an individual registered unit.
 
 ---
 
-## 15. Product Technical Information in Operations and Reports
+## 15. Serial-Specific Information (اطلاعات اختصاصی سریال)
 
-Product technical information may be used in different parts of Silo.
+Each registered serial may contain **اطلاعات اختصاصی سریال (information specific to that individual unit)**. Unlike Product-level attributes, these values may differ between serials belonging to the same Product.
 
-For example, technical information may be used for:
+Examples include:
 
-- Displaying information on labels
-- Searching for Products
-- Filtering Products
-- Generating reports
+- خط تولید و شیفت تولید (Production line and production shift)
+- مقدار واقعی کالا (Actual product quantity)
+- وزن و حجم واقعی (Actual weight and volume)
+- اطلاعات بازرسی و کنترل کیفیت (Inspection and quality-control information)
+
+### Actual Weight and Volume (وزن و حجم واقعی)
+
+The default weight and volume defined for a Product or its packaging may differ from the actual values of an individual serial.
+
+Where supported by the project, وزن و حجم واقعی (actual weight and volume) can be recorded separately for each serial.
+
+These actual values may be used in warehouse processes such as جانمایی کالا (Product placement) and جمع‌آوری کالا (collection).
+
+---
+
+## 16. Product Technical Information in Operations and Reports (کاربرد اطلاعات فنی کالا در عملیات و گزارش‌ها)
+
+Product technical information (اطلاعات فنی کالا) may be used in different parts of Silo, depending on the project configuration.
+
+Examples include:
+
+- Displaying information on لیبل / برچسب (labels)
+- Searching for or filtering Products (جستجو و فیلتر کالاها)
+- Generating گزارش‌ها و داشبوردها (reports and dashboards)
 - Identifying Products based on technical characteristics
+
+Some technical information may also be used in operational processes (فرآیندهای عملیاتی) where supported.
 
 The exact usage depends on the configuration and capabilities available in the project.
 
 ---
-## 16. Active and Inactive Products
 
-A Product can be active or inactive.
+## 17. Active and Inactive Products (کالای فعال و کالای غیرفعال)
 
-An **Active Product** is available for operational use and selection where applicable.
+A Product can be **کالای فعال (active)** or **کالای غیرفعال (inactive)**.
 
-An **Inactive Product** is no longer intended for new operational use.
+An **کالای فعال (Active Product)** is available for operational use and selection where applicable.
 
-Deactivating a Product is different from deleting it.
+An **کالای غیرفعال (Inactive Product)** is no longer intended for new operational use.
 
-When a Product becomes inactive:
+Deactivating a Product (غیرفعال کردن کالا) is different from deleting it (حذف کالا).
 
-- Deactivation does not delete the Product or its previous information.
-- Existing Product records and historical records are preserved.
+When a Product becomes inactive (غیرفعال می‌شود):
 
-This allows obsolete Products to be prevented from further operational use without losing their history.
+- The Product and its previous information are not deleted (اطلاعات قبلی حذف نمی‌شوند).
+- Existing records and historical information are preserved (سوابق و تاریخچه حفظ می‌شوند).
+- The Product should not be assumed to be available for new registration or other operations.
 
-### Deactivation Rule
+### Deactivation Rule (قانون غیرفعال‌سازی کالا)
 
-If the user asks whether deactivating a Product deletes its previous information, the answer is **No**.
+If the user asks whether deactivating a Product (غیرفعال کردن کالا) deletes its previous information, the answer is **No (خیر)**.
 
-Deactivation is different from deletion. Previous Product information and historical records are preserved.
+Deactivation preserves existing information and history (حفظ اطلاعات و سوابق); it is not deletion.
 
 ---
 
-## 17. Products Requiring Double Tags
+## 18. Products Requiring Double Tags (کالاهای نیازمند تگ دوگانه / تگ دوتایی)
 
-Some Products may require two tags for each registered serial.
+Some Products may require two tags (دو تگ) for each registered serial.
 
-Silo supports this requirement through the Product configuration.
+Silo supports this requirement through the **تگ دوگانه (Double Tag)** Product configuration.
 
-When the double-tag requirement is enabled for a Product, the registration process may require two tags for the corresponding serial.
+When the تگ دوگانه (double-tag) requirement is enabled for a Product, its registration process (فرآیند رجیستر) may require two tags for the corresponding serial.
 
-This capability is intended for Products or processes where a single physical serial requires more than one identification tag.
+This capability is intended for Products or processes where a single registered unit requires more than one identification tag.
 
 The exact behavior depends on the project's configuration.
 
 ---
 
-## 18. Product and Serial/Tag Registration
+## 19. Product and Serial/Tag Registration (ارتباط کالا با ثبت سریال و رجیستر تگ)
 
-A Product must exist before a serial or tag can be registered for that Product.
+A Product must exist (کالا باید قبلاً تعریف شده باشد) before a serial or tag can be registered for that Product.
 
 The general relationship is:
 
-**Product Definition**
-↓
-**Product Code**
-↓
-**Serial Registration**
-↓
-**Tag Registration**
+**تعریف کالا (Product Definition) → کد کالا (Product Code) → ثبت سریال (Serial Registration) → رجیستر تگ (Tag Registration)**
 
-The Product provides the basic identity and characteristics associated with the registered serial or tag.
+The Product provides the identity and characteristics associated with the registered serial or tag.
 
-Therefore, Product management is one of the foundations of serial and tag management in Silo.
+The کد کالا (Product Code) connects the registered unit to the appropriate Product definition.
+
+Therefore, مدیریت کالا (Product management) is one of the foundations of serial and tag management in Silo.
 
 ---
 
-## 19. Product Management in Different Projects
+## 20. Product Management in Different Projects (مدیریت کالا در پروژه‌های مختلف و ورود با اکسل یا ERP)
 
 The Product concept is consistent across Silo, but the way Products are represented can vary between projects.
 
 Different projects may use different:
 
-- Product Types
-- Brands
-- Groups
-- Sizes
-- Units
-- Technical characteristics
-- Product terminology
-- Product-code generation rules
+- نوع کالا (Product Types)
+- برندها (Brands)
+- گروه‌ها و زیرگروه‌ها (Groups and Subgroups)
+- سایز و درجه‌بندی کیفیت (Sizes and quality classifications)
+- واحدهای اندازه‌گیری (Units of measurement)
+- مقادیر بسته‌بندی (Packaging quantities)
+- ویژگی‌های فنی (Technical characteristics)
+- اصطلاحات کالا (Product terminology)
+- قوانین تولید کد کالا و عنوان کالا (Product-code and title generation rules)
 
-Therefore, the assistant must not assume that a specific Product attribute, value, or terminology exists in every Silo project.
+Products may be created manually (تعریف دستی), imported from an accounting or ERP system (سیستم حسابداری یا ERP) through an available integration, or imported from Excel (ورود از فایل اکسل) where that capability is enabled.
+
+When integration is configured, Product information may be supplied by the external system rather than entered manually in Silo.
+
+The assistant must not assume that every project supports the same integration or import method.
 
 ---
 
-## 20. Product Concepts at a Glance
+## 21. Product Concepts at a Glance (خلاصه مفاهیم کالا)
 
 | Concept | Simple Meaning |
 |---|---|
 | محصول/کالا | The definition of an item managed in Silo |
-| کدکالا | The primary identifier of a Product |
+| کد کالا | The primary identifier of a Product |
 | عنوان کالا | The descriptive name of a Product |
-| کد فنی | An additional or short identifier for a Product |
+| کد فنی | An additional identifier for a Product |
 | نوع کالا | The business category of a Product |
 | برند | The Product's brand |
 | گروه کالا | A broader classification of Products |
-| طبقه کالا | A classification attribute of a Product |
-| سایز کالا | A Product size or size-related characteristic |
+| طبقه کالا | A Product classification attribute |
+| سایز کالا | A size-related Product attribute whose displayed meaning may vary by project |
 | زیرگروه کالا | A more specific Product classification |
-| درجه کیفیت | The amount associated with a registered Product unit |
-| مقدار پیش‌فرض | The standard quantity associated with a Product |
+| درجه کیفیت | A Product quality classification |
 | واحد اصلی | The main unit used to represent a Product |
 | واحد دوم | An additional unit used when two measurements are required |
+| مقدار هر واحد دوم | The measurable amount represented by one second unit |
+| تعداد در بسته | The number of second units in a standard package |
+| مقدار بسته | The total standard quantity represented by a package or registered unit |
+| مقدار پیش‌فرض | The standard initial quantity assigned during registration |
 | محموله / بار | The traceable unit registered as a serial/tag |
-| اطلاعات فنی | Product-specific technical characteristics |
-| کالای فعال | A Product available for operational use |
-|کالای غیرفعال | A Product no longer intended for new operational use |
-| Double Tag | A requirement for two tags for a registered serial |
+| اطلاعات فنی کالا | Technical characteristics describing a Product |
+| اطلاعات اختصاصی سریال | Information specific to an individual registered unit |
+| کالای فعال | A Product available for operational use where applicable |
+| کالای غیرفعال | A Product not intended for new operational use; its history is preserved |
+| تگ دوگانه (Double Tag) | A requirement for two tags for a registered serial |
 
 ---
 
-## 21. Important Accuracy Rules
+## 22. Product Configuration Variability and Accuracy Boundaries
 
-The exact Product structure and behavior depend on the configuration of the Silo project.
+The exact Product structure and behavior depend on the configuration of the Silo project. The following aspects vary by configuration and are not assumed by default:
 
-The assistant must not assume that:
+- Whether a specific Product or نوع کالا (Product Type) exists.
+- Whether a specific برند، گروه، طبقه، سایز یا درجه کیفیت value exists.
+- Whether a Product supports a واحد دوم (second unit) or مقدار بسته (packaging quantity).
+- Whether a Product is measured by quantity rather than count only.
+- Whether every registered package has the standard quantity.
+- Whether a کد کالا (Product Code) or عنوان کالا (Product Title) is generated automatically.
+- Whether a کد فنی (Technical Code) exists for every Product.
+- Whether every technical characteristic belongs to the Product definition rather than an individual serial.
+- Whether a Product requires تگ دوگانه (two tags).
+- Whether a specific import (ورود از اکسل) or integration (اتصال ERP/حسابداری) method is enabled.
+- Whether a کالای غیرفعال (inactive Product) can be used in a specific operation.
 
-- A specific Product exists.
-- A specific Product Type exists.
-- A specific Brand, Group, Class, or Size exists.
-- A Product supports a specific unit.
-- A Product supports a Second Unit.
-- A Product has a Default Quantity.
-- A Product requires two tags.
-- A Product Code is generated automatically.
-- A Product Title is generated automatically.
-- A specific Technical Code exists.
-- A specific technical property is available.
-- An inactive Product can be used in a specific operation.
-
-If the required Product information is not available in the knowledge base, the assistant must clearly state that there is not enough documented information to provide an accurate answer.
-
-The assistant must not provide speculative answers.
+Accurate descriptions rely strictly on documented facts rather than speculation. When required Product information is not available in the knowledge base, there is not enough documented information to provide an accurate answer.
