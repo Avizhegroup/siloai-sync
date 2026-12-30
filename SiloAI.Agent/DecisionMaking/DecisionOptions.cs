@@ -11,7 +11,4 @@ public class DecisionOptions
     public string? ApiKey { get; set; }
 
     public int TimeoutSeconds { get; set; } = 60;
-
-    /// <summary>Temporarily log provider error bodies, which may contain sensitive data. Disabled by default.</summary>
-    public bool LogProviderErrorBody { get; set; }
 }

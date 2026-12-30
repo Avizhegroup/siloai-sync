@@ -1,7 +1,6 @@
 ﻿using System.Net;
 using System.Text;
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SiloAI.Agent.DecisionMaking;
@@ -140,20 +139,10 @@ public class DecisionMakingTests
         }
     }
 
-    private sealed class CapturingLogger : ILogger<HttpDecisionService>
-    {
-        public List<string> Messages { get; } = [];
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-        public bool IsEnabled(LogLevel logLevel) => true;
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
-    }
-
-    private static HttpDecisionService Service(Handler handler, string? endpoint = "https://ai.example/v1/",
-        DecisionOptions? options = null, ILogger<HttpDecisionService>? logger = null)
+    private static HttpDecisionService Service(Handler handler, string? endpoint = "https://ai.example/v1/")
         => new(new HttpClient(handler),
             Options.Create(new OpenAIOptions { Endpoint = endpoint, ApiKey = "key" }),
-            Options.Create(options ?? new DecisionOptions()), logger ?? NullLogger<HttpDecisionService>.Instance);
+            Options.Create(new DecisionOptions()));
 
     private static ResolvedAiModel Model(AiModelKind kind = AiModelKind.DecisionMaking)
         => new(Guid.NewGuid(), "openai/gpt-6-luna-decisions", kind, null,
@@ -188,40 +177,16 @@ public class DecisionMakingTests
             Service(new Handler(HttpStatusCode.OK, Answer), "http://ai.example/v1").DecideAsync(Model(), Command(), default));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Provider_error_details_are_logged_only_when_enabled_and_not_exposed_in_the_exception(bool enabled)
+    [Fact]
+    public async Task Provider_error_preserves_status_without_exposing_response_body()
     {
         const string privateDetail = "private provider detail";
-        var logger = new CapturingLogger();
-        var sut = Service(new Handler(HttpStatusCode.BadRequest, privateDetail),
-            options: new DecisionOptions { LogProviderErrorBody = enabled }, logger: logger);
+        var sut = Service(new Handler(HttpStatusCode.BadRequest, privateDetail));
 
         var error = await Assert.ThrowsAsync<HttpRequestException>(() => sut.DecideAsync(Model(), Command(), default));
 
         Assert.Equal(HttpStatusCode.BadRequest, error.StatusCode);
         Assert.DoesNotContain(privateDetail, error.Message);
-        if (enabled)
-            Assert.Contains(privateDetail, Assert.Single(logger.Messages));
-        else
-            Assert.Empty(logger.Messages);
-    }
-
-    [Fact]
-    public async Task Logged_provider_errors_are_truncated()
-    {
-        var logger = new CapturingLogger();
-        var body = new string('x', 4096) + "not logged";
-        var sut = Service(new Handler(HttpStatusCode.BadRequest, body),
-            options: new DecisionOptions { LogProviderErrorBody = true }, logger: logger);
-
-        await Assert.ThrowsAsync<HttpRequestException>(() => sut.DecideAsync(Model(), Command(), default));
-
-        var log = Assert.Single(logger.Messages);
-        Assert.Contains(new string('x', 4096), log);
-        Assert.DoesNotContain("not logged", log);
-        Assert.Contains("truncated: True", log);
     }
 
     [Fact]

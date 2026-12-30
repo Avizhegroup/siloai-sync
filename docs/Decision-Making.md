@@ -55,17 +55,10 @@ provider is still called again.
 ## Configuration (optional)
 
 ```json
-"DecisionMaking": { "Endpoint": "", "ApiKey": "", "TimeoutSeconds": 60, "LogProviderErrorBody": false }
+"DecisionMaking": { "Endpoint": "", "ApiKey": "", "TimeoutSeconds": 60 }
 ```
 
 Empty values use `OpenAI:Endpoint` and `OpenAI:ApiKey`. The endpoint must be HTTPS; `/decisions` is appended.
-
-For a provider HTTP error such as 400, temporarily set `DecisionMaking:LogProviderErrorBody` to `true`
-(or `DecisionMaking__LogProviderErrorBody=true` as an environment variable) and inspect warning logs.
-Only the first 4096 characters are logged. Provider responses can contain customer data or secrets: restrict
-access to the logs, sanitize before sharing, and turn the setting off after diagnosis. The API response remains
-generic. Verify the assigned model identifier and endpoint belong to the same provider service. A 400 can have
-multiple causes; use the provider's error body rather than assuming a request format issue.
 
 ## Test page
 

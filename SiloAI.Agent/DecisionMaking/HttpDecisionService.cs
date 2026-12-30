@@ -1,7 +1,6 @@
 ﻿using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SiloAI.Agent.Rag;
 using SiloAI.Application.Shared.Contracts.AiModels;
@@ -12,11 +11,8 @@ namespace SiloAI.Agent.DecisionMaking;
 
 /// <summary>Calls the "/decisions" endpoint of a Liara-compatible AI provider.</summary>
 public sealed class HttpDecisionService(
-    HttpClient client, IOptions<OpenAIOptions> openAi, IOptions<DecisionOptions> options,
-    ILogger<HttpDecisionService> logger) : IDecisionService
+    HttpClient client, IOptions<OpenAIOptions> openAi, IOptions<DecisionOptions> options) : IDecisionService
 {
-    private const int MaxErrorBodyChars = 4096;
-
     public async Task<DecisionInvocation> DecideAsync(
         ResolvedAiModel model, DecisionRequest request, CancellationToken cancellationToken)
     {
@@ -47,16 +43,8 @@ public sealed class HttpDecisionService(
             var text = await response.Content.ReadAsStringAsync(timeout.Token);
 
             if (!response.IsSuccessStatusCode)
-            {
-                if (options.Value.LogProviderErrorBody)
-                    logger.LogWarning(
-                        "Decision provider returned {StatusCode}. Sensitive response body (truncated: {Truncated}): {ProviderErrorBody}",
-                        (int)response.StatusCode, text.Length > MaxErrorBodyChars,
-                        text[..Math.Min(text.Length, MaxErrorBodyChars)]);
-
                 throw new HttpRequestException(
                     $"The decision provider returned {(int)response.StatusCode}.", null, response.StatusCode);
-            }
 
             return ReadInvocation(text);
         }
