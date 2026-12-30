@@ -142,7 +142,7 @@ public class DecisionMakingTests
     private static HttpDecisionService Service(Handler handler, string? endpoint = "https://ai.example/v1/")
         => new(new HttpClient(handler),
             Options.Create(new OpenAIOptions { Endpoint = endpoint, ApiKey = "key" }),
-            Options.Create(new DecisionOptions()));
+            Options.Create(new RetrievalSufficiencyOptions()));
 
     private static ResolvedAiModel Model(AiModelKind kind = AiModelKind.DecisionMaking)
         => new(Guid.NewGuid(), "openai/gpt-6-luna-decisions", kind, null,

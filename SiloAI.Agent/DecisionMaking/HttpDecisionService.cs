@@ -11,20 +11,22 @@ namespace SiloAI.Agent.DecisionMaking;
 
 /// <summary>Calls the "/decisions" endpoint of a Liara-compatible AI provider.</summary>
 public sealed class HttpDecisionService(
-    HttpClient client, IOptions<OpenAIOptions> openAi, IOptions<DecisionOptions> options) : IDecisionService
+    HttpClient client, IOptions<OpenAIOptions> openAi, IOptions<RetrievalSufficiencyOptions> options) : IDecisionService
 {
     public async Task<DecisionInvocation> DecideAsync(
         ResolvedAiModel model, DecisionRequest request, CancellationToken cancellationToken)
     {
-        var baseUrl = string.IsNullOrWhiteSpace(options.Value.Endpoint) ? openAi.Value.Endpoint : options.Value.Endpoint;
-        var apiKey = string.IsNullOrWhiteSpace(options.Value.ApiKey) ? openAi.Value.ApiKey : options.Value.ApiKey;
+        var baseUrl = openAi.Value.Endpoint ;
 
-        if (!Uri.TryCreate(baseUrl?.TrimEnd('/') + "/decisions", UriKind.Absolute, out var uri)
-            || uri.Scheme != Uri.UriSchemeHttps || string.IsNullOrWhiteSpace(apiKey))
+        var apiKey =  openAi.Value.ApiKey ;
+
+        if (!Uri.TryCreate(baseUrl?.TrimEnd('/') + "/decisions", UriKind.Absolute, out var uri))
             throw new InvalidOperationException("An HTTPS DecisionMaking:Endpoint (or OpenAI:Endpoint) and API key are required for decisions.");
 
         using var message = new HttpRequestMessage(HttpMethod.Post, uri);
+
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+      
         message.Content = JsonContent.Create(
             new
             {
@@ -35,6 +37,7 @@ public sealed class HttpDecisionService(
             options: new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+ 
         timeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, options.Value.TimeoutSeconds)));
 
         try

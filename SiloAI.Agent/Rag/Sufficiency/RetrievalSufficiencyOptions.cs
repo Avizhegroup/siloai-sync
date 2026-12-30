@@ -1,4 +1,4 @@
-namespace SiloAI.Agent.Rag;
+﻿namespace SiloAI.Agent.Rag;
 
 public enum SufficiencyFailurePolicy
 {
@@ -31,6 +31,7 @@ public class RetrievalSufficiencyOptions
 
     /// <summary>Most decision-model calls in one chat turn, the initial one included.</summary>
     public int MaxEvaluationsPerTurn { get; set; } = 3;
+    public bool UseDecision { get; set; }
 
     public SufficiencyFailurePolicy FailurePolicy { get; set; } = SufficiencyFailurePolicy.Continue;
 }
