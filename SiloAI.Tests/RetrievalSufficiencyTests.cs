@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Text.Json;
 using MediatR;
 using Microsoft.Extensions.AI;
@@ -111,6 +111,26 @@ public class RetrievalSufficiencyTests
         Assert.Equal(2, sent.State.GetProperty("chunks").GetArrayLength());
         Assert.Equal("a", sent.State.GetProperty("chunks")[0].GetProperty("text").GetString());
         Assert.Null(DecisionRules.Validate(sent));
+    }
+
+    [Fact]
+    public async Task Evaluation_evidence_is_bounded_per_chunk_and_in_total()
+    {
+        DecisionCommand? sent = null;
+        var sut = Evaluator((command, _) => { sent = command; return Task.FromResult(Answer("sufficient")); },
+            new() { Enabled = true, MaxChunks = 30, RerankMaxPassageChars = 1000 });
+
+        var hits = Enumerable.Range(1, 30).Select(i => Hit(new string((char)('a' + i % 26), 5000), 0.9)).ToArray();
+        await sut.EvaluateAsync("how much?", hits, "t", default);
+
+        var chunks = sent!.State.GetProperty("chunks");
+        Assert.True(chunks.GetArrayLength() <= 30);
+        Assert.All(chunks.EnumerateArray(), chunk =>
+            Assert.True(chunk.GetProperty("text").GetString()!.Length <= 1000));
+
+        var evidenceChars = chunks.EnumerateArray()
+            .Sum(chunk => chunk.GetProperty("text").GetString()!.Length);
+        Assert.True(evidenceChars <= 12000);
     }
 
     [Fact]

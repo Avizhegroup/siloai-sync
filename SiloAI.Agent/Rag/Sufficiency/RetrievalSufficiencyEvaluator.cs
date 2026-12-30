@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text.Json;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
@@ -63,6 +63,7 @@ public sealed class RetrievalSufficiencyEvaluator(
     private const string VerdictId = "verdict";
     private const string ConflictId = "conflict";
     private const string MissingId = "missing";
+    private const int MaxEvidenceChars = 12000;
 
     public RetrievalSufficiencyOptions Options => options.Value;
 
@@ -90,12 +91,13 @@ public sealed class RetrievalSufficiencyEvaluator(
         try
         {
             var prompt = RetrievalSufficiencyPrompt.Default;
+            var boundedEvidence = BuildEvidence(chunks);
             var command = new DecisionCommand
             {
                 State = JsonSerializer.SerializeToElement(new
                 {
                     question,
-                    chunks = chunks.Select((h, i) => new { rank = i + 1, source = h.FileName, text = h.Content })
+                    chunks = boundedEvidence.Select((e, i) => new { rank = i + 1, source = e.Source, text = e.Text })
                 }),
                 Questions = new()
                 {
@@ -136,6 +138,29 @@ public sealed class RetrievalSufficiencyEvaluator(
         => logger.LogInformation(
             "Retrieval sufficiency {CorrelationId}: turn ended; initial {Initial}, additional searches {Searches}, last evaluation {Final}.",
             correlationId, initial, additionalSearches, final);
+
+    private List<(string Source, string Text)> BuildEvidence(List<RagSearchHit> chunks)
+    {
+        var remaining = MaxEvidenceChars;
+        var perChunk = Math.Max(1, Options.RerankMaxPassageChars);
+        var evidence = new List<(string Source, string Text)>();
+
+        foreach (var chunk in chunks)
+        {
+            if (remaining <= 0)
+                break;
+
+            evidence.Add((chunk.FileName, Truncate(chunk.Content, Math.Min(perChunk, remaining))));
+            remaining -= evidence[^1].Text.Length;
+        }
+
+        return evidence;
+    }
+
+    private static string Truncate(string text, int maxChars)
+        => text.Length <= maxChars
+            ? text
+            : text[..Math.Max(1, maxChars - 1)] + "…";
 
     private static DecisionQuestionDto Ask(string type, RetrievalSufficiencyPrompt.Question question) => new()
     {

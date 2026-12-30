@@ -69,8 +69,9 @@ after editing).
 
 Each evaluation is billed to the customer as a `DecisionMaking` usage record. It is not part of the chat
 response's `price`, and its record has no conversation id. Logs carry the conversation id (or a generated one
-for a new chat), chunk count, result, duration, tokens, failures and the number of additional searches. They
-do not contain the question or chunk text.
+for a new chat), chunk count, result, duration, tokens, failures and the number of additional searches. By default
+they do not contain the question or chunk text. If `DecisionMaking:LogProviderErrorBody` is enabled temporarily,
+the provider's error response may include that content; see `Decision-Making.md` before enabling it.
 
 ## Limitations
 

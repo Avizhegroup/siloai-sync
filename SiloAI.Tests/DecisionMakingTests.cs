@@ -1,13 +1,13 @@
-using System.Net;
+﻿using System.Net;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SiloAI.Agent.DecisionMaking;
 using SiloAI.Agent.Rag;
 using SiloAI.Application.Api;
 using SiloAI.Application.Api.Features;
-using SiloAI.Application.Shared;
 using SiloAI.Application.Shared.Contracts.AiModels;
 using SiloAI.Application.Shared.Contracts.DecisionMaking;
 using SiloAI.Application.Shared.Contracts.Financial;
@@ -140,10 +140,20 @@ public class DecisionMakingTests
         }
     }
 
-    private static HttpDecisionService Service(Handler handler, string? endpoint = "https://ai.example/v1/")
+    private sealed class CapturingLogger : ILogger<HttpDecisionService>
+    {
+        public List<string> Messages { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
+    }
+
+    private static HttpDecisionService Service(Handler handler, string? endpoint = "https://ai.example/v1/",
+        DecisionOptions? options = null, ILogger<HttpDecisionService>? logger = null)
         => new(new HttpClient(handler),
             Options.Create(new OpenAIOptions { Endpoint = endpoint, ApiKey = "key" }),
-            Options.Create(new DecisionOptions()));
+            Options.Create(options ?? new DecisionOptions()), logger ?? NullLogger<HttpDecisionService>.Instance);
 
     private static ResolvedAiModel Model(AiModelKind kind = AiModelKind.DecisionMaking)
         => new(Guid.NewGuid(), "openai/gpt-6-luna-decisions", kind, null,
@@ -177,6 +187,66 @@ public class DecisionMakingTests
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             Service(new Handler(HttpStatusCode.OK, Answer), "http://ai.example/v1").DecideAsync(Model(), Command(), default));
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Provider_error_details_are_logged_only_when_enabled_and_not_exposed_in_the_exception(bool enabled)
+    {
+        const string privateDetail = "private provider detail";
+        var logger = new CapturingLogger();
+        var sut = Service(new Handler(HttpStatusCode.BadRequest, privateDetail),
+            options: new DecisionOptions { LogProviderErrorBody = enabled }, logger: logger);
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => sut.DecideAsync(Model(), Command(), default));
+
+        Assert.Equal(HttpStatusCode.BadRequest, error.StatusCode);
+        Assert.DoesNotContain(privateDetail, error.Message);
+        if (enabled)
+            Assert.Contains(privateDetail, Assert.Single(logger.Messages));
+        else
+            Assert.Empty(logger.Messages);
+    }
+
+    [Fact]
+    public async Task Logged_provider_errors_are_truncated()
+    {
+        var logger = new CapturingLogger();
+        var body = new string('x', 4096) + "not logged";
+        var sut = Service(new Handler(HttpStatusCode.BadRequest, body),
+            options: new DecisionOptions { LogProviderErrorBody = true }, logger: logger);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => sut.DecideAsync(Model(), Command(), default));
+
+        var log = Assert.Single(logger.Messages);
+        Assert.Contains(new string('x', 4096), log);
+        Assert.DoesNotContain("not logged", log);
+        Assert.Contains("truncated: True", log);
+    }
+
+    [Fact]
+    public async Task Object_state_is_serialized_as_a_string_for_the_provider()
+    {
+        var handler = new Handler(HttpStatusCode.OK, Answer);
+        var command = Command();
+        command.State = Json("""{"question":"what?","chunks":[{"text":"evidence"}]}""");
+        command.Questions["is_philosophical"].Criteria = Json("""{"true":"yes","false":"no"}""");
+
+        await Service(handler).DecideAsync(Model(), command, default);
+
+        var sent = Json(handler.Body!);
+        Assert.Equal(JsonValueKind.String, sent.GetProperty("state").ValueKind);
+        Assert.Contains("evidence", sent.GetProperty("state").GetString());
+        Assert.Equal("yes", sent.GetProperty("questions").GetProperty("is_philosophical")
+            .GetProperty("criteria").GetProperty("true").GetString());
+    }
+
+    [Theory]
+    [InlineData("\"text\"", "text")]
+    [InlineData("[\"one\",\"two\"]", "[\"one\",\"two\"]")]
+    [InlineData("{\"question\":\"what?\"}", "{\"question\":\"what?\"}")]
+    public void The_provider_state_is_always_a_string(string stateJson, string expected)
+        => Assert.Equal(expected, HttpDecisionService.ProviderState(Json(stateJson)));
 
     // ---------- handler and billing ----------
 

@@ -1,6 +1,7 @@
-using System.Net.Http.Headers;
+﻿using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SiloAI.Agent.Rag;
 using SiloAI.Application.Shared.Contracts.AiModels;
@@ -10,9 +11,12 @@ using SiloAI.Application.Shared.Features;
 namespace SiloAI.Agent.DecisionMaking;
 
 /// <summary>Calls the "/decisions" endpoint of a Liara-compatible AI provider.</summary>
-public sealed class HttpDecisionService(HttpClient client, IOptions<OpenAIOptions> openAi, IOptions<DecisionOptions> options)
-    : IDecisionService
+public sealed class HttpDecisionService(
+    HttpClient client, IOptions<OpenAIOptions> openAi, IOptions<DecisionOptions> options,
+    ILogger<HttpDecisionService> logger) : IDecisionService
 {
+    private const int MaxErrorBodyChars = 4096;
+
     public async Task<DecisionInvocation> DecideAsync(
         ResolvedAiModel model, DecisionRequest request, CancellationToken cancellationToken)
     {
@@ -26,7 +30,12 @@ public sealed class HttpDecisionService(HttpClient client, IOptions<OpenAIOption
         using var message = new HttpRequestMessage(HttpMethod.Post, uri);
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
         message.Content = JsonContent.Create(
-            new { model = model.Identifier, state = request.State, questions = request.Questions },
+            new
+            {
+                model = model.Identifier,
+                state = ProviderState(request.State),
+                questions = request.Questions
+            },
             options: new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -38,8 +47,16 @@ public sealed class HttpDecisionService(HttpClient client, IOptions<OpenAIOption
             var text = await response.Content.ReadAsStringAsync(timeout.Token);
 
             if (!response.IsSuccessStatusCode)
+            {
+                if (options.Value.LogProviderErrorBody)
+                    logger.LogWarning(
+                        "Decision provider returned {StatusCode}. Sensitive response body (truncated: {Truncated}): {ProviderErrorBody}",
+                        (int)response.StatusCode, text.Length > MaxErrorBodyChars,
+                        text[..Math.Min(text.Length, MaxErrorBodyChars)]);
+
                 throw new HttpRequestException(
                     $"The decision provider returned {(int)response.StatusCode}.", null, response.StatusCode);
+            }
 
             return ReadInvocation(text);
         }
@@ -49,6 +66,11 @@ public sealed class HttpDecisionService(HttpClient client, IOptions<OpenAIOption
             throw new HttpRequestException("The decision provider did not answer in time.");
         }
     }
+
+    internal static string ProviderState(JsonElement state)
+        => state.ValueKind == JsonValueKind.String
+            ? state.GetString() ?? string.Empty
+            : state.GetRawText();
 
     internal static DecisionInvocation ReadInvocation(string text)
     {
