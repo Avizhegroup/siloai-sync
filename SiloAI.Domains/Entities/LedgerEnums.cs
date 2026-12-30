@@ -1,4 +1,4 @@
-namespace SiloAI.Domains;
+﻿namespace SiloAI.Domains;
 
 public enum LedgerTransactionType
 {
@@ -20,5 +20,6 @@ public enum UsageFeature
     TextToSpeech = 8,
     Embedding = 9,
     VideoGeneration = 10,
-    Reranking = 11
+    Reranking = 11,
+    DecisionMaking = 12
 }

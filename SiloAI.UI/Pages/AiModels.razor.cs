@@ -12,6 +12,10 @@ public partial class AiModels
     public List<AiModelDto>? _models;
     public List<AiModelDto>? _normalModels => _models?.Where(m => m.IsActive).ToList();
     public List<CustomerDto>? _customers;
+
+    /// <summary>Active models that can serve a feature (decision models and the decision feature only match each other).</summary>
+    private List<AiModelDto> ModelsFor(UsageFeature feature)
+        => _normalModels?.Where(m => DecisionRules.ValidateAssignment(m.Kind, feature) is null).ToList() ?? [];
     public int? _assignmentCustomerId;
     public List<ModelAssignmentDto>? _assignments;
 
@@ -55,6 +59,11 @@ public partial class AiModels
     {
         Text = "مدل بازرتبه‌بندی نتایج جستجو (Rerank)",
         Value = AiModelKind.Reranking
+    },
+    new()
+    {
+        Text = "مدل تصمیم‌گیری (Decision)",
+        Value = AiModelKind.DecisionMaking
     }
     ];
 

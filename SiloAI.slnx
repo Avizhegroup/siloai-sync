@@ -7,11 +7,15 @@
     <File Path="AGENTS.md" />
     <File Path="README.md" />
   </Folder>
+  <Folder Name="/Solution Items/Docs/" />
   <Folder Name="/Solution Items/Docs/AI-General/">
     <File Path="docs/RAG-mechanism.md" />
   </Folder>
   <Folder Name="/Solution Items/Docs/API/">
     <File Path="docs/RAG-Chat-Guide.md" />
+  </Folder>
+  <Folder Name="/Solution Items/Docs/Decision/">
+    <File Path="docs/Decision-Making.md" />
   </Folder>
   <Folder Name="/Solution Items/Docs/Financial/">
     <File Path="docs/Financial-Ledger.md" />

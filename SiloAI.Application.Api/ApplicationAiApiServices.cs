@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SiloAI.Agent.DecisionMaking;
 using SiloAI.Application.Api.Services;
 
 namespace SiloAI.Application.Api;
@@ -40,6 +41,8 @@ public static class ApplicationAiApiServices
         {
             services.AddHostedService<VideoGenerationWorker>();
         }
+
+        services.AddDecisionServices(configuration);
 
         return services;
     }

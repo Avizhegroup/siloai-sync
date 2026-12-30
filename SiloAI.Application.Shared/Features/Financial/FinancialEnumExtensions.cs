@@ -1,4 +1,4 @@
-namespace SiloAI.Application.Shared.Features;
+﻿namespace SiloAI.Application.Shared.Features;
 
 public static class FinancialEnumExtensions
 {
@@ -24,6 +24,7 @@ public static class FinancialEnumExtensions
         UsageFeature.Embedding => "ایندکس اسناد (امبدینگ)",
         UsageFeature.VideoGeneration => "تولید ویدئو",
         UsageFeature.Reranking => "بازرتبه‌بندی نتایج جستجو",
+        UsageFeature.DecisionMaking => "تصمیم‌گیری",
         _ => feature.ToString()
     };
 }
