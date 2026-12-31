@@ -32,7 +32,7 @@ public sealed class HttpDecisionService(
             {
                 model = model.Identifier,
                 state = ProviderState(request.State),
-                questions = request.Questions
+                questions = request.Questions.ToDictionary(q => q.Key, q => ProviderQuestion(q.Value))
             },
             options: new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
@@ -62,6 +62,28 @@ public sealed class HttpDecisionService(
         => state.ValueKind == JsonValueKind.String
             ? state.GetString() ?? string.Empty
             : state.GetRawText();
+
+    // The provider answers 500 to a noul question that lacks criteria, although they are optional for our callers.
+    private static DecisionQuestionDto ProviderQuestion(DecisionQuestionDto question)
+    {
+        if (question.Type != DecisionRules.Noul)
+            return question;
+
+        var criteria = new Dictionary<string, object> { ["true"] = "Yes", ["false"] = "No" };
+
+        if (question.Criteria is { ValueKind: JsonValueKind.Object } given)
+        {
+            foreach (var criterion in given.EnumerateObject())
+                criteria[criterion.Name] = criterion.Value;
+        }
+
+        return new DecisionQuestionDto
+        {
+            Type = question.Type,
+            Instructions = question.Instructions,
+            Criteria = JsonSerializer.SerializeToElement(criteria)
+        };
+    }
 
     internal static DecisionInvocation ReadInvocation(string text)
     {

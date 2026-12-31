@@ -32,6 +32,11 @@ public class AiChatSession
     [Column("fld_TurnIndex")]
     public int TurnIndex { get; set; }
 
+    /// <summary>The last user message and answer, shortened; context for the retrieval gate.</summary>
+    [Column("fld_LastExchange")]
+    [StringLength(1500)]
+    public string? LastExchange { get; set; }
+
     [Column("fld_CreatedAt")]
     public DateTime CreatedAt { get; set; }
 

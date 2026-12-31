@@ -58,7 +58,10 @@ public static partial class Program
         services.AddScoped<IRelatedAccountResolver, RelatedAccountResolver>();
         services.AddScoped<ICustomerDataPurgeService, CustomerDataPurgeService>();
 
-        services.AddAuthorization();
+        services.AddAuthorization(options => options.AddPolicy(
+            SiloAI.Api.Controllers.RetrievalGateController.AdminRolePolicy,
+            policy => policy.RequireAssertion(context => context.User.Claims.Any(c =>
+                (c.Type == "role" || c.Type == System.Security.Claims.ClaimTypes.Role) && c.Value == "Admin"))));
 
         services.AddControllers(options => options.Filters.Add<SiloAI.Api.Infrastructure.RelatedAccountResourceFilter>());
 

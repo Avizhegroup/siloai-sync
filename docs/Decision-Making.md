@@ -30,7 +30,7 @@ A question the provider declines comes back with `"type": "refusal"`.
 
 | Type | Criteria | Answer fields |
 |---|---|---|
-| `noul` | optional object with `true` / `false` (needs instructions or criteria) | `noul`: probability of true |
+| `noul` | optional object with `true` / `false` (needs instructions or criteria); the provider requires both, so a missing one is sent as `Yes` / `No` | `noul`: probability of true |
 | `choice` | object of 2–255 keys | `choice`, `confidence`, `probabilities` |
 | `score` | array of 2–10 levels, lowest first | `score`, `confidence`, `probabilities` |
 

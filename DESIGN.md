@@ -294,6 +294,10 @@ Spec: `--silo-ink` bg (optionally gradient to `--silo-ink-deep`), `--radius-md`,
 
 ---
 
+### 3.18 Settings and report page (`/retrieval-gate`)
+A form panel, the saved rows, then the report, each a `.card-ai` with `TelerikGrid` (`.grid-flush`). Inputs are
+Telerik (dropdown, numeric box, switch, text area); counts use the existing badge classes. No new styles.
+
 ## 4. File architecture
 
 ```

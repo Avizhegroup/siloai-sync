@@ -2251,6 +2251,66 @@ html, body {
   font-weight: 700;
 }
 
+.nav-item-home {
+  margin-bottom: 8px;
+}
+
+.nav-accordion {
+  margin-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.nav-accordion summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 8px 10px;
+  color: var(--silo-on-ink-muted);
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  border-radius: var(--radius-sm);
+}
+.nav-accordion summary::-webkit-details-marker {
+  display: none;
+}
+.nav-accordion summary span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nav-accordion summary i {
+  color: #79c1ff;
+  font-size: 1rem;
+}
+.nav-accordion summary:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--silo-on-ink);
+}
+.nav-accordion summary:focus-visible {
+  outline: 2px solid #79c1ff;
+  outline-offset: 2px;
+}
+.nav-accordion[open] {
+  padding-bottom: 6px;
+}
+.nav-accordion[open] summary {
+  color: var(--silo-on-ink);
+}
+.nav-accordion[open] .accordion-chevron {
+  transform: rotate(180deg);
+}
+.nav-accordion .accordion-chevron {
+  transition: transform var(--dur-base) var(--ease);
+}
+.nav-accordion .nav-accordion-links {
+  padding-inline-start: 8px;
+}
+.nav-accordion .nav-accordion-links .nav-item-ai {
+  padding-inline-start: 18px;
+}
+
 .main-content {
   min-height: calc(100vh - 56px);
   background: var(--silo-bg);
@@ -4796,6 +4856,60 @@ code {
   border-radius: 10px;
 }
 
+.badge-neutral,
+.badge-accent {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 11px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+.badge-neutral {
+  background: var(--silo-bg);
+  border: 1px solid var(--silo-border);
+  color: var(--silo-text-muted);
+}
+
+.badge-accent {
+  background: var(--silo-accent-tint);
+  color: var(--silo-accent);
+}
+
+.form-text {
+  margin-top: var(--space-1);
+  font-size: var(--fs-xs);
+  color: var(--silo-text-faint);
+}
+
+.k-grid.grid-flush {
+  border: 0;
+  border-radius: 0;
+}
+
+.data-scope-field .form-text {
+  min-height: 2.4em;
+}
+
+.vidgen-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  overflow: hidden;
+  background: var(--silo-bg);
+  border: 1px solid var(--silo-border);
+  border-radius: var(--radius-md);
+}
+
+.vidgen-video {
+  display: block;
+  width: 100%;
+  max-height: 480px;
+  background: var(--silo-text);
+}
+
 /* =========================================================
    SiloAI — Image generation page
    Tokens: abstracts/_tokens.scss (no new hex values here)
@@ -4893,60 +5007,4 @@ code {
 }
 .imggen-empty i {
   font-size: 32px;
-}
-
-/* Instructions page and shared form helpers (tokens only, see DESIGN.md) */
-.badge-neutral,
-.badge-accent {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 11px;
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-}
-
-.badge-neutral {
-  background: var(--silo-bg);
-  border: 1px solid var(--silo-border);
-  color: var(--silo-text-muted);
-}
-
-.badge-accent {
-  background: var(--silo-accent-tint);
-  color: var(--silo-accent);
-}
-
-.form-text {
-  margin-top: var(--space-1);
-  font-size: var(--fs-xs);
-  color: var(--silo-text-faint);
-}
-
-.k-grid.grid-flush {
-  border: 0;
-  border-radius: 0;
-}
-
-.data-scope-field .form-text {
-  min-height: 2.4em;
-}
-
-/* Video generation page (tokens only, see DESIGN.md) */
-.vidgen-stage {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 240px;
-  overflow: hidden;
-  background: var(--silo-bg);
-  border: 1px solid var(--silo-border);
-  border-radius: var(--radius-md);
-}
-
-.vidgen-video {
-  display: block;
-  width: 100%;
-  max-height: 480px;
-  background: var(--silo-text);
 }

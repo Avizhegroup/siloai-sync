@@ -20,6 +20,9 @@ public class AiApiContext(DbContextOptions<AiApiContext> options) : DbContext(op
     public DbSet<CustomerModelAssignment> CustomerModelAssignments { get; set; }
     public DbSet<CustomerRelatedAccount> CustomerRelatedAccounts { get; set; }
 
+    public DbSet<RagRetrievalGateSetting> RagRetrievalGateSettings { get; set; }
+    public DbSet<RagRetrievalGateLog> RagRetrievalGateLogs { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -89,6 +92,37 @@ public class AiApiContext(DbContextOptions<AiApiContext> options) : DbContext(op
                 .WithMany()
                 .HasForeignKey(x => x.CustomerId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<RagRetrievalGateSetting>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasOne(x => x.Workspace)
+                .WithMany()
+                .HasForeignKey(x => x.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+            // HasFilter(null): unlike EF's default, the single default row (NULL workspace) must be unique too.
+            b.HasIndex(x => x.WorkspaceId)
+                .IsUnique()
+                .HasDatabaseName("UX_tbl_RagRetrievalGateSettings_fld_WorkspaceId")
+                .HasFilter(null);
+        });
+
+        modelBuilder.Entity<RagRetrievalGateLog>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasOne(x => x.Customer)
+                .WithMany()
+                .HasForeignKey(x => x.CustomerId)
+                .OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.Workspace)
+                .WithMany()
+                .HasForeignKey(x => x.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.ChargeToman).HasColumnType("decimal(18,2)");
+            b.HasIndex(x => x.WorkspaceId).HasDatabaseName("IX_tbl_RagRetrievalGateLogs_fld_WorkspaceId");
+            b.HasIndex(x => x.CustomerId).HasDatabaseName("IX_tbl_RagRetrievalGateLogs_fld_CustomerId");
+            b.HasIndex(x => x.CreatedAt).HasDatabaseName("IX_tbl_RagRetrievalGateLogs_fld_CreatedAt");
         });
 
         modelBuilder.Entity<AiChatSession>(b =>

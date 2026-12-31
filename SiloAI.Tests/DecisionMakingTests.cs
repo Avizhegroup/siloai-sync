@@ -161,7 +161,8 @@ public class DecisionMakingTests
         Assert.Equal("معنای زندگی چیست؟", sent.GetProperty("state").GetString());
         var question = sent.GetProperty("questions").GetProperty("is_philosophical");
         Assert.Equal("noul", question.GetProperty("type").GetString());
-        Assert.False(question.TryGetProperty("criteria", out _));
+        Assert.Equal("Yes", question.GetProperty("criteria").GetProperty("true").GetString());
+        Assert.Equal("No", question.GetProperty("criteria").GetProperty("false").GetString());
         Assert.False(sent.TryGetProperty("customerId", out _));
         Assert.Equal(120, result.InputTokens);
         Assert.Equal(20, result.CachedInputTokens);
@@ -195,6 +196,21 @@ public class DecisionMakingTests
         Assert.Contains("evidence", sent.GetProperty("state").GetString());
         Assert.Equal("yes", sent.GetProperty("questions").GetProperty("is_philosophical")
             .GetProperty("criteria").GetProperty("true").GetString());
+    }
+
+    [Fact]
+    public async Task A_missing_noul_criterion_is_filled_without_changing_the_request()
+    {
+        var handler = new Handler(HttpStatusCode.OK, Answer);
+        var command = Command();
+        command.Questions["is_philosophical"].Criteria = Json("""{"true":"about philosophy"}""");
+
+        await Service(handler).DecideAsync(Model(), command, default);
+
+        var criteria = Json(handler.Body!).GetProperty("questions").GetProperty("is_philosophical").GetProperty("criteria");
+        Assert.Equal("about philosophy", criteria.GetProperty("true").GetString());
+        Assert.Equal("No", criteria.GetProperty("false").GetString());
+        Assert.False(command.Questions["is_philosophical"].Criteria!.Value.TryGetProperty("false", out _));
     }
 
     [Theory]

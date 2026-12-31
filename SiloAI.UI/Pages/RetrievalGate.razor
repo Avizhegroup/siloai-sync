@@ -1,0 +1,117 @@
+@page "/retrieval-gate"
+@attribute [Authorize(Policy = UiPolicies.AdminOnly)]
+@using Telerik.Blazor
+@using Telerik.Blazor.Components
+@using SiloAI.Shared.Tools
+
+<PageTitle>دروازه جستجو — پنل مدیریت هوش مصنوعی سیلو</PageTitle>
+
+<h2>دروازه جستجو</h2>
+<p class="text-muted">پیش از جستجو در پایگاه دانش، مدل تصمیم‌گیری بررسی می‌کند که پیام به آن نیاز دارد یا نه. برای استفاده، باید مدلی به قابلیت تصمیم‌گیری اختصاص داده شده باشد.</p>
+
+<div class="card-ai mb-4">
+    <div class="card-ai-header">
+        <span><i class="bi bi-funnel me-2"></i>تنظیم</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ResetForm" disabled="@_isBusy">فرم جدید</button>
+    </div>
+    <div class="p-4">
+        <div class="row g-3">
+            <div class="col-md-5">
+                <label class="form-label">فضای کار</label>
+                <TelerikDropDownList TItem="WorkspaceOption" TValue="int" Data="@_workspaces"
+                                     TextField="@nameof(WorkspaceOption.Name)" ValueField="@nameof(WorkspaceOption.Id)"
+                                     @bind-Value="_workspaceId" Filterable="true" Enabled="@(!_isBusy)" Width="100%" />
+                <div class="form-text">تنظیم فضای کار جایگزین پیش‌فرض می‌شود و برای همه مشتریان آن فضا اعمال می‌شود.</div>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">آستانه رد جستجو</label>
+                <TelerikNumericTextBox @bind-Value="_threshold" Min="0" Max="@RetrievalGateRules.MaxThreshold"
+                                       Step="0.05" Decimals="2" Format="0.00" Enabled="@(!_isBusy)" Width="100%" />
+                <div class="form-text">اگر احتمال نیاز کمتر از این مقدار باشد، جستجو انجام نمی‌شود.</div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label d-block">وضعیت</label>
+                <TelerikSwitch @bind-Value="_isEnabled" OnLabel="فعال" OffLabel="غیرفعال" Enabled="@(!_isBusy)" />
+            </div>
+            <div class="col-12">
+                <label class="form-label">دامنه دانش <span class="text-muted fw-normal">(اختیاری)</span></label>
+                <TelerikTextArea @bind-Value="_scope" Rows="3" MaxLength="@RetrievalGateRules.MaxScopeLength"
+                                 Placeholder="مثلاً: انبارداری، موجودی، برچسب‌ها و گزارش‌ها" Enabled="@(!_isBusy)" Width="100%" />
+            </div>
+            <div class="col-12 text-end">
+                <button type="button" class="btn btn-primary px-4" @onclick="SaveAsync" disabled="@_isBusy">ذخیره تنظیم</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card-ai mb-4">
+    <div class="card-ai-header"><span><i class="bi bi-sliders me-2"></i>تنظیم‌های ثبت‌شده</span></div>
+    <TelerikGrid TItem="RetrievalGateSettingDto" Data="@_settings" Class="grid-flush" Pageable="true" PageSize="10">
+        <GridColumns>
+            <GridColumn Title="فضای کار">
+                <Template Context="context">@(((RetrievalGateSettingDto)context).WorkspaceName ?? "پیش‌فرض (همه)")</Template>
+            </GridColumn>
+            <GridColumn Title="وضعیت" Width="110px">
+                <Template Context="context">
+                    @{ var row = (RetrievalGateSettingDto)context; }
+                    <span class="@(row.IsEnabled ? "badge-active" : "badge-neutral")">@(row.IsEnabled ? "فعال" : "غیرفعال")</span>
+                </Template>
+            </GridColumn>
+            <GridColumn Title="آستانه" Width="100px">
+                <Template Context="context"><span class="mono">@(((RetrievalGateSettingDto)context).SkipThreshold.ToString("0.00"))</span></Template>
+            </GridColumn>
+            <GridColumn Title="دامنه دانش">
+                <Template Context="context"><span class="text-muted">@(((RetrievalGateSettingDto)context).KnowledgeScope ?? "—")</span></Template>
+            </GridColumn>
+            <GridColumn Title="عملیات" Width="200px">
+                <Template Context="context">
+                    @{ var row = (RetrievalGateSettingDto)context; }
+                    <div class="text-end">
+                        <button type="button" class="btn btn-sm btn-outline-secondary me-1" @onclick="() => Edit(row)" disabled="@_isBusy">ویرایش</button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(row)" disabled="@_isBusy">حذف</button>
+                    </div>
+                </Template>
+            </GridColumn>
+        </GridColumns>
+        <NoDataTemplate><div class="text-center text-muted py-4">تنظیمی ثبت نشده است؛ دروازه خاموش است و همه پیام‌ها جستجو می‌شوند.</div></NoDataTemplate>
+    </TelerikGrid>
+</div>
+
+<div class="card-ai mb-4">
+    <div class="card-ai-header">
+        <span><i class="bi bi-bar-chart me-2"></i>عملکرد ۳۰ روز اخیر</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="LoadAsync" disabled="@_isBusy">بارگذاری مجدد</button>
+    </div>
+    <div class="p-4">
+        <span class="badge-neutral me-2">جستجو: @_report.Searched</span>
+        <span class="badge-active me-2">بدون جستجو: @_report.Skipped</span>
+        <span class="badge-expired me-2">خطا: @_report.Failed</span>
+        <span class="text-muted">هزینه دروازه: @_report.ChargeToman.ToString("#,0.##") تومان</span>
+    </div>
+    <TelerikGrid TItem="RetrievalGateLogDto" Data="@_report.Recent" Class="grid-flush" Pageable="true" PageSize="10" Sortable="true">
+        <GridColumns>
+            <GridColumn Field="@nameof(RetrievalGateLogDto.CreatedAt)" Title="زمان">
+                <Template Context="context">
+                    <span class="mono">@DateTimeTools.GetUnixPersianTime(((RetrievalGateLogDto)context).CreatedAt).ToNormalPersianDateTime()</span>
+                </Template>
+            </GridColumn>
+            <GridColumn Field="@nameof(RetrievalGateLogDto.WorkspaceName)" Title="فضای کار" />
+            <GridColumn Field="@nameof(RetrievalGateLogDto.CustomerName)" Title="مشتری" />
+            <GridColumn Field="@nameof(RetrievalGateLogDto.Outcome)" Title="نتیجه">
+                <Template Context="context">@OutcomeText(((RetrievalGateLogDto)context).Outcome)</Template>
+            </GridColumn>
+            <GridColumn Field="@nameof(RetrievalGateLogDto.Score)" Title="احتمال نیاز">
+                <Template Context="context"><span class="mono">@(((RetrievalGateLogDto)context).Score?.ToString("0.00") ?? "—")</span></Template>
+            </GridColumn>
+            <GridColumn Field="@nameof(RetrievalGateLogDto.DurationMs)" Title="زمان پاسخ (ms)" />
+            <GridColumn Field="@nameof(RetrievalGateLogDto.ChargeToman)" Title="هزینه (تومان)" />
+        </GridColumns>
+        <NoDataTemplate><div class="text-center text-muted py-4">هنوز پیامی بررسی نشده است.</div></NoDataTemplate>
+    </TelerikGrid>
+</div>
+
+@if (_isBusy)
+{
+    <TelerikLoaderContainer LoaderType="@LoaderType.InfiniteSpinner" Text="لطفاً صبر کنید..." />
+}

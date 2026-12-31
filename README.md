@@ -114,7 +114,7 @@ SpeechToText=7, TextToSpeech=8, Embedding=9, VideoGeneration=10, Reranking=11`. 
 
 ### 3.3 Migrations
 
-`SiloAI.Domains/Migrations`. The latest, `20261201090000_AddWorkspaces`, introduced workspaces:
+`SiloAI.Domains/Migrations`. The latest is `20261231090000_MoveRetrievalGateToWorkspace` (retrieval gate settings per workspace, see §7). `20261201090000_AddWorkspaces` introduced workspaces:
 creates `tbl_AiWorkspaces`, adds `tbl_AiCustomers.fld_WorkspaceId`, replaces `fld_CustomerId` by
 `fld_WorkspaceId` on documents and chunks, adds `fld_WorkspaceId` to instructions (keeping the optional
 customer), and moves existing data: a customer that owned documents gets a workspace of its own (named
@@ -230,6 +230,11 @@ only the `conversationId`, and only the account that started it can continue it.
 instructions for image tasks (one key per analysis job).
 
 ---
+
+**Retrieval gate** (`RagRetrievalGate`, off by default): before searching, a decision model may judge that a
+message needs no knowledge. It fails open and is billed as `DecisionMaking`. Settings are per workspace (plus a default); billing stays per customer. Settings and report: `/retrieval-gate`
+(admin only), API `admin/retrieval-gate` (JWT with the Admin role). Tables `tbl_RagRetrievalGateSettings`,
+`tbl_RagRetrievalGateLogs`; migrations `20261230090000_AddRagRetrievalGate` and `20261231090000_MoveRetrievalGateToWorkspace`. See `docs/Retrieval-Gate.md`.
 
 ## 8. Money: pricing, credit and the ledger
 

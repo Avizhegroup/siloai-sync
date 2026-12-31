@@ -128,6 +128,11 @@ namespace SiloAI.Domains.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("fld_CreatedAt");
 
+                    b.Property<string>("LastExchange")
+                        .HasMaxLength(1500)
+                        .HasColumnType("nvarchar(1500)")
+                        .HasColumnName("fld_LastExchange");
+
                     b.Property<string>("OwnerKey")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -808,6 +813,103 @@ namespace SiloAI.Domains.Migrations
                     b.ToTable("tbl_RagInstructions");
                 });
 
+            modelBuilder.Entity("SiloAI.Domains.RagRetrievalGateLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("fld_Id");
+
+                    b.Property<decimal>("ChargeToman")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("fld_ChargeToman");
+
+                    b.Property<Guid?>("ConversationId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("fld_ConversationId");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fld_CreatedAt");
+
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_CustomerId");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_DurationMs");
+
+                    b.Property<int>("Outcome")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_Outcome");
+
+                    b.Property<double?>("Score")
+                        .HasColumnType("float")
+                        .HasColumnName("fld_Score");
+
+                    b.Property<double>("Threshold")
+                        .HasColumnType("float")
+                        .HasColumnName("fld_Threshold");
+
+                    b.Property<int?>("WorkspaceId")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_WorkspaceId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_tbl_RagRetrievalGateLogs_fld_CreatedAt");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("IX_tbl_RagRetrievalGateLogs_fld_CustomerId");
+
+                    b.HasIndex("WorkspaceId")
+                        .HasDatabaseName("IX_tbl_RagRetrievalGateLogs_fld_WorkspaceId");
+
+                    b.ToTable("tbl_RagRetrievalGateLogs");
+                });
+
+            modelBuilder.Entity("SiloAI.Domains.RagRetrievalGateSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("fld_Id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("bit")
+                        .HasColumnName("fld_IsEnabled");
+
+                    b.Property<string>("KnowledgeScope")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("fld_KnowledgeScope");
+
+                    b.Property<double>("SkipThreshold")
+                        .HasColumnType("float")
+                        .HasColumnName("fld_SkipThreshold");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fld_UpdatedAt");
+
+                    b.Property<int?>("WorkspaceId")
+                        .HasColumnType("int")
+                        .HasColumnName("fld_WorkspaceId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkspaceId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_tbl_RagRetrievalGateSettings_fld_WorkspaceId")
+                        .HasFilter(null);
+
+                    b.ToTable("tbl_RagRetrievalGateSettings");
+                });
+
             modelBuilder.Entity("SiloAI.Domains.UsageRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1211,6 +1313,33 @@ namespace SiloAI.Domains.Migrations
                         .IsRequired();
 
                     b.Navigation("Customer");
+
+                    b.Navigation("Workspace");
+                });
+
+            modelBuilder.Entity("SiloAI.Domains.RagRetrievalGateLog", b =>
+                {
+                    b.HasOne("SiloAI.Domains.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Customer");
+
+                    b.HasOne("SiloAI.Domains.Workspace", "Workspace")
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Workspace");
+                });
+
+            modelBuilder.Entity("SiloAI.Domains.RagRetrievalGateSetting", b =>
+                {
+                    b.HasOne("SiloAI.Domains.Workspace", "Workspace")
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Workspace");
                 });

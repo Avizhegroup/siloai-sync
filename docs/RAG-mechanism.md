@@ -373,6 +373,12 @@ A systematic instruction is the RAG prompt template. It contains placeholders:
 
 In instructions-only mode, systematic RAG template instructions are omitted because they would contain unresolved chunk placeholders.
 
+### 6.1 Retrieval gate (optional)
+
+When enabled for the caller, a decision model judges whether the turn needs the knowledge base. On a clear "no",
+sections 7 to 9.2 are skipped: the raw message goes to the model, there are no citations, and the search tool stays
+available. Any failure searches as usual. Details: `Retrieval-Gate.md`.
+
 ## 7. Query embedding and candidate generation
 
 For a user search, `RagSearchService`:

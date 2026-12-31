@@ -4,6 +4,7 @@ using SiloAI.Application.Shared.Contracts.AiModels;
 using System.Text;
 using Microsoft.Extensions.AI;
 using SiloAI.Application.Shared;
+using SiloAI.Application.Shared.Contracts.RetrievalGate;
 
 namespace SiloAI.Application.Api.Features;
 
@@ -16,7 +17,8 @@ public class RagChatSendHandler(
     IPricingEngine pricingEngine,
     ICreditLedgerService ledgerService,
     IAiModelResolver modelResolver,
-    ICustomerContext caller) : IRequestHandler<RagChatSendCommand, RagChatResponse>
+    ICustomerContext caller,
+    IRagRetrievalGate? retrievalGate = null) : IRequestHandler<RagChatSendCommand, RagChatResponse>
 {
     /// <summary>AiChatSession.ChatType of a conversation that uses the knowledge base (RAG).</summary>
     internal const string RagChatType = "Rag";
@@ -105,25 +107,37 @@ public class RagChatSendHandler(
         IReadOnlyList<RagSearchHit> hits = [];
         string messageText;
 
+        var gate = RetrievalGateResult.SearchFree;
+
         if (useRag)
         {
-            var topK = 20;
+            // Materialized above — no extra DB round-trip here. Checked before the gate so a
+            // missing template is reported the same way whether or not this turn searches.
+            var systematicInstructions = instructions.FirstOrDefault(p => p.IsSystematic)
+                ?? throw new ConversationNotFoundException();
 
-            // Both send endpoints share this search. The default reranks when configured;
-            // do not run a second reranker here or alter the fallback ordering.
-            hits = await search.SearchAsync(
-                request.Message, topK, request.DocType, request.Key, cancellationToken);
+            if (retrievalGate is not null && RetrievalGateRules.CanGate(request.Message, attachments.Count))
+                gate = await retrievalGate.EvaluateAsync(
+                    new RetrievalGateInput(caller.WorkspaceId, request.CustomerId, chatSession?.Id, request.Message, chatSession?.LastExchange),
+                    cancellationToken);
 
-            // Materialized above — no extra DB round-trip here.
-            var systematicInstructions = instructions.FirstOrDefault(p => p.IsSystematic);
-
-            if (systematicInstructions is null)
+            if (!gate.Search)
             {
-                throw new ConversationNotFoundException();
+                // The agent keeps its search tool, so the model can still look something up.
+                messageText = request.Message;
             }
+            else
+            {
+                var topK = 20;
 
-            messageText = BuildAugmentedMessage(
-                request.Message, hits, request.IsMainChat, systematicInstructions.Content);
+                // Both send endpoints share this search. The default reranks when configured;
+                // do not run a second reranker here or alter the fallback ordering.
+                hits = await search.SearchAsync(
+                    request.Message, topK, request.DocType, request.Key, cancellationToken);
+
+                messageText = BuildAugmentedMessage(
+                    request.Message, hits, request.IsMainChat, systematicInstructions.Content);
+            }
         }
         else
         {
@@ -175,6 +189,7 @@ public class RagChatSendHandler(
         }
 
         chatSession.SessionState = result.SerializedSession;
+        chatSession.LastExchange = RetrievalGateRules.BuildExchange(request.Message, result.Response.ResponseText);
         chatSession.UpdatedAt = now;
 
         RequestPriceDto? price = null;
@@ -240,7 +255,8 @@ public class RagChatSendHandler(
             TokenUsage = result.TokenUsage,
             Citations = BuildCitations(hits, request.IsMainChat),
             PriceUsage = result.PriceUsage,
-            Price = price
+            // The gate's decision call is billed separately; the response announces the total.
+            Price = RequestPriceDto.Sum([gate.Price, price])
         };
     }
 
