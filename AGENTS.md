@@ -69,7 +69,7 @@ Do not commit API keys, customer secrets, database passwords, or generated crede
 - Admin pages require both authorization in the page and the admin-only sidebar `AuthorizeView`.
 
 - Retrieval gate settings belong to workspaces, never to customers.
-- The retrieval gate must fail open (search), except for insufficient credit. Its question is fixed in
+- The retrieval gate must fail open (search), except for insufficient credit. Its question and criteria are fixed in
   `RetrievalGateRules`; changing the wording changes what saved thresholds mean. Keep the chat agent's search tool
   on skipped turns. See `docs/Retrieval-Gate.md`.
 

@@ -14,7 +14,7 @@ Greetings and thanks then skip the search. See `Decision-Making.md` for the deci
 | Skip threshold (0 to 0.5, default 0.2) | Skip only when the probability of needing knowledge is below it |
 | Knowledge scope (optional, 1000 characters) | What the knowledge base covers; sent with the message |
 
-The question itself is fixed in `RetrievalGateRules`, because thresholds depend on its wording.
+The question and its true/false criteria are fixed in `RetrievalGateRules`, because thresholds depend on their wording.
 
 ## Behaviour
 - Applies to `send`, `send-with-files` without files, and voice chat, for conversations that use RAG.

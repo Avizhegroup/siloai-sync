@@ -52,13 +52,11 @@ the provider has already charged for it. If the provider reports no usage, an er
 is not billed. `requestId` deduplicates the charge of an identical request from the same customer; the
 provider is still called again.
 
-## Configuration (optional)
+## Configuration
 
-```json
-"DecisionMaking": { "Endpoint": "", "ApiKey": "", "TimeoutSeconds": 60 }
-```
-
-Empty values use `OpenAI:Endpoint` and `OpenAI:ApiKey`. The endpoint must be HTTPS; `/decisions` is appended.
+`HttpDecisionService` uses `OpenAI:Endpoint` and `OpenAI:ApiKey`, with `/decisions` appended to the endpoint.
+Use an HTTPS endpoint; the code does not enforce it. The timeout is fixed at 60 seconds (the retrieval gate
+cancels its own call after 5 seconds). A `DecisionMaking` configuration section is not read.
 
 ## Test page
 

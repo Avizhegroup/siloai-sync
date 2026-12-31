@@ -1,11 +1,13 @@
 # RAG Search and Retrieval-Augmented Generation Mechanism
 
-This document describes the implemented RAG pipeline in SiloAI for both developers and operators. It covers document indexing, SQL Server vector storage, search-time scope filtering, hybrid ranking, reranking, prompt construction, final LLM generation, conversation persistence, attachment handling, and billing.
+This document describes the implemented RAG pipeline in SiloAI for both developers and operators. It covers document indexing, SQL Server vector storage, search-time scope filtering, hybrid ranking, reranking, the optional retrieval gate, prompt construction, final LLM generation, conversation persistence, attachment handling, and billing.
 
 Related documents:
 
 - [`RAG-Chat-Guide.md`](RAG-Chat-Guide.md) — public HTTP API integration guide.
 - [`Reranking.md`](Reranking.md) — reranking configuration and troubleshooting.
+- [`Retrieval-Gate.md`](Retrieval-Gate.md) — gate setup and admin API.
+- [`Decision-Making.md`](Decision-Making.md) — the decision service the gate calls.
 - [`AGENTS.md`](../AGENTS.md) — repository-wide coding-agent conventions.
 - [`DESIGN.md`](../DESIGN.md) — admin UI design system.
 
@@ -20,7 +22,10 @@ flowchart LR
     E --> V[(SQL Server VECTOR column)]
 
     A -->|Chat or document search| Q[Resolve caller scope]
-    Q --> QE[Embed the user query]
+    Q -->|Document search| QE[Embed the user query]
+    Q -->|Chat| G{Retrieval gate, if enabled}
+    G -->|Search| QE
+    G -->|Clearly not needed| LLM
     QE --> VS[Filtered vector search]
     VS --> H[Hybrid vector + keyword ranking]
     H --> RR[Optional reranking model]
@@ -46,6 +51,7 @@ The main implementation files are:
 | Search and hybrid ranking | `SiloAI.Agent/Rag/RagSearchService.cs` |
 | Reranking service | `SiloAI.Agent/Rag/LlmRagRerankService.cs` |
 | Native rerank HTTP call | `SiloAI.Agent/Rag/RerankInvoker.cs` |
+| Retrieval gate | `SiloAI.Application.Api/Services/RagRetrievalGate.cs` |
 | Final chat generation | `SiloAI.Application.Api/Features/RagChat/Commands/Send/RagChatSendHandler.cs` |
 | Agent/session/model loop | `SiloAI.Agent/Chat/ChatAgentService.cs` |
 | Scope rules | `SiloAI.Application.Shared/Features/RelatedAccounts/RelatedAccountRules.cs` |
@@ -59,7 +65,9 @@ RAG data is stored in these principal tables:
 | `tbl_RagDocuments` | Original file metadata, owner workspace, optional related account, DocType, Key, processing status and chunk count |
 | `tbl_RagDocumentChunks` | Chunk text, chunk position, token estimate, document/workspace/related-account scope, and SQL Server `VECTOR` embedding |
 | `tbl_RagInstructions` | Workspace or customer-specific instructions selected for a chat |
-| `tbl_AiChatSessions` | Server-side serialized agent session, owner, mode and turn index |
+| `tbl_AiChatSessions` | Server-side serialized agent session, owner, mode, turn index and the last exchange |
+| `tbl_RagRetrievalGateSettings` | Gate settings: one default row plus at most one per workspace |
+| `tbl_RagRetrievalGateLogs` | One row per gate evaluation: workspace, customer, score, threshold, outcome, duration and charge |
 | `tbl_UsageRecords` | Usage and billing history for chat, embedding and reranking calls |
 | `tbl_LedgerAccounts` / ledger transactions | Customer credit and append-only financial movements |
 
@@ -288,6 +296,7 @@ sequenceDiagram
     participant Handler as RagChatSendHandler
     participant Ledger
     participant Instructions
+    participant Gate as RagRetrievalGate
     participant Search as RagSearchService
     participant Rerank
     participant Agent as ChatAgentService
@@ -299,6 +308,9 @@ sequenceDiagram
     Handler->>Ledger: Ensure credit
     Handler->>DB: Find/authorize conversation
     Handler->>Instructions: Load active instructions
+    Handler->>Gate: Is retrieval needed? (RAG turns, if eligible)
+    Gate-->>Handler: Search or skip, plus its price
+    Note over Handler,Rerank: Retrieval and reranking run only when the answer is search
     Handler->>Search: Retrieve up to 20 scoped chunks
     Search->>Rerank: Optional reranking
     Rerank-->>Search: Ranked passages or fallback
@@ -342,6 +354,7 @@ The server also keeps:
 - related-account ID;
 - chat type;
 - turn index;
+- the last user message and answer, shortened (`fld_LastExchange`, at most 1500 characters);
 - created/updated timestamps;
 - serialized session state.
 
@@ -375,9 +388,47 @@ In instructions-only mode, systematic RAG template instructions are omitted beca
 
 ### 6.1 Retrieval gate (optional)
 
-When enabled for the caller, a decision model judges whether the turn needs the knowledge base. On a clear "no",
-sections 7 to 9.2 are skipped: the raw message goes to the model, there are no citations, and the search tool stays
-available. Any failure searches as usual. Details: `Retrieval-Gate.md`.
+Before searching, a decision model can judge whether the turn needs the knowledge base. It is off until an
+admin enables a settings row.
+
+**When it runs.** RAG conversations only, for messages of at most 2000 characters with no attachments. This
+covers `send`, `send-with-files` without files, and voice chat. The systematic instruction must still exist.
+
+**Which settings apply.** The workspace's own row, even if disabled, otherwise the default row (no workspace).
+With no enabled row, chat searches as usual. An admin call with no customer has no workspace and uses the default.
+
+| Setting | Range and default | Effect |
+|---|---|---|
+| Skip threshold | 0 to 0.5, default 0.2 | Skip only when the score is below it |
+| Knowledge scope | optional, 1000 characters | Describes what the knowledge base covers |
+
+**What the model receives.** A state holding `knowledge_scope` (if set), `previous` (the last exchange, if any)
+and `message`, with Persian text sent unescaped. One `noul` question, `needs_knowledge`:
+
+- Question: "Must the company's documents be searched to answer the message?"
+- `true`: "A question, request, problem report or follow-up that may need the company's documents."
+- `false`: "Greeting, thanks, farewell, acknowledgement or small talk that asks for no information."
+
+The question and criteria are constants in `RetrievalGateRules`. Changing them, the knowledge scope or the model
+changes the scores, so retest the threshold afterwards. No message text or word list decides a skip.
+
+**Outcome.** The score is the probability that the documents are needed.
+
+| Result | Retrieval | Logged outcome |
+|---|---|---|
+| Score at or above the threshold | runs | Searched |
+| Score below the threshold | skipped | Skipped |
+| No model, provider error, refusal or 5 second timeout | runs | Failed |
+| Insufficient credit | the request fails with `402` | not logged |
+
+**A skipped turn** does no up-front search or reranking: sections 7 to 9.2 do not apply. The raw message goes
+to the model without the chunk template and the response has no citations. The agent instructions and its search
+tool (section 9.4) stay the same, so the model can still search.
+
+The gate runs in its own DI scope, so a failed charge or log cannot leave changes in the chat's `DbContext`.
+A log write failure does not stop the chat. Logs hold no message text and are not purged automatically.
+
+**Checking it.** `/retrieval-gate` (admin only) shows totals for the last 30 days and the latest 200 scores.
 
 ## 7. Query embedding and candidate generation
 
@@ -634,7 +685,7 @@ flowchart TD
 
 ### 9.1 Up-front chat search
 
-RAG chat calls:
+RAG chat calls this unless the retrieval gate (section 6.1) skips the turn:
 
 ```text
 SearchAsync(query = request.Message,
@@ -814,6 +865,15 @@ idempotencyKey = ragchat:{conversationId}:{turnIndex}
 
 The turn index is advanced even if an attempt is duplicate or session persistence was lost after a previously committed charge. This prevents later turns from reusing an existing idempotency key incorrectly.
 
+The response `price` is this charge plus the retrieval gate's charge, when the gate was billed.
+
+#### Retrieval gate charge
+
+A gate evaluation is a separate `UsageFeature.DecisionMaking` charge, priced from the assigned decision model
+(customer assignment, otherwise global). The minimum charge applies to it, so check its effect on cheap turns.
+It is billed whether the turn then searches or skips, and stays billed if the chat call later fails. Admin calls
+with no customer are not billed. The customer who sends the message pays; the workspace only supplies settings.
+
 ### 13.3 Reranking charge
 
 Reranking resolves a model for:
@@ -872,7 +932,9 @@ There is no customer charge for:
 - document list/get/delete operations;
 - rerank calls with no customer;
 - search-unit-only rerank providers under the current billing implementation;
-- rerank calls skipped by policy or configuration.
+- rerank calls skipped by policy or configuration;
+- turns the retrieval gate does not evaluate (disabled, attachments, long message or instructions-only chat);
+- gate calls that end without a provider response, such as a timeout.
 
 ## 14. Failure and fallback behavior
 
@@ -898,6 +960,9 @@ flowchart TD
     LLM -->|Success| ANSWER[Answer and usage]
     LLM -->|Failure| ERROR[Request/model error]
 ```
+
+The retrieval gate (section 6.1) sits before this flow and fails open: any failure except insufficient credit
+leads to a normal search.
 
 Important fallback distinctions:
 
@@ -928,11 +993,14 @@ Important fallback distinctions:
 
 The embedding and chat models are resolved from database assignments, not just `OpenAI:*` settings.
 
+The retrieval gate is configured in the database (`/retrieval-gate`), not in `RAG:*`. It needs a decision model
+assigned to the decision-making feature, and its call uses `OpenAI:Endpoint` and `OpenAI:ApiKey`.
+
 ## 16. Operational debugging
 
 ### 16.1 No search hits
 
-Check:
+First check on `/retrieval-gate` that the gate did not skip the turn. Then check:
 
 1. the document status is `Completed`;
 2. the chunk vector is present;
@@ -968,6 +1036,13 @@ Review the stage that produced the problem:
 - duplicate or missing charge → idempotency key and ledger status;
 - customer-specific instruction missing → workspace/customer/DocType/IsActive rules.
 
+### 16.4 Retrieval gate
+
+- Greetings are still searched → settings row enabled, workspace row overriding the default, threshold, scope.
+- Real questions are skipped → add the subject to the knowledge scope or lower the threshold.
+- Outcome is Failed → decision model assignment, provider endpoint and key, timeouts in the API log.
+- Nothing is logged → gate disabled, attachments, long message or instructions-only conversation.
+
 ## 17. Code map
 
 | Area | Location |
@@ -978,6 +1053,13 @@ Review the stage that produced the problem:
 | Embeddings | `SiloAI.Agent/Rag/OpenAIEmbeddingService.cs` |
 | Indexing | `SiloAI.Agent/Rag/RagIndexingService.cs` |
 | Vector collection | `SiloAI.Agent/Rag/RagDocumentChunkCollectionOptionsFactory.cs` |
+| Gate rules and question | `SiloAI.Application.Shared/Features/RetrievalGate/RetrievalGateRules.cs` |
+| Gate service | `SiloAI.Application.Api/Services/RagRetrievalGate.cs` |
+| Gate admin handlers | `SiloAI.Application.Api/Features/RetrievalGate/RetrievalGateHandlers.cs` |
+| Gate API | `SiloAI.Api/Controllers/RetrievalGateController.cs` |
+| Gate admin page | `SiloAI.UI/Pages/RetrievalGate.razor` |
+| Gate entities | `SiloAI.Domains/Entities/RagRetrievalGate.cs` |
+| Decision provider call | `SiloAI.Agent/Decision/HttpDecisionService.cs` |
 | Search | `SiloAI.Agent/Rag/RagSearchService.cs` |
 | Rerank rules | `SiloAI.Application.Shared/Features/Rag/RerankRules.cs` |
 | Rerank service | `SiloAI.Agent/Rag/LlmRagRerankService.cs` |
