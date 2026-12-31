@@ -1,3 +1,4 @@
+﻿using System.Text.Encodings.Web;
 using System.Text.Json;
 
 namespace SiloAI.Application.Shared.Features;
@@ -8,9 +9,16 @@ public static class RetrievalGateRules
     public const string QuestionId = "needs_knowledge";
 
     public const string Question =
-        "Could answering this message need information about the company, its products or its software? "
-        + "Follow-ups to such a topic count. When in doubt, answer yes.";
+         "Must the company's documents be searched to answer the message?";
 
+    public const string NeedsCriterion =
+        "A question, request, problem report or follow-up that may need the company's documents.";
+
+    public const string NoNeedCriterion =
+        "Greeting, thanks, farewell, acknowledgement or small talk that asks for no information.";
+
+    private static readonly JsonSerializerOptions StateJson =
+        new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     public const double DefaultThreshold = 0.2;
     public const double MaxThreshold = 0.5;
     public const int MaxScopeLength = 1000;
@@ -52,10 +60,19 @@ public static class RetrievalGateRules
         return new DecisionCommand
         {
             CustomerId = customerId,
-            State = JsonSerializer.SerializeToElement(state),
+            State = JsonSerializer.SerializeToElement(state, StateJson),
             Questions = new Dictionary<string, DecisionQuestionDto>
             {
-                [QuestionId] = new() { Type = DecisionRules.Noul, Instructions = JsonSerializer.SerializeToElement(Question) }
+                [QuestionId] = new()
+                {
+                    Type = DecisionRules.Noul,
+                    Instructions = JsonSerializer.SerializeToElement(Question),
+                    Criteria = JsonSerializer.SerializeToElement(new Dictionary<string, string>
+                    {
+                        ["true"] = NeedsCriterion,
+                        ["false"] = NoNeedCriterion
+                    })
+                }
             }
         };
     }
