@@ -161,6 +161,78 @@ html, body {
         }
     }
 
+.nav-item-home {
+    margin-bottom: 8px;
+}
+
+.nav-accordion {
+    margin-bottom: 6px;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+
+    summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 44px;
+        padding: 8px 10px;
+        color: var(--silo-on-ink-muted);
+        cursor: pointer;
+        list-style: none;
+        font-size: var(--fs-sm);
+        font-weight: 700;
+        border-radius: var(--radius-sm);
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+
+        span {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        i {
+            color: #79c1ff;
+            font-size: 1rem;
+        }
+
+        &:hover {
+            background: rgba(255,255,255,.06);
+            color: var(--silo-on-ink);
+        }
+
+        &:focus-visible {
+            outline: 2px solid #79c1ff;
+            outline-offset: 2px;
+        }
+    }
+
+    &[open] {
+        padding-bottom: 6px;
+
+        summary {
+            color: var(--silo-on-ink);
+        }
+
+        .accordion-chevron {
+            transform: rotate(180deg);
+        }
+    }
+
+    .accordion-chevron {
+        transition: transform var(--dur-base) var(--ease);
+    }
+
+    .nav-accordion-links {
+        padding-inline-start: 8px;
+
+        .nav-item-ai {
+            padding-inline-start: 18px;
+        }
+    }
+}
+
 // ---------------------------------------------------------------
 // Main content
 // ---------------------------------------------------------------

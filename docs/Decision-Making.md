@@ -30,7 +30,7 @@ A question the provider declines comes back with `"type": "refusal"`.
 
 | Type | Criteria | Answer fields |
 |---|---|---|
-| `noul` | optional object with `true` / `false` (needs instructions or criteria) | `noul`: probability of true |
+| `noul` | optional object with `true` / `false` (needs instructions or criteria); the provider requires both, so a missing one is sent as `Yes` / `No` | `noul`: probability of true |
 | `choice` | object of 2–255 keys | `choice`, `confidence`, `probabilities` |
 | `score` | array of 2–10 levels, lowest first | `score`, `confidence`, `probabilities` |
 
@@ -52,13 +52,11 @@ the provider has already charged for it. If the provider reports no usage, an er
 is not billed. `requestId` deduplicates the charge of an identical request from the same customer; the
 provider is still called again.
 
-## Configuration (optional)
+## Configuration
 
-```json
-"DecisionMaking": { "Endpoint": "", "ApiKey": "", "TimeoutSeconds": 60 }
-```
-
-Empty values use `OpenAI:Endpoint` and `OpenAI:ApiKey`. The endpoint must be HTTPS; `/decisions` is appended.
+`HttpDecisionService` uses `OpenAI:Endpoint` and `OpenAI:ApiKey`, with `/decisions` appended to the endpoint.
+Use an HTTPS endpoint; the code does not enforce it. The timeout is fixed at 60 seconds (the retrieval gate
+cancels its own call after 5 seconds). A `DecisionMaking` configuration section is not read.
 
 ## Test page
 

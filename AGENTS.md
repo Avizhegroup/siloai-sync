@@ -68,6 +68,11 @@ Do not commit API keys, customer secrets, database passwords, or generated crede
 - A workspace may be deleted only when it has no customers, documents, or instructions.
 - Admin pages require both authorization in the page and the admin-only sidebar `AuthorizeView`.
 
+- Retrieval gate settings belong to workspaces, never to customers.
+- The retrieval gate must fail open (search), except for insufficient credit. Its question and criteria are fixed in
+  `RetrievalGateRules`; changing the wording changes what saved thresholds mean. Keep the chat agent's search tool
+  on skipped turns. See `docs/Retrieval-Gate.md`.
+
 ## UI conventions
 
 - The UI is Persian, right-to-left, and uses Telerik UI for Blazor plus Bootstrap.

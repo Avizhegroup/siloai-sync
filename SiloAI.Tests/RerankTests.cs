@@ -656,6 +656,45 @@ public class RerankTests
         Assert.Equal(withFiles ? 1 : 0, command.Attachments.Count);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_retrieval_gate_is_asked_for_text_turns_only(bool withFiles)
+    {
+        var cache = new ChatAgentCache();
+        await cache.GetOrCreateInstructionsAsync((int)RagDocType.Support, 0,
+            () => Task.FromResult<IReadOnlyList<CachedRagInstruction>>(
+                [new CachedRagInstruction("{CHUNKS} {QUESTION}", true, DateTime.UnixEpoch)]));
+        await using var db = new AiApiContext(new DbContextOptions<AiApiContext>());
+        var caller = new Caller(null);
+        var agent = new ChatAgentService(
+            Options.Create(new OpenAIOptions { ApiKey = "test-key", Endpoint = "https://localhost:12345" }),
+            null!, new RagSearchToolFactory(null!), null!, db, cache, caller);
+        var gate = new RecordingGate();
+        var handler = new RagChatSendHandler(agent, new RecordingChatSearch(), null!, db, cache, new FakePricing(),
+            new FakeLedger(), new FakeResolver(RerankModel(AiModelKind.Normal)), caller, gate);
+        var command = new RagChatSendCommand { Message = "question", DocType = RagDocType.Support };
+
+        if (withFiles)
+            command.Attachments = [RagChatAttachmentReader.Prepare("notes.txt", System.Text.Encoding.UTF8.GetBytes("attachment"))];
+
+        await Assert.ThrowsAsync<SearchReachedException>(() => handler.Handle(command, default));
+
+        Assert.Equal(withFiles ? 0 : 1, gate.Calls);
+    }
+
+    private sealed class RecordingGate : SiloAI.Application.Shared.Contracts.RetrievalGate.IRagRetrievalGate
+    {
+        public int Calls { get; private set; }
+
+        public Task<SiloAI.Application.Shared.Contracts.RetrievalGate.RetrievalGateResult> EvaluateAsync(
+            SiloAI.Application.Shared.Contracts.RetrievalGate.RetrievalGateInput input, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult(SiloAI.Application.Shared.Contracts.RetrievalGate.RetrievalGateResult.SearchFree);
+        }
+    }
+
     // ---------- source contracts ----------
 
     private static string? Read(params string[] parts)

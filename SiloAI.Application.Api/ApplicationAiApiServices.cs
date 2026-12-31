@@ -2,6 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using SiloAI.Agent.DecisionMaking;
 using SiloAI.Application.Api.Services;
+using SiloAI.Application.Shared.Contracts.RetrievalGate;
 
 namespace SiloAI.Application.Api;
 
@@ -43,6 +44,8 @@ public static class ApplicationAiApiServices
         }
 
         services.AddDecisionServices(configuration);
+
+        services.AddScoped<IRagRetrievalGate, RagRetrievalGate>();
 
         return services;
     }

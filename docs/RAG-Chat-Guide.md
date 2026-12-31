@@ -79,6 +79,9 @@ deletes the old chunks/embeddings first and re-runs the same pipeline.
 7. **Return the answer.** The response text, conversation id, citations (empty when
    `isMainChat` is `true`), and token usage are returned to the client.
 
+**Retrieval gate.** An admin can enable a check that skips step 2 for messages that need no knowledge
+(for example a greeting). Such answers have no citations, and `price` includes the small check. See `Retrieval-Gate.md`.
+
 **Optional file attachments.** A message can carry up to 5 files (images, PDFs and plain-text
 files) when it is sent to `POST /api/rag/chat/send-with-files` (section 5.1). Only the message
 text is required; the files are optional. The retrieval, instructions and answer steps above work
